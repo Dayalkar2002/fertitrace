@@ -6,13 +6,13 @@ import { dash, prettyDate } from '@/components/reports/clinical-report';
 type SectionTone = 'navy' | 'teal' | 'blue' | 'orange' | 'green' | 'purple' | 'sky';
 
 const TONES: Record<SectionTone, string> = {
-  navy: 'bg-[#123E73]',
-  teal: 'bg-[#0E7A8A]',
-  blue: 'bg-[#1A56A8]',
-  orange: 'bg-[#E67A22]',
-  green: 'bg-[#1F8A4C]',
-  purple: 'bg-[#6345A6]',
-  sky: 'bg-[#0369a1]',
+  navy: 'bg-gradient-to-r from-[#123E73] to-[#1D4ED8]',
+  teal: 'bg-gradient-to-r from-[#0E7A8A] to-[#0D9488]',
+  blue: 'bg-gradient-to-r from-[#1A56A8] to-[#2563EB]',
+  orange: 'bg-gradient-to-r from-[#D97706] to-[#EA580C]',
+  green: 'bg-gradient-to-r from-[#15803D] to-[#1F8A4C]',
+  purple: 'bg-gradient-to-r from-[#6345A6] to-[#7C3AED]',
+  sky: 'bg-gradient-to-r from-[#0369A1] to-[#0284C7]',
 };
 
 /** Wraps one or more A4 letterhead pages. Print uses the `letterhead` @page from globals.css. */
@@ -30,11 +30,11 @@ export function CraftPaper({ children }: { children: ReactNode }) {
  */
 export function CraftPage({ children, pageNo, pageCount }: { children: ReactNode; pageNo?: number; pageCount?: number }) {
   return (
-    <article className="a4-letterhead-page relative flex flex-col bg-white text-slate-900 shadow-md ring-1 ring-slate-200 print:shadow-none print:ring-0">
-      <div className="pointer-events-none absolute inset-x-0 top-0 flex h-[3in] items-center justify-center border-b border-dashed border-slate-300 bg-slate-50/70 text-[10px] font-semibold uppercase tracking-[0.25em] text-slate-400 print:hidden">
+    <article className="a4-letterhead-page relative flex flex-col bg-white text-slate-900 shadow-md ring-1 ring-slate-200/80 print:shadow-none print:ring-0">
+      <div className="letterhead-band pointer-events-none absolute inset-x-0 top-0 flex h-[3in] items-center justify-center border-b border-dashed border-slate-300 bg-slate-50/70 text-[10px] font-semibold uppercase tracking-[0.25em] text-slate-400 print:hidden">
         Letterhead area · 3 inch
       </div>
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex h-[1in] items-center justify-center border-t border-dashed border-slate-300 bg-slate-50/70 text-[10px] font-semibold uppercase tracking-[0.25em] text-slate-400 print:hidden">
+      <div className="letterhead-band pointer-events-none absolute inset-x-0 bottom-0 flex h-[1in] items-center justify-center border-t border-dashed border-slate-300 bg-slate-50/70 text-[10px] font-semibold uppercase tracking-[0.25em] text-slate-400 print:hidden">
         Letterhead footer · 1 inch
       </div>
       <div className="flex flex-1 flex-col">{children}</div>
@@ -63,18 +63,23 @@ export function CraftHeader({
   extra?: ReactNode;
 }) {
   return (
-    <div className="flex items-start justify-between gap-3 border-b-2 border-[#123E73] pb-1.5">
-      <div className="min-w-0 flex-1">
-        <h1 className="text-[15px] font-black uppercase leading-tight tracking-wide text-[#123E73]">{title}</h1>
-        {subtitle && <p className="text-[9px] font-semibold text-[#1A56A8]">{subtitle}</p>}
-        {extra}
+    <div className="flex items-start justify-between gap-3 border-b-2 border-[#123E73] pb-2">
+      <div className="flex min-w-0 flex-1 items-stretch gap-2">
+        <div className="w-1 shrink-0 rounded-full bg-gradient-to-b from-[#123E73] to-[#6345A6]" />
+        <div className="min-w-0 flex-1">
+          <h1 className="text-[15px] font-black uppercase leading-tight tracking-wide text-[#123E73]">{title}</h1>
+          {subtitle && <p className="text-[9.5px] font-bold text-[#1A56A8]">{subtitle}</p>}
+          {extra}
+        </div>
       </div>
-      <div className="shrink-0 rounded-md border border-slate-300 px-2 py-1 text-[9px] leading-4 text-slate-700">
+      <div className="shrink-0 rounded-lg border border-slate-200 bg-slate-50/80 px-2.5 py-1 text-[9px] leading-4 text-slate-700">
         <div>
-          <span className="font-semibold">Report No. :</span> {reportNo}
+          <span className="font-semibold text-slate-500">Report No.:</span>{' '}
+          <span className="font-bold text-slate-900">{reportNo}</span>
         </div>
         <div>
-          <span className="font-semibold">Reported On :</span> {reportedOn}
+          <span className="font-semibold text-slate-500">Reported On:</span>{' '}
+          <span className="font-bold text-slate-900">{reportedOn}</span>
         </div>
       </div>
     </div>
@@ -97,15 +102,15 @@ export function CraftSection({
   aside?: ReactNode;
 }) {
   return (
-    <section className={`overflow-hidden rounded-md border border-slate-200 ${className}`}>
-      <div className={`${TONES[tone]} flex items-center justify-between px-2 py-[2px] text-[9px] font-black uppercase tracking-wide text-white`}>
+    <section className={`overflow-hidden rounded-lg border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.03)] print:shadow-none ${className}`}>
+      <div className={`${TONES[tone]} flex items-center justify-between px-2.5 py-[3px] text-[9px] font-black uppercase tracking-wider text-white`}>
         <span>
           {no != null && no !== '' ? `${no}. ` : ''}
           {title}
         </span>
         {aside}
       </div>
-      <div className="bg-white px-1.5 py-1">{children}</div>
+      <div className="bg-white px-2 py-1.5">{children}</div>
     </section>
   );
 }
@@ -397,12 +402,14 @@ export function CraftSignatures({ boxes, date, time }: { boxes: SignBox[]; date?
 export function CraftFooter({
   preparedBy,
   verifiedBy,
+  verifiedTitle = 'Verified By',
   consultant,
   releasedBy,
   date,
 }: {
   preparedBy?: string;
   verifiedBy?: string;
+  verifiedTitle?: string;
   consultant?: string;
   releasedBy?: string;
   date?: string;
@@ -413,7 +420,7 @@ export function CraftFooter({
         date={date}
         boxes={[
           { title: 'Prepared By', subtitle: 'Lab Technician', name: preparedBy },
-          { title: 'Verified By', subtitle: 'Embryologist', name: verifiedBy },
+          { title: verifiedTitle, subtitle: 'Embryologist', name: verifiedBy },
           { title: 'Consultant', name: consultant },
           { title: 'Released By', name: releasedBy },
         ]}

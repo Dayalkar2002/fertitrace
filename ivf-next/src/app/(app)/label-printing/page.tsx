@@ -18,6 +18,7 @@ import {
   generateCompactAlphanumeric,
   formatCompactCryoLocation,
   formatCompactTimestamp,
+  labelUsesLinearBarcode,
 } from '@/lib/fertitrace-qr';
 import {
   apiGenerateQR,
@@ -26,6 +27,7 @@ import {
   apiListQRHistory,
 } from '@/lib/services/fertitrace-qr';
 import { FertiTraceQRCode } from '@/components/common/fertitrace-qr-code';
+import { FertiTraceBarcode } from '@/components/common/fertitrace-barcode';
 import type { PatientCycleRow } from '@/lib/types/cycle';
 import Link from 'next/link';
 
@@ -202,6 +204,11 @@ export default function LabelPrintingPage() {
   const currentConsumableObj = useMemo(() => {
     return FERTITRACE_CONSUMABLES.find((c) => c.code === consumableCode) || FERTITRACE_CONSUMABLES[6];
   }, [consumableCode]);
+
+  const strawBarcode = labelUsesLinearBarcode(
+    currentRecord?.containerType || consumableCode,
+    currentRecord?.labelSize || labelSizeKey
+  );
 
   // Fetch cycles of this patient
   useEffect(() => {
@@ -420,8 +427,11 @@ export default function LabelPrintingPage() {
     if (!target) return;
 
     window.print();
+    const strawJob = labelUsesLinearBarcode(target.containerType, target.labelSize);
     setStatusMessage({
-      text: `Sent ${copies} copies of Specimen ${target.specimenId} to thermal printer.`,
+      text: strawJob
+        ? `Sent ${copies} straw barcode copies of ${target.specimenId} to the ZDesigner ZD621R. Choose that printer and set margins to none.`
+        : `Sent ${copies} QR label copies of ${target.specimenId} to the ZDesigner ZD621R. Choose that printer and set margins to none.`,
       type: 'info',
     });
 
@@ -713,7 +723,13 @@ export default function LabelPrintingPage() {
                 <label className="text-[11px] font-bold text-slate-600 mb-1 block">Consumable Type</label>
                 <select
                   value={consumableCode}
-                  onChange={(e) => setConsumableCode(e.target.value)}
+                  onChange={(e) => {
+                    const code = e.target.value;
+                    setConsumableCode(code);
+                    if (code === '12' && labelSizeKey !== 'A' && labelSizeKey !== 'C') {
+                      handleLabelSizeChange('C');
+                    }
+                  }}
                   className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-bold text-slate-800 focus:border-[#6345A6] focus:outline-hidden"
                 >
                   {FERTITRACE_CONSUMABLES.map((c) => (
@@ -768,6 +784,11 @@ export default function LabelPrintingPage() {
                     </option>
                   ))}
                 </select>
+                {consumableCode === '12' && (
+                  <p className="mt-1.5 text-[10px] font-semibold text-amber-800">
+                    Straw labels print a Code 128 barcode on the ZD621R. A QR on this flag is too small for the TC22 to read. Load Roll C (50.8 × 6.4 mm) or Roll A.
+                  </p>
+                )}
               </div>
             </div>
 
@@ -920,15 +941,25 @@ export default function LabelPrintingPage() {
                   <span>{activePat.refNo}</span>
                 </div>
 
-                {/* Center Content: QR + Details */}
-                <div className="flex items-center gap-3 py-2">
-                  {/* High-res QR code */}
-                  <div className="shrink-0 rounded-sm bg-white p-1 border border-slate-200 flex items-center justify-center">
-                    <FertiTraceQRCode
-                      value={currentRecord?.qrString || livePreviewQRString}
-                      size={currentSizeObj.heightMm > 20 ? 80 : 54}
-                    />
-                  </div>
+                {/* Center Content: QR or straw barcode + details */}
+                <div className={`flex gap-3 py-2 ${strawBarcode ? 'flex-col' : 'items-center'}`}>
+                  {strawBarcode ? (
+                    <div className="w-full rounded-sm border border-slate-200 bg-white px-1 py-1">
+                      <div className="h-10 w-full">
+                        <FertiTraceBarcode value={currentRecord?.compactCode || livePreviewCompactCode} />
+                      </div>
+                      <div className="truncate text-center font-mono text-[8px] font-bold text-slate-900">
+                        {currentRecord?.compactCode || livePreviewCompactCode}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="shrink-0 rounded-sm bg-white p-1 border border-slate-200 flex items-center justify-center">
+                      <FertiTraceQRCode
+                        value={currentRecord?.qrString || livePreviewQRString}
+                        size={currentSizeObj.heightMm > 20 ? 80 : 54}
+                      />
+                    </div>
+                  )}
 
                   {/* Biological & Procedure Text */}
                   <div className="flex-1 space-y-0.5 text-[9px] text-slate-800 leading-tight">
@@ -1313,45 +1344,125 @@ export default function LabelPrintingPage() {
 
       </div>
 
-      {/* Hidden Printable Area for @media print Thermal Output */}
-      <div className="hidden print:block font-mono" ref={printableAreaRef}>
-        {currentRecord && (
-          <div
-            style={{
-              width: `${currentSizeObj.widthMm}mm`,
-              height: `${currentSizeObj.heightMm}mm`,
-              padding: '2mm',
-              boxSizing: 'border-box',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-              fontSize: '7pt',
-              lineHeight: 1.1,
-              color: 'black',
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid black', paddingBottom: '1mm' }}>
-              <strong>FERTITRACE</strong>
-              <span>{currentRecord.caseId}</span>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '2mm', margin: '1mm 0' }}>
-              <div style={{ width: '18mm', height: '18mm' }}>
-                <FertiTraceQRCode value={currentRecord.qrString} size={68} />
-              </div>
-              <div>
-                <div style={{ fontWeight: 'bold', fontSize: '8pt' }}>{currentRecord.patientName || currentRecord.caseId}</div>
-                <div>{currentRecord.specimenType} • #{currentRecord.containerUnitNo}</div>
-                <div>Proc: {currentRecord.procedureName || 'IVF'}</div>
-                <div style={{ fontSize: '6pt' }}>ID: {currentRecord.specimenId}</div>
-              </div>
-            </div>
-
-            <div style={{ borderTop: '1px solid black', paddingTop: '1mm', textAlign: 'center', fontSize: '6.5pt', fontWeight: 'bold' }}>
-              *{currentRecord.compactCode}*
-            </div>
-          </div>
-        )}
+      {/* Hidden printable label. Page size matches the roll so the ZD621R does not scale or clip it. */}
+      <div id="fertitrace-label-print" className="hidden print:block" ref={printableAreaRef}>
+        {currentRecord && (() => {
+          const printSize =
+            FERTITRACE_LABEL_SIZES.find((s) => s.key === currentRecord.labelSize) || currentSizeObj;
+          const printStraw = labelUsesLinearBarcode(currentRecord.containerType, printSize.key);
+          const thin = printSize.heightMm <= 8;
+          const copyCount = Math.max(1, Math.min(copies, 20));
+          const symbolMm = Math.max(8, Math.min(18, printSize.heightMm - 8));
+          return (
+            <>
+              <style dangerouslySetInnerHTML={{ __html: `
+                @page fertitrace-label {
+                  size: ${printSize.widthMm}mm ${printSize.heightMm}mm;
+                  margin: 0;
+                }
+                @media print {
+                  body * { visibility: hidden !important; }
+                  #fertitrace-label-print, #fertitrace-label-print * { visibility: visible !important; }
+                  #fertitrace-label-print {
+                    page: fertitrace-label;
+                    position: absolute !important;
+                    left: 0 !important;
+                    top: 0 !important;
+                    margin: 0 !important;
+                    padding: 0 !important;
+                    background: #fff !important;
+                  }
+                  .ft-label-sheet {
+                    width: ${printSize.widthMm}mm !important;
+                    height: ${printSize.heightMm}mm !important;
+                    margin: 0 !important;
+                    overflow: hidden !important;
+                    background: #fff !important;
+                    color: #000 !important;
+                    page-break-after: always !important;
+                    break-after: page !important;
+                    box-sizing: border-box !important;
+                  }
+                  .ft-label-sheet:last-child {
+                    page-break-after: auto !important;
+                    break-after: auto !important;
+                  }
+                }
+              `}} />
+              {Array.from({ length: copyCount }).map((_, index) => (
+                <div key={index} className="ft-label-sheet" style={{ fontFamily: 'Arial, Helvetica, sans-serif' }}>
+                  {printStraw ? (
+                    <div style={{
+                      height: '100%',
+                      boxSizing: 'border-box',
+                      padding: thin ? '0.3mm 1.2mm 0.2mm' : '1mm 1.4mm',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      background: '#fff',
+                    }}>
+                      {!thin && (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '6pt', fontWeight: 700, lineHeight: 1.1 }}>
+                          <span>FERTITRACE</span>
+                          <span>{currentRecord.caseId}</span>
+                        </div>
+                      )}
+                      {!thin && (
+                        <div style={{ fontSize: '6pt', lineHeight: 1.15 }}>
+                          {currentRecord.specimenType} #{currentRecord.containerUnitNo}
+                          {currentRecord.procedureName ? ` · ${currentRecord.procedureName}` : ''}
+                        </div>
+                      )}
+                      <div style={{ flex: 1, minHeight: 0, marginTop: thin ? 0 : '0.5mm' }}>
+                        <FertiTraceBarcode value={currentRecord.compactCode} />
+                      </div>
+                      <div style={{
+                        textAlign: 'center',
+                        fontFamily: 'Consolas, monospace',
+                        fontSize: thin ? '4.5pt' : '5.5pt',
+                        fontWeight: 700,
+                        lineHeight: 1,
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                      }}>
+                        {currentRecord.compactCode}
+                      </div>
+                    </div>
+                  ) : (
+                    <div style={{
+                      height: '100%',
+                      boxSizing: 'border-box',
+                      padding: '1mm',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'space-between',
+                      background: '#fff',
+                      color: '#000',
+                    }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '0.2mm solid #000', paddingBottom: '0.4mm', fontSize: '6pt', fontWeight: 700 }}>
+                        <span>FERTITRACE</span>
+                        <span>{currentRecord.caseId}</span>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '1.5mm', flex: 1, minHeight: 0 }}>
+                        <div style={{ width: `${symbolMm}mm`, height: `${symbolMm}mm`, flexShrink: 0 }}>
+                          <FertiTraceQRCode value={currentRecord.qrString} size={Math.round(symbolMm * 3.6)} />
+                        </div>
+                        <div style={{ fontSize: '6.5pt', lineHeight: 1.2 }}>
+                          <div style={{ fontWeight: 700 }}>{currentRecord.patientName || currentRecord.caseId}</div>
+                          <div>{currentRecord.specimenType} #{currentRecord.containerUnitNo}</div>
+                          <div>{currentRecord.procedureName || 'IVF'}</div>
+                          <div>{currentRecord.specimenId}</div>
+                        </div>
+                      </div>
+                      <div style={{ borderTop: '0.2mm solid #000', paddingTop: '0.3mm', textAlign: 'center', fontSize: '5.5pt', fontWeight: 700, fontFamily: 'Consolas, monospace' }}>
+                        {currentRecord.compactCode}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </>
+          );
+        })()}
       </div>
 
     </div>

@@ -208,3 +208,15 @@ export function resolveConsumableName(code: string): string {
   const found = FERTITRACE_CONSUMABLES.find((c) => c.code === code);
   return found ? found.name : `CONTAINER-${code}`;
 }
+
+/**
+ * Straw flags are too small for a QR. Those labels print a Code 128 barcode
+ * of the compact alphanumeric line so the TC22 can read them.
+ * Code 12 is the vitrification straw. Size C is the 50.8 × 6.4 mm straw flag.
+ */
+export function labelUsesLinearBarcode(consumableCode: string, labelSize?: string): boolean {
+  const code = String(consumableCode || '').trim().toUpperCase();
+  if (code === '12' || code.includes('STRAW')) return true;
+  if (labelSize === 'C') return true;
+  return false;
+}

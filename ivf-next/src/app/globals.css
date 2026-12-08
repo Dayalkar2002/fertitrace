@@ -99,6 +99,43 @@ body {
   padding: 3in 12mm 1in 12mm;
 }
 
+@media screen {
+  .letterhead-compact .a4-letterhead > div {
+    width: 100%;
+    max-width: 1200px;
+  }
+
+  .letterhead-compact .a4-letterhead-page {
+    width: 100%;
+    min-height: auto;
+    padding: 0;
+    border-radius: 14px;
+    background: transparent;
+    box-shadow: none !important;
+  }
+
+  .letterhead-compact .summary-sheet-page {
+    background: #ffffff;
+    padding: 20px 24px;
+    border-radius: 12px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+  }
+
+  .letterhead-compact .letterhead-band {
+    display: none;
+  }
+}
+
+@page fertitrace-card {
+  size: 85.6mm 53.98mm;
+  margin: 0;
+}
+
+@page fertitrace-label {
+  margin: 0;
+}
+
 @media print {
   @page {
     margin: 12mm;
@@ -132,8 +169,20 @@ body {
 
   aside,
   header,
-  .print-hide {
+  .print-hide,
+  .print\:hidden {
     display: none !important;
+  }
+
+  html,
+  body,
+  .h-screen,
+  .overflow-hidden,
+  .overflow-y-auto,
+  .overflow-auto {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
   }
 
   main {

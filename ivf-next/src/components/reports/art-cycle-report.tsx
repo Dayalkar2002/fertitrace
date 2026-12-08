@@ -2,29 +2,24 @@
 
 import { useEffect, useState } from 'react';
 import { ModuleAlerts, PatientRequired, usePatientIds } from '@/components/clinical/clinical-shared';
-import {
-  fieldDate,
-  GameteTable,
-  HormoneAssays,
-  HtmlNote,
-  ReportSelect,
-  TransferTable,
-  TypePills,
-  val,
-} from '@/components/reports/clinical-report';
-import {
-  CraftFooter,
-  CraftHeader,
-  CraftPage,
-  CraftPairs,
-  CraftPaper,
-  CraftSection,
-} from '@/components/reports/craft-report';
+import { SummaryWorkspace } from '@/components/reports/summary-workspace';
+import { SmartArtSheet } from '@/components/reports/smart-cycle-sheet';
+import { CraftPage, CraftPaper } from '@/components/reports/craft-report';
 import { useAuth } from '@/contexts/auth-context';
 import { ApiError } from '@/lib/api';
 import { listArtCycles, loadArtCycleSummary, type ArtCycleOption, type ArtCycleSummaryResult } from '@/lib/services/reports';
 import { ART_CYCLE_TYPES, ART_CYCLE_LABELS } from '@/lib/types/reports';
 import type { ReportRow } from '@/lib/types/reports';
+
+const ART_TYPE_DESCRIPTIONS: Record<string, string> = {
+  'OP+ET': 'Oocyte Pick-up + Embryo Transfer',
+  FET: 'Frozen Embryo Transfer',
+  OF: 'Oocyte Cryopreservation',
+  THO: 'Thaw Oocyte + Embryo Transfer',
+  ER: 'Embryo Recipient',
+  OD: 'Oocyte Donor',
+  OR: 'Oocyte Recipient',
+};
 
 function sectionRows(summary: ArtCycleSummaryResult | null, name: string): ReportRow[] {
   return summary?.sections.find((s) => s.name === name)?.rows || [];
@@ -37,7 +32,7 @@ function artHeading(typeIndex?: number, title?: string): string {
     case 1:
       return 'ART CYCLE SUMMARY - FET';
     case 2:
-      return 'ART CYCLE SUMMARY - Oocyte Freezing';
+      return 'ART CYCLE SUMMARY - Frozen Oocyte Donor';
     case 3:
       return 'ART CYCLE SUMMARY - THO+ET';
     case 4:
@@ -63,6 +58,7 @@ export function ArtCycleReport() {
   const [error, setError] = useState('');
   const [summary, setSummary] = useState<ArtCycleSummaryResult | null>(null);
   const [overrideType, setOverrideType] = useState<number | undefined>(undefined);
+  const [reportView, setReportView] = useState<'summary' | 'embryo' | 'oocyte'>('summary');
 
   useEffect(() => {
     if (!token || !ready) return;
@@ -115,12 +111,9 @@ export function ArtCycleReport() {
     };
   }, [token, selectedId, overrideType, patientName]);
 
-  function handleTypeChange(newType: number) {
-    setOverrideType(newType);
-  }
-
   function handleCycleChange(newCycleId: string) {
     setOverrideType(undefined);
+    setReportView('summary');
     setSelectedId(newCycleId);
   }
 
@@ -129,41 +122,119 @@ export function ArtCycleReport() {
     sectionRows(summary, 'FET Summary')[0] ||
     sectionRows(summary, 'Embryo Summary')[0] ||
     sectionRows(summary, 'Oocyte Summary')[0];
+  const oocyteSummary = sectionRows(summary, 'Oocyte Summary')[0];
   const etRows = sectionRows(summary, 'ET Transfer')
     .concat(sectionRows(summary, 'ET Celler'))
     .concat(sectionRows(summary, 'Patient Transfer'));
   const btRows = sectionRows(summary, 'BT Transfer').concat(sectionRows(summary, 'BT Celler'));
   const oocyteStraw = sectionRows(summary, 'Oocyte Straw');
+  const oocyteGamete = sectionRows(summary, 'Oocyte Gamete');
+  const oocyteLocations = sectionRows(summary, 'Oocyte Locations');
   const etFrozen = sectionRows(summary, 'ET Frozen');
   const btFrozen = sectionRows(summary, 'BT Frozen');
+  const refrozenLocations = sectionRows(summary, 'Refrozen Locations');
+  const erSemen = sectionRows(summary, 'ER Donor Semen');
+
+  const isUnderPrep = Boolean(
+    summary?.underPreparation || summary?.sections.some((s) => s.name === 'Under Preparation')
+  );
+  const activeTypeIndex = overrideType !== undefined ? overrideType : (summary?.type ?? 0);
+  const embryoEnabled =
+    summary?.hasEmbryoFreezing ??
+    (activeTypeIndex !== 5 &&
+      activeTypeIndex !== 2 &&
+      (etFrozen.length > 0 || btFrozen.length > 0 || refrozenLocations.length > 0));
+  const oocyteEnabled =
+    summary?.hasOocyteFreezing ?? (oocyteStraw.length > 0 || oocyteLocations.length > 0);
+  const view =
+    reportView === 'embryo' && embryoEnabled ? 'embryo' : reportView === 'oocyte' && oocyteEnabled ? 'oocyte' : 'summary';
+  const lockId = (summary?.cycleId || selectedId.split('--')[0] || '').trim();
+
+  const sheetTitle =
+    view === 'oocyte' && oocyteSummary
+      ? String(oocyteSummary.FreezeCaption || '') === 'Received from Donor'
+        ? 'ART CYCLE SUMMARY - Frozen Oocyte Donor'
+        : 'ART CYCLE SUMMARY - Frozen Oocyte Self'
+      : summary?.sheetTitle || artHeading(summary?.type, summary?.title);
+
+  const sheetSubtitle =
+    view === 'oocyte' && oocyteSummary
+      ? String(oocyteSummary.FreezeCaption || '') === 'Received from Donor'
+        ? 'Frozen Oocyte Donor'
+        : 'Frozen Oocyte Self'
+      : summary?.sheetSubtitle || ART_CYCLE_LABELS[ART_CYCLE_TYPES[summary?.type ?? 0]] || summary?.typeLabel;
+
   return (
     <PatientRequired>
-      <div className="print:hidden mb-3 flex flex-wrap items-center gap-4">
-        <ReportSelect
-          label="Name :"
-          value={selectedId}
-          onChange={handleCycleChange}
-          placeholder={loadingList ? 'Loading cycles…' : 'Select Patient / Cycle'}
-          options={cycles}
-          disabled={loadingList}
-        />
-        <TypePills
-          options={ART_CYCLE_TYPES}
-          labels={ART_CYCLE_LABELS}
-          selectedIndex={overrideType !== undefined ? overrideType : (summary?.type ?? 0)}
-          onChange={handleTypeChange}
-        />
-        <button
-          type="button"
-          onClick={() => window.print()}
-          className="ml-auto rounded-lg bg-[#123E73] px-3 py-1.5 text-xs font-bold text-white shadow hover:bg-[#0d2e56] transition-colors"
-        >
-          Print
-        </button>
-      </div>
+      <SummaryWorkspace
+        title="ART Cycle Summary"
+        token={token}
+        patId={patId}
+        patName={patientName}
+        lockId={lockId}
+        selectLabel="Cycle"
+        selectValue={selectedId}
+        onSelect={handleCycleChange}
+        options={cycles.map((opt) => ({
+          id: opt.id,
+          label: opt.label,
+          badge: opt.cycleId || opt.id.split('--')[0],
+          title: opt.category || opt.label,
+          subtitle: opt.patientName || patientName,
+          meta: opt.date,
+        }))}
+        selectDisabled={loadingList}
+        ready={Boolean(summary) && !loadingSummary && !isUnderPrep}
+        procedures={ART_CYCLE_TYPES.map((option) => ({
+          key: option,
+          label: ART_CYCLE_LABELS[option] ?? option,
+          description: ART_TYPE_DESCRIPTIONS[option],
+        }))}
+        procedureIndex={activeTypeIndex}
+        onProcedure={(index) => setOverrideType(index)}
+        reportViews={[
+          { id: 'summary', label: 'Summary', enabled: true },
+          { id: 'embryo', label: 'Embryo Freezing', enabled: embryoEnabled },
+          { id: 'oocyte', label: 'Oocyte Freezing', enabled: oocyteEnabled },
+        ]}
+        reportView={view}
+        onReportView={(id) => setReportView(id as 'summary' | 'embryo' | 'oocyte')}
+      >
+      {overrideType !== undefined && (
+        <div className="print:hidden mb-2 flex items-center gap-2 text-[11px]">
+          <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 font-semibold text-amber-700">
+            Manual template · {ART_TYPE_DESCRIPTIONS[ART_CYCLE_TYPES[activeTypeIndex]] || ''}
+          </span>
+          <button type="button" onClick={() => setOverrideType(undefined)} className="font-bold text-[#6345A6] hover:underline">
+            Auto-detect
+          </button>
+        </div>
+      )}
+
       <ModuleAlerts error={error} />
-      {loadingSummary && <p className="print:hidden mb-3 text-sm text-slate-500">Loading ART Cycle summary…</p>}
-      {summary?.underPreparation && (
+
+      {!loadingList && !error && cycles.length === 0 && (
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center shadow-card print:hidden">
+          <h3 className="text-base font-bold text-slate-900">No ART Cycles Found</h3>
+          <p className="mt-1 text-sm text-slate-500">
+            There are no ART cycles recorded for <span className="font-semibold text-slate-700">{patientName || 'this patient'}</span> yet.
+          </p>
+        </div>
+      )}
+
+      {loadingSummary && (
+        <div className="print:hidden mx-auto max-w-[210mm] space-y-3 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div className="mx-auto h-7 w-72 animate-pulse rounded-lg bg-slate-200" />
+          <div className="grid grid-cols-3 gap-3">
+            <div className="h-20 animate-pulse rounded-xl bg-slate-100" />
+            <div className="h-20 animate-pulse rounded-xl bg-slate-100" />
+            <div className="h-20 animate-pulse rounded-xl bg-slate-100" />
+          </div>
+          <div className="h-36 animate-pulse rounded-xl bg-slate-100" />
+        </div>
+      )}
+
+      {summary && !loadingSummary && isUnderPrep && (
         <div className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-900 shadow-sm print:hidden">
           <div className="flex items-center gap-2 font-bold text-amber-800">
             <svg className="h-5 w-5 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -176,104 +247,41 @@ export function ArtCycleReport() {
           </p>
         </div>
       )}
-      {summary && !loadingSummary && !summary.underPreparation && (
+
+      {summary && !loadingSummary && !isUnderPrep && (
         <CraftPaper>
           <CraftPage>
-          <CraftHeader
-            title={artHeading(summary.type, summary.title)}
-            reportNo={`ART/${summary.cycleId}`}
-            reportedOn={fieldDate(patient, 'CycODate', 'MaxDate') || new Date().toLocaleDateString('en-GB')}
-          />
-
-          <div className="mt-1.5 space-y-1.5 text-[10px] [&_div]:text-[10px] [&_p]:text-[10px] [&_table]:text-[9.5px] [&_td]:py-[2px] [&_th]:py-[3px]">
-            <CraftSection no={1} title="Patient & Cycle Details" tone="navy">
-              <div className="grid grid-cols-2 gap-4">
-                <CraftPairs
-                  columns={1}
-                  items={[
-                    { label: 'Patient Name', value: val(patient, 'PatName') || patientName },
-                    { label: 'UHID', value: selectedPatient?.uhid || val(patient, 'PatID') },
-                    { label: "Husband's Name", value: val(patient, 'patHusbName') || selectedPatient?.partner || '' },
-                    { label: 'Age', value: val(patient, 'PatAge') || String(selectedPatient?.age ?? '') },
-                    { label: 'L.M.P.', value: fieldDate(patient, 'CycHHLMP') },
-                  ]}
-                />
-                <CraftPairs
-                  columns={1}
-                  items={[
-                    { label: 'Cycle No.', value: val(patient, 'CycID') || summary.cycleId },
-                    { label: 'Date', value: fieldDate(patient, 'CycODate', 'MaxDate') },
-                    { label: 'Procedure', value: summary.typeLabel },
-                    { label: 'Smart Id', value: val(patient, 'PatID', 'Pat') },
-                    { label: 'OPU Done On', value: fieldDate(patient, 'OPUDoneOn') },
-                  ]}
-                />
-              </div>
-            </CraftSection>
-
-            <div className="grid grid-cols-2 gap-1.5">
-              <CraftSection no={2} title="Follicular Phase Treatment & Stimulation" tone="teal">
-                <HtmlNote html={val(patient, 'TreatMent')} />
-              </CraftSection>
-              <CraftSection no={3} title="Hormone Assays" tone="blue">
-                <HormoneAssays row={patient} />
-                <div className="mt-1.5 space-y-0.5 text-slate-700">
-                  <div>
-                    <b>Embryo Transfer Done On:</b> {fieldDate(patient, 'ETDate') || '—'}
-                  </div>
-                  <div>
-                    <b>Blastocyst Transfer Done On:</b> {fieldDate(patient, 'BTDate') || '—'}
-                  </div>
-                </div>
-              </CraftSection>
-            </div>
-
-            <div className="grid grid-cols-2 gap-1.5">
-              <CraftSection no={4} title="Gamete Distribution" tone="green">
-                <GameteTable row={patient} />
-              </CraftSection>
-              <div className="space-y-1.5">
-                <CraftSection no={5} title="Embryo Transfer Details" tone="orange">
-                  <TransferTable title="" rows={etRows} />
-                </CraftSection>
-                <CraftSection no={6} title="Blastocyst Transfer Details" tone="purple">
-                  <TransferTable title="" rows={btRows} />
-                </CraftSection>
-              </div>
-            </div>
-
-            {(etFrozen.length > 0 || btFrozen.length > 0) && (
-              <div className="grid grid-cols-2 gap-1.5">
-                {etFrozen.length > 0 && (
-                  <CraftSection no={7} title="Embryos Frozen" tone="sky">
-                    <TransferTable title="" rows={etFrozen} />
-                  </CraftSection>
-                )}
-                {btFrozen.length > 0 && (
-                  <CraftSection no={8} title="Blastocysts Frozen" tone="teal">
-                    <TransferTable title="" rows={btFrozen} />
-                  </CraftSection>
-                )}
-              </div>
-            )}
-
-            {oocyteStraw.length > 0 && (
-              <CraftSection no={9} title="Oocyte Straw" tone="sky">
-                <TransferTable title="" rows={oocyteStraw} />
-              </CraftSection>
-            )}
-
-            {val(patient, 'CycOAdvice') && (
-              <CraftSection no={10} title="Advice / Remarks" tone="navy">
-                <HtmlNote html={val(patient, 'CycOAdvice')} />
-              </CraftSection>
-            )}
-          </div>
-
-          <CraftFooter consultant={val(patient, 'DocName', 'RefDoctor')} date={fieldDate(patient, 'CycODate', 'MaxDate')} />
+            <SmartArtSheet
+              key={`${summary.cycleId}-${summary.type}-${view}`}
+              mode={view}
+              title={sheetTitle}
+              subtitle={sheetSubtitle}
+              procedure={
+                view === 'oocyte' || summary.type === 2
+                  ? sheetSubtitle || 'Frozen Oocyte Donor'
+                  : ART_CYCLE_LABELS[ART_CYCLE_TYPES[summary.type]] || summary.typeLabel
+              }
+              cycleKind={summary.type}
+              patient={patient}
+              patientName={patientName}
+              partner={selectedPatient?.partner || ''}
+              cycleId={summary.cycleId}
+              etRows={etRows}
+              btRows={btRows}
+              etFrozen={etFrozen}
+              btFrozen={btFrozen}
+              refrozenLocations={refrozenLocations}
+              oocyteSummary={oocyteSummary}
+              oocyteStraw={oocyteStraw}
+              oocyteGamete={oocyteGamete}
+              oocyteLocations={oocyteLocations}
+              gameteRows={sectionRows(summary, 'Thaw Outcome').concat(sectionRows(summary, 'ER Gamete'))}
+              erSemen={erSemen}
+            />
           </CraftPage>
         </CraftPaper>
       )}
+      </SummaryWorkspace>
     </PatientRequired>
   );
 }

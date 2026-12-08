@@ -63,6 +63,7 @@ export default function DashboardPage() {
       : [
           { moduleKey: 'patient_management', title: 'Patient Management', description: 'Demographics & Directory', icon: 'patient', route: '/masters/patient', colorTheme: 'purple', orderIndex: 1, isPinned: true, isActive: true },
           { moduleKey: 'barcode_printing', title: 'Barcode Label Printing', description: 'Dish, Tube & Straw Labels', icon: 'label', route: '/label-printing', colorTheme: 'indigo', orderIndex: 2, isPinned: true, isActive: true },
+          { moduleKey: 'scan_validate', title: 'Scan & Validate', description: 'TC22 barcode and QR lookup', icon: 'witness', route: '/scan-validate', colorTheme: 'emerald', orderIndex: 2, isPinned: true, isActive: true },
           { moduleKey: 'cycle_creation', title: 'Cycle Creation', description: 'Start a new ART cycle', icon: 'cycle', route: '/cycle/creation', colorTheme: 'blue', orderIndex: 3, isPinned: true, isActive: true },
           { moduleKey: 'cycle_summary', title: 'Cycle Summary', description: 'All cycles taken by the patient', icon: 'cycle', route: '/cycle/summary', colorTheme: 'sky', orderIndex: 3, isPinned: true, isActive: true },
           { moduleKey: 'cycle_management', title: 'Cycle Retrieval Screen', description: 'Oocyte & semen source', icon: 'cycle', route: '/cycle/entry', colorTheme: 'indigo', orderIndex: 4, isPinned: true, isActive: true },
@@ -84,7 +85,7 @@ export default function DashboardPage() {
           day: '2-digit',
           month: 'short',
           year: 'numeric',
-          weekday: 'long',
+          weekday: 'short',
         })
       );
       setCurrentTime(
@@ -140,42 +141,55 @@ export default function DashboardPage() {
   const witnessVal = kpis?.witness ?? 0;
 
   return (
-    <div className="space-y-6 font-sans text-slate-800 selection:bg-purple-500 selection:text-white">
-      
-      {/* 1. Header Title & Live Ticking Clock */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between rounded-2xl bg-white p-4.5 shadow-xs border border-slate-200/80">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-black tracking-tight text-slate-900">
+    <div className="space-y-4 font-sans text-slate-800 selection:bg-purple-500 selection:text-white">
+      {/* 1. Compact Welcome Header, Live Clock & Quick Actions */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="font-display text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
               IVF Lab Dashboard
             </h1>
             {loading && (
               <span className="inline-flex items-center gap-1 rounded-full bg-purple-100 px-2.5 py-0.5 text-[10px] font-bold text-[#6345A6] animate-pulse">
-                Syncing data...
+                Syncing…
               </span>
             )}
           </div>
-          <p className="mt-0.5 text-xs text-slate-500 font-medium">
-            Welcome back, <span className="font-bold text-[#6345A6]">{user?.userName || 'Dr. Admin'}</span>. Real-time laboratory witnessing & clinical overview.
+          <p className="mt-0.5 truncate text-xs font-medium text-slate-500">
+            Welcome back, <span className="font-bold text-[#6345A6]">{user?.userName || 'Dr. Admin'}</span> · Real-time laboratory witnessing &amp; clinical overview.
           </p>
         </div>
 
-        {/* Live Date & Time Clock Widget */}
-        <div className="flex items-center gap-3.5 rounded-xl border border-purple-100 bg-purple-50/50 px-4 py-2 shadow-2xs">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#6345A6] text-white shadow-xs">
-            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <circle cx="12" cy="12" r="10" />
-              <polyline points="12 6 12 12 16 14" />
-            </svg>
-          </div>
-          <div>
-            <div className="text-xs font-bold text-slate-800">
-              {currentDate || 'Loading date...'}
-            </div>
-            <div className="text-xs font-bold text-[#6345A6] font-mono mt-0.5">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Compact Live Date & Time Pill */}
+          <div className="inline-flex h-9 items-center gap-2 rounded-xl border border-slate-200/90 bg-white px-3 text-xs shadow-2xs">
+            <span className="h-2 w-2 rounded-full bg-emerald-500 ring-4 ring-emerald-500/15" />
+            <span className="font-semibold text-slate-700">{currentDate || 'Loading…'}</span>
+            <span className="h-3.5 w-px bg-slate-200" />
+            <span className="font-mono font-bold tabular-nums text-[#6345A6]">
               {currentTime || '00:00:00 AM'}
-            </div>
+            </span>
           </div>
+
+          <Link
+            href="/scan-validate"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 shadow-2xs transition hover:border-purple-300 hover:bg-purple-50 hover:text-[#6345A6]"
+          >
+            <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 12h10" />
+            </svg>
+            Scan Dish
+          </Link>
+
+          <Link
+            href="/cycle/creation"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#6345A6] px-3.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#523590]"
+          >
+            <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            New Cycle
+          </Link>
         </div>
       </div>
 

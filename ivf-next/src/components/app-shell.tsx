@@ -22,6 +22,24 @@ import {
 
 import { LeftMenuItem, DEFAULT_LEFT_MENUS, TOP_NAV_MENUS } from '@/lib/nav-config';
 
+function withScanValidate(items: LeftMenuItem[]): LeftMenuItem[] {
+  if (items.some((item) => item.route === '/scan-validate')) return items;
+  const scan: LeftMenuItem = {
+    nodeId: 19,
+    nodeName: 'scan_validate',
+    label: 'Scan & Validate',
+    route: '/scan-validate',
+    icon: 'witness',
+    orderIndex: 16,
+    isActive: true,
+  };
+  const index = items.findIndex((item) => item.route === '/label-printing' || item.route === '/smartcard');
+  if (index < 0) return [...items, scan];
+  const next = [...items];
+  next.splice(index + 1, 0, scan);
+  return next;
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -31,7 +49,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { selectedPatient } = usePatient();
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [leftMenus, setLeftMenus] = useState<LeftMenuItem[]>(
-    DEFAULT_LEFT_MENUS.filter((item) => item.nodeName !== 'consent_forms' && item.route !== '/consent')
+    withScanValidate(
+      DEFAULT_LEFT_MENUS.filter((item) => item.nodeName !== 'consent_forms' && item.route !== '/consent')
+    )
   );
   const [expandedNodes, setExpandedNodes] = useState<Record<string, boolean>>({
     patient_management: true,
@@ -89,12 +109,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         const json = await res.json();
         if (json.success && json.leftMenu && json.leftMenu.length > 0) {
           setLeftMenus(
-            json.leftMenu.filter(
-              (item: LeftMenuItem) =>
-                item.nodeName !== 'cryopreservation' &&
-                item.label !== 'Cryopreservation' &&
-                item.nodeName !== 'consent_forms' &&
-                item.route !== '/consent'
+            withScanValidate(
+              json.leftMenu.filter(
+                (item: LeftMenuItem) =>
+                  item.nodeName !== 'cryopreservation' &&
+                  item.label !== 'Cryopreservation' &&
+                  item.nodeName !== 'consent_forms' &&
+                  item.route !== '/consent'
+              )
             )
           );
         }
@@ -523,7 +545,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           {/* Patient Context Bar if active */}
           {selectedPatient && (
-            <div className="border-b border-slate-200/80 bg-white px-3 sm:px-5 py-2 print:hidden">
+            <div className="border-b border-slate-200/70 bg-white/95 px-3 py-1.5 sm:px-5 print:hidden">
               <PatientContextBar
                 patient={selectedPatient}
                 onSelectPatient={() => dispatch(setShowPatientModal(true))}
@@ -532,7 +554,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           )}
 
           {/* Main Workspace with Instant Skeleton Loading & Top Progress Line */}
-          <main className="relative flex-1 p-3 sm:p-4 md:p-6 bg-[#f4f6fa] print:bg-white print:p-0">
+          <main className="relative flex-1 p-3 sm:p-4 md:px-6 md:py-4 bg-[#f4f6fa] print:bg-white print:p-0">
             {isNavigating && (
               <div className="fixed top-0 left-0 right-0 z-[9999] h-1 bg-gradient-to-r from-[#6345A6] via-[#7c3aed] to-emerald-400 animate-pulse shadow-xs" />
             )}
