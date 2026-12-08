@@ -1,0 +1,449 @@
+.iui-report {
+  --iui-teal: #00897b;
+  --iui-teal-dark: #00695c;
+  --iui-teal-light: #e0f2f1;
+  --iui-teal-border: #cbd5e1;
+  --iui-accent: #14b8a6;
+  --iui-row: #f8fafc;
+  background: #ffffff;
+  color: #0f172a;
+  padding: 14px 16px 16px 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+  position: relative;
+  overflow: hidden;
+  max-width: 960px;
+  margin: 0 auto;
+  box-sizing: border-box;
+  text-align: left;
+}
+.iui-report.theme-op { --iui-teal: #2563eb; --iui-teal-dark: #1d4ed8; --iui-teal-light: #dbeafe; --iui-teal-border: #93c5fd; --iui-accent: #60a5fa; --iui-row: #eff6ff; }
+.iui-report.theme-fet { --iui-teal: #059669; --iui-teal-dark: #047857; --iui-teal-light: #d1fae5; --iui-teal-border: #6ee7b7; --iui-accent: #34d399; --iui-row: #ecfdf5; }
+.iui-report.theme-tho { --iui-teal: #d97706; --iui-teal-dark: #b45309; --iui-teal-light: #fef3c7; --iui-teal-border: #fcd34d; --iui-accent: #fbbf24; --iui-row: #fffbeb; }
+.iui-report.theme-od { --iui-teal: #0369a1; --iui-teal-dark: #075985; --iui-teal-light: #e0f2fe; --iui-teal-border: #7dd3fc; --iui-accent: #38bdf8; --iui-row: #f0f9ff; }
+.iui-report.theme-or { --iui-teal: #4338ca; --iui-teal-dark: #3730a3; --iui-teal-light: #e0e7ff; --iui-teal-border: #a5b4fc; --iui-accent: #818cf8; --iui-row: #eef2ff; }
+.iui-report.theme-er { --iui-teal: #1d4ed8; --iui-teal-dark: #1e40af; --iui-teal-light: #dbeafe; --iui-teal-border: #93c5fd; --iui-accent: #60a5fa; --iui-row: #eff6ff; }
+.iui-report.theme-fzo { --iui-teal: #0e7490; --iui-teal-dark: #155e75; --iui-teal-light: #cffafe; --iui-teal-border: #67e8f9; --iui-accent: #22d3ee; --iui-row: #ecfeff; }
+.iui-report * { box-sizing: border-box; }
+.iui-clinic-header {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 1.15fr 1.7fr 1.15fr;
+  gap: 8px;
+  align-items: flex-start;
+  margin-bottom: 8px;
+  padding: 4px 2px 2px 2px;
+}
+.iui-doc-left,
+.iui-doc-right {
+  display: flex;
+  flex-direction: column;
+}
+.iui-doc-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.25;
+}
+.iui-doc-sub {
+  font-size: 9px;
+  font-weight: 600;
+  color: #475569;
+  margin-top: 1px;
+  line-height: 1.25;
+}
+.iui-brand-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  justify-content: center;
+}
+.iui-clinic-title {
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--iui-teal);
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  line-height: 1.15;
+  margin: 1px 0;
+}
+.iui-company-title {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  margin-bottom: 2px;
+  line-height: 1.15;
+}
+.iui-clinic-addr {
+  font-size: 8.5px;
+  font-weight: 600;
+  color: #475569;
+  max-width: 420px;
+  line-height: 1.2;
+}
+.iui-title-wrap {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 7px;
+}
+.iui-title-pill {
+  background: linear-gradient(135deg, var(--iui-teal-dark) 0%, var(--iui-teal) 100%);
+  color: #ffffff;
+  border-radius: 10px;
+  padding: 6px 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
+}
+.iui-title-badge-icon {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.iui-title-text {
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+  color: #ffffff;
+}
+.iui-subtitle-text {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--iui-teal);
+  margin-top: 2px;
+  letter-spacing: 0.3px;
+}
+.iui-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  margin-bottom: 8px;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.iui-card-pill {
+  background: linear-gradient(90deg, var(--iui-teal-dark) 0%, var(--iui-teal) 100%);
+  color: #ffffff;
+  padding: 4.5px 10px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.35px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: 9px 9px 0 0;
+}
+.iui-card-pill-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.iui-card-pill-right {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--iui-teal-light);
+  text-transform: none;
+}
+.iui-pill-ico {
+  width: 15px;
+  height: 15px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.iui-meta-label svg { color: var(--iui-teal); }
+.iui-opu-when { font-size: 12px; font-weight: 800; color: var(--iui-teal); }
+.iui-frozen-box-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  padding: 8px 16px;
+  background: var(--iui-row);
+  border-radius: 6px;
+  border: 1px dashed var(--iui-teal-border);
+}
+.iui-frozen-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.iui-frozen-label {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--iui-teal-dark);
+  letter-spacing: 0.6px;
+}
+.iui-frozen-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 25px;
+  padding: 0 8px;
+  background: var(--iui-teal);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  border-radius: 5px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.iui-frozen-divider {
+  width: 1px;
+  height: 22px;
+  background: var(--iui-teal-border);
+}
+.iui-card-body {
+  padding: 7px 10px;
+}
+.iui-grid-3col {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 4px 16px;
+  font-size: 10.5px;
+}
+.iui-meta-item {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  line-height: 1.4;
+}
+.iui-meta-label {
+  color: #64748b;
+  font-weight: 600;
+  min-width: 95px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.iui-meta-val {
+  color: #0f172a;
+  font-weight: 700;
+  flex: 1;
+  word-break: break-word;
+}
+.iui-grid-uo {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 7px;
+  margin-bottom: 6px;
+}
+.oocyte-straw-horizontal {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 0;
+}
+.oocyte-straw-matrix {
+  width: 100%;
+  table-layout: fixed;
+  margin: 0;
+}
+.oocyte-straw-matrix th,
+.oocyte-straw-matrix td {
+  text-align: center;
+  vertical-align: middle;
+  word-break: break-word;
+}
+.oocyte-straw-matrix .oocyte-straw-corner {
+  width: 58px;
+  min-width: 52px;
+  text-align: left !important;
+  white-space: nowrap;
+}
+.iui-grid-pair {
+  display: grid;
+  grid-template-columns: 0.9fr 1.1fr;
+  gap: 7px;
+  margin-bottom: 6px;
+}
+.iui-grid-2col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  margin-bottom: 6px;
+}
+.cs-swatch {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 4px;
+  vertical-align: middle;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+}
+.iui-bullet-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.45;
+}
+.iui-bullet-list li {
+  position: relative;
+  padding-left: 11px;
+  margin-bottom: 2px;
+  font-weight: 600;
+  color: #334155;
+}
+.iui-bullet-list li::before {
+  content: "•";
+  position: absolute;
+  left: 0;
+  top: -1px;
+  color: var(--iui-teal);
+  font-size: 11px;
+  font-weight: 900;
+}
+.iui-bullet-list b {
+  color: #0f172a;
+  font-weight: 700;
+}
+.iui-ovary-row {
+  display: flex;
+  gap: 14px;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 0;
+}
+.iui-ovary-row b {
+  font-weight: 700;
+  color: #0f172a;
+}
+.iui-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 9.5px;
+  text-align: center;
+}
+.iui-med-table {
+  table-layout: fixed;
+  width: 100%;
+}
+.iui-med-table th,
+.iui-med-table td {
+  word-break: break-word !important;
+  overflow-wrap: break-word !important;
+  white-space: normal !important;
+}
+.iui-table th {
+  background: var(--iui-teal);
+  color: #ffffff;
+  padding: 4.5px 6px;
+  font-weight: 700;
+  font-size: 9.5px;
+  border: 1px solid var(--iui-teal-dark);
+  letter-spacing: 0.15px;
+}
+.iui-table td {
+  padding: 3.5px 6px;
+  border: 1px solid #e2e8f0;
+  color: #0f172a;
+  font-weight: 600;
+  font-size: 9.5px;
+  word-break: break-word;
+  overflow-wrap: break-word;
+}
+/* Donor Sperm / semen detail headers: keep label text readable (no dark-on-dark / mid-word breaks). */
+.iui-table tr.cycle-semen-details-header td {
+  background: var(--iui-teal) !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+  font-size: 10px !important;
+  white-space: normal !important;
+  word-break: keep-all !important;
+  overflow-wrap: anywhere !important;
+  line-height: 1.25 !important;
+  text-align: center !important;
+  vertical-align: middle !important;
+}
+.iui-table tr.cycle-semen-details-values td {
+  text-align: center;
+  vertical-align: middle;
+}
+.iui-table tr:nth-child(even) {
+  background: var(--iui-row);
+}
+.iui-table td.col-remark {
+  text-align: left;
+}
+.iui-table td.col-sign {
+  min-width: 45px;
+}
+.iui-grid-process {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 7px;
+  margin-bottom: 6px;
+}
+.iui-grid-process-full {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 7px;
+  margin-bottom: 6px;
+}
+.iui-subgrid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px 14px;
+}
+.iui-subgrid-4 {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr 1fr;
+  gap: 1px 10px;
+}
+.iui-kv-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border-bottom: 1px dashed #e2e8f0;
+  padding: 1.5px 0;
+  font-size: 10px;
+}
+.iui-kv-label {
+  color: #475569;
+  font-weight: 600;
+}
+.iui-kv-val {
+  color: #0f172a;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.iui-treatment-body {
+  padding: 6px 10px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #0f172a;
+  line-height: 1.35;
+}
+
+/* Letterhead pages supply the page margin. Keep the sheet inside the content box. */
+.iui-report { max-width: none; margin: 0; }
+@media print {
+.iui-report { border: 0; box-shadow: none; padding: 0; background: #fff; }
+}

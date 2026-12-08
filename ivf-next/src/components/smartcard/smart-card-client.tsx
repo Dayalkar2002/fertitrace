@@ -4,6 +4,7 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { usePatientIds } from '@/components/clinical/clinical-shared';
 import { FertiTraceQRCode } from '@/components/common/fertitrace-qr-code';
+import { FertiTraceBarcode } from '@/components/common/fertitrace-barcode';
 
 export interface SmartCardRecord {
   id: string;
@@ -243,6 +244,116 @@ function playBeep(success: boolean) {
   } catch {
     // Ignore audio context restrictions
   }
+}
+
+const cardSheetStyle: React.CSSProperties = {
+  width: '85.6mm',
+  height: '53.98mm',
+  boxSizing: 'border-box',
+  padding: '2.2mm 3mm 1.5mm',
+  background: '#ffffff',
+  color: '#111111',
+  display: 'flex',
+  flexDirection: 'column',
+  overflow: 'hidden',
+  fontFamily: 'Arial, Helvetica, sans-serif',
+};
+
+function CardBarcodeBand({ value, caption }: { value: string; caption: string }) {
+  return (
+    <div style={{ background: '#ffffff', marginTop: 'auto' }}>
+      <div style={{ height: '13mm', width: '100%', background: '#ffffff' }}>
+        <FertiTraceBarcode value={value} />
+      </div>
+      <div style={{
+        textAlign: 'center',
+        fontFamily: 'Consolas, monospace',
+        fontSize: '8px',
+        fontWeight: 700,
+        letterSpacing: '0.03em',
+        lineHeight: 1.15,
+        color: '#111111',
+        whiteSpace: 'nowrap',
+        overflow: 'hidden',
+      }}>
+        {caption}
+      </div>
+    </div>
+  );
+}
+
+function Cr80CardFace({
+  card,
+  qrValue,
+  side,
+}: {
+  card: SmartCardRecord;
+  qrValue: string;
+  side: 'front' | 'back';
+}) {
+  if (side === 'back') {
+    return (
+      <div className="cr80-page" style={cardSheetStyle}>
+        <div style={{
+          height: '7mm',
+          margin: '-2.2mm -3mm 1.4mm',
+          background: '#111111',
+          color: '#ffffff',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: '0 3mm',
+          fontSize: '8px',
+          fontFamily: 'Consolas, monospace',
+        }}>
+          <span>FERTITRACE</span>
+          <span>SCAN BARCODE</span>
+        </div>
+        <div style={{ fontSize: '8px', lineHeight: 1.35 }}>
+          <div style={{ fontWeight: 700 }}>ART Act 2021 / 2022</div>
+          <div>Clinic property. Non-transferable. Scan this barcode on the TC22.</div>
+          <div style={{ marginTop: '0.8mm' }}>Valid until {card.expiryDate}</div>
+        </div>
+        <CardBarcodeBand value={`FTC|${card.identifierId}|${card.cardUid}`} caption={card.cardUid} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="cr80-page" style={cardSheetStyle}>
+      <div style={{
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'flex-end',
+        borderBottom: '0.35mm solid #111111',
+        paddingBottom: '0.8mm',
+        marginBottom: '1.2mm',
+      }}>
+        <div>
+          <div style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.04em', lineHeight: 1 }}>FERTITRACE</div>
+          <div style={{ fontSize: '7px', marginTop: '0.4mm' }}>PATIENT IDENTITY CARD</div>
+        </div>
+        <div style={{ fontSize: '8px', fontWeight: 700 }}>{card.status.toUpperCase()}</div>
+      </div>
+      <div style={{ display: 'flex', gap: '2mm', alignItems: 'flex-start' }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: '12px', fontWeight: 800, lineHeight: 1.15 }}>{card.holderName}</div>
+          {card.secondaryName && (
+            <div style={{ fontSize: '8px', marginTop: '0.3mm' }}>Spouse: {card.secondaryName}</div>
+          )}
+          <div style={{ fontSize: '8px', marginTop: '0.6mm' }}>UHID {card.identifierId}</div>
+          <div style={{ fontSize: '8px' }}>
+            {[card.gender, card.dob ? `DOB ${card.dob}` : '', card.bloodGroup].filter(Boolean).join(' · ')}
+          </div>
+          <div style={{ fontSize: '8px' }}>Valid {card.issueDate} – {card.expiryDate}</div>
+        </div>
+        <div style={{ width: '16mm', height: '16mm', flexShrink: 0, background: '#ffffff' }}>
+          <FertiTraceQRCode value={qrValue} size={58} />
+        </div>
+      </div>
+      <CardBarcodeBand value={`FTC|${card.identifierId}|${card.cardUid}`} caption={card.cardUid} />
+    </div>
+  );
 }
 
 export function SmartCardClient() {
@@ -495,7 +606,8 @@ export function SmartCardClient() {
   const qrString = `FT-WITNESS|UHID:${selectedCard.identifierId}|NAME:${encodeURIComponent(selectedCard.holderName)}|PARTNER:${encodeURIComponent(selectedCard.secondaryName || '')}|UID:${selectedCard.cardUid}|EXP:${selectedCard.expiryDate}`;
 
   return (
-    <div className="space-y-5 pb-12">
+    <>
+    <div className="space-y-5 pb-12 print:hidden">
       {/* Toast Notification */}
       {toastMessage && (
         <div className="fixed top-20 right-6 z-50 flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-white px-4 py-3 shadow-xl ring-1 ring-emerald-500/20 animate-in fade-in slide-in-from-top-4">
@@ -1297,7 +1409,7 @@ export function SmartCardClient() {
                 <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-100 text-lg">🖨️</span>
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">Print to CR-80 ISO Card</h3>
-                  <p className="text-[11px] text-slate-500">Zebra ZC300 / ZC100 & ZD611R Direct Card Printing Engine</p>
+                  <p className="text-[11px] text-slate-500">Zebra ZC300 USB Card Printer · CR80 · barcode in the lower band</p>
                 </div>
               </div>
               <button
@@ -1318,8 +1430,8 @@ export function SmartCardClient() {
                   onChange={(e) => setPrintPreset(e.target.value as 'zc300' | 'zd611r' | 'a4')}
                   className="w-full rounded-lg border border-slate-300 p-2 font-medium"
                 >
-                  <option value="zc300">Zebra ZC300 (CR-80 Card)</option>
-                  <option value="zd611r">Zebra ZD611R (RFID Tag)</option>
+                  <option value="zc300">Zebra ZC300 USB Card Printer</option>
+                  <option value="zd611r">ZDesigner ZD621R is for labels, not cards</option>
                   <option value="a4">Standard A4 Sheet (2x Cards)</option>
                 </select>
               </div>
@@ -1364,31 +1476,20 @@ export function SmartCardClient() {
             {/* Print Preview Card */}
             <div className="space-y-2">
               <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider">Print Preview Queue:</span>
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 flex flex-col items-center justify-center">
-                <div
-                  className="w-full max-w-sm rounded-[10px] overflow-hidden shadow-md border border-slate-300 bg-white"
-                  style={{ aspectRatio: '85.6 / 53.98' }}
-                >
-                  <div className="p-3 h-full flex flex-col justify-between text-[9px]">
-                    <div className="flex items-center justify-between border-b pb-1 font-bold text-slate-900">
-                      <span>FERTITRACE ART CENTRE</span>
-                      <span className="font-mono text-indigo-600">CR-80 READY</span>
-                    </div>
-                    <div className="flex items-center justify-between my-auto">
-                      <div>
-                        <div className="text-xs font-black text-slate-900">{selectedCard.holderName}</div>
-                        <div className="font-mono text-slate-600 font-bold">{selectedCard.identifierId} &bull; {selectedCard.cardUid}</div>
-                      </div>
-                      <div className="p-0.5 border rounded bg-white">
-                        <FertiTraceQRCode value={qrString} size={48} />
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-between border-t pt-1 text-[8px] text-slate-500 font-mono">
-                      <span>Print Sides: {printSides.toUpperCase()}</span>
-                      <span>300 DPI</span>
-                    </div>
+              <div className="rounded-xl border border-slate-200 bg-slate-100 p-4 flex flex-col items-center gap-3">
+                {(printSides === 'both' || printSides === 'front') && (
+                  <div className="shadow-md">
+                    <Cr80CardFace card={selectedCard} qrValue={qrString} side="front" />
                   </div>
-                </div>
+                )}
+                {(printSides === 'both' || printSides === 'back') && (
+                  <div className="shadow-md">
+                    <Cr80CardFace card={selectedCard} qrValue={qrString} side="back" />
+                  </div>
+                )}
+                <p className="text-[10px] text-slate-500 text-center max-w-md">
+                  Actual CR80 size. In the print dialog choose <strong>Zebra ZC300 USB Card Printer</strong>, paper size CR80, and margins None. The barcode sits in the lower band so the card edge does not cut it.
+                </p>
               </div>
             </div>
 
@@ -1654,114 +1755,54 @@ export function SmartCardClient() {
         </div>
       )}
 
-      {/* 8. Dedicated Hidden CR-80 Print Layout (Visible strictly during window.print()) */}
+    </div>
+
+      {/* CR80 sheet for the Zebra ZC300. White stock, barcode in a reserved lower band. */}
       <div id="cr80-print-container" className="hidden print:block">
         <style dangerouslySetInnerHTML={{
           __html: `
+            @page fertitrace-card {
+              size: 85.6mm 53.98mm;
+              margin: 0;
+            }
             @media print {
-              body * {
-                visibility: hidden !important;
-              }
-              #cr80-print-container, #cr80-print-container * {
-                visibility: visible !important;
-              }
+              body * { visibility: hidden !important; }
+              #cr80-print-container, #cr80-print-container * { visibility: visible !important; }
               #cr80-print-container {
-                position: fixed !important;
+                page: fertitrace-card;
+                position: absolute !important;
                 left: 0 !important;
                 top: 0 !important;
                 width: 85.6mm !important;
                 margin: 0 !important;
                 padding: 0 !important;
-                background: transparent !important;
+                background: #fff !important;
               }
               .cr80-page {
-                width: 85.60mm !important;
+                width: 85.6mm !important;
                 height: 53.98mm !important;
+                margin: 0 !important;
+                overflow: hidden !important;
                 page-break-after: always !important;
                 break-after: page !important;
                 box-sizing: border-box !important;
-                overflow: hidden !important;
-                margin: 0 !important;
-                padding: 3mm !important;
-                border-radius: 3.18mm !important;
-                -webkit-print-color-adjust: exact !important;
-                print-color-adjust: exact !important;
+                background: #fff !important;
+                color: #111 !important;
               }
-            }
-            @page {
-              size: 85.60mm 53.98mm;
-              margin: 0mm;
+              .cr80-page:last-child {
+                page-break-after: auto !important;
+                break-after: auto !important;
+              }
             }
           `
         }} />
-
-        {/* Print Page 1: Front Side */}
         {(printSides === 'both' || printSides === 'front') && (
-          <div className="cr80-page bg-slate-900 text-white flex flex-col justify-between font-sans">
-            <div className="flex items-start justify-between border-b border-white/20 pb-1">
-              <div>
-                <div className="text-[10px] font-black uppercase text-white leading-none">FERTITRACE ART CENTRE</div>
-                <div className="text-[6.5px] font-mono text-indigo-300">LIFETIME PATIENT IDENTITY CARD</div>
-              </div>
-              <div className="text-[7px] font-bold text-amber-300 border border-amber-300 px-1 rounded">
-                CR-80
-              </div>
-            </div>
-
-            <div className="grid grid-cols-12 gap-2 items-center my-auto">
-              <div className="col-span-3 flex flex-col items-center">
-                <div className="h-16 w-14 rounded border border-amber-400 bg-slate-800 flex items-center justify-center font-bold text-sm">
-                  {selectedCard.avatarInitials}
-                </div>
-              </div>
-              <div className="col-span-6 space-y-0.5">
-                <div className="text-[10.5px] font-black text-white leading-tight">{selectedCard.holderName}</div>
-                {selectedCard.secondaryName && (
-                  <div className="text-[7.5px] text-indigo-200">Spouse: {selectedCard.secondaryName}</div>
-                )}
-                <div className="font-mono text-[7.5px] font-bold text-cyan-300">UHID: {selectedCard.identifierId}</div>
-                <div className="font-mono text-[7.5px] font-bold text-amber-300">RFID: {selectedCard.cardUid}</div>
-                <div className="text-[6.5px] text-slate-300">DOB: {selectedCard.dob || '14/05/1992'} &bull; {selectedCard.gender || 'Female'}</div>
-              </div>
-              <div className="col-span-3 flex flex-col items-center justify-center">
-                <div className="bg-white p-0.5 rounded">
-                  <FertiTraceQRCode value={qrString} size={54} />
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between border-t border-white/20 pt-0.5 text-[6.5px] text-slate-400 font-mono">
-              <span>ONE PATIENT &bull; ONE CARD &bull; LIFETIME IDENTITY</span>
-              <span className="text-emerald-400 font-bold">ACTIVE</span>
-            </div>
-          </div>
+          <Cr80CardFace card={selectedCard} qrValue={qrString} side="front" />
         )}
-
-        {/* Print Page 2: Back Side */}
         {(printSides === 'both' || printSides === 'back') && (
-          <div className="cr80-page bg-slate-950 text-white flex flex-col justify-between font-sans">
-            <div className="-mx-[3mm] -mt-[3mm] h-6 bg-black border-b border-white/20 flex items-center justify-between px-2 text-[6px] font-mono text-slate-500">
-              <span>TRACK 1/2 ENCODED</span>
-              <span>HiCo 2750 Oe</span>
-            </div>
-
-            <div className="space-y-1 my-auto text-[6.5px] text-slate-300 leading-tight">
-              <div className="font-bold text-amber-300">ART REGULATION ACT 2021/2022 COMPLIANT</div>
-              <p>
-                Permanent property of FERTITRACE ART CENTRE. Mandatory for electronic witnessing at all workstations. Non-transferable.
-              </p>
-              <div className="text-[6px] text-slate-400">
-                Helpline: +91 (0) 22 4900 8800 &bull; support@fertitrace.com
-              </div>
-            </div>
-
-            <div className="flex items-end justify-between border-t border-white/20 pt-1 text-[6.5px] font-mono">
-              <span>*{selectedCard.cardUid}*</span>
-              <span>AUTH SIGNATURE</span>
-            </div>
-          </div>
+          <Cr80CardFace card={selectedCard} qrValue={qrString} side="back" />
         )}
       </div>
-    </div>
+    </>
   );
 }

@@ -397,3 +397,168 @@ export function ReportSelect({
     </label>
   );
 }
+
+export function ReportOptionPills({
+  label,
+  options,
+  selectedIndex,
+  onChange,
+}: {
+  label: string;
+  options: Array<{ key: string; label: string; title?: string }>;
+  selectedIndex: number;
+  onChange?: (index: number) => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <span className="mr-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">{label}</span>
+      {options.map((option, index) => {
+        const active = selectedIndex === index;
+        const interactive = typeof onChange === 'function';
+        return (
+          <button
+            key={option.key}
+            type="button"
+            title={option.title ?? option.label}
+            disabled={!interactive}
+            onClick={() => onChange?.(index)}
+            className={`rounded-lg px-2.5 py-1 text-xs font-bold transition ${
+              active
+                ? 'bg-[#6345A6] text-white shadow-sm'
+                : interactive
+                  ? 'border border-slate-200 bg-white text-slate-600 hover:border-purple-200 hover:bg-purple-50 hover:text-[#6345A6]'
+                  : 'border border-slate-200 bg-white/70 text-slate-400 cursor-default'
+            }`}
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Shared modern selection bar used by ART Cycle and IUI / HSA reports. */
+export function ReportSelectionBar({
+  label,
+  selectAriaLabel,
+  value,
+  onChange,
+  placeholder,
+  options,
+  disabled,
+  printDisabled,
+  onPrint,
+  bottomLeft,
+  bottomRight,
+}: {
+  label: string;
+  selectAriaLabel?: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+  options: Array<{ id: string; label: string }>;
+  disabled?: boolean;
+  printDisabled?: boolean;
+  onPrint?: () => void;
+  bottomLeft?: ReactNode;
+  bottomRight?: ReactNode;
+}) {
+  const currentIndex = options.findIndex((opt) => opt.id === value);
+
+  function stepOption(delta: -1 | 1) {
+    if (!options.length || currentIndex < 0) return;
+    const nextIndex = currentIndex + delta;
+    if (nextIndex >= 0 && nextIndex < options.length) {
+      onChange(options[nextIndex].id);
+    }
+  }
+
+  return (
+    <div className="print:hidden mb-4 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{label}</span>
+            {options.length > 0 && currentIndex >= 0 && (
+              <span className="rounded-full border border-purple-200 bg-purple-50 px-2 py-0.5 text-[11px] font-bold text-[#6345A6]">
+                {currentIndex + 1} / {options.length}
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => stepOption(-1)}
+              disabled={disabled || currentIndex <= 0}
+              title={`Previous ${label}`}
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+              </svg>
+            </button>
+
+            <div className="relative">
+              <select
+                aria-label={selectAriaLabel ?? `Select ${label}`}
+                value={value}
+                disabled={disabled}
+                onChange={(e) => onChange(e.target.value)}
+                className="h-9 min-w-[240px] sm:min-w-[340px] appearance-none rounded-xl border border-slate-200 bg-slate-50/70 pl-3.5 pr-9 text-sm font-semibold text-slate-800 transition focus:border-[#6345A6] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#6345A6]/15 disabled:opacity-60"
+              >
+                <option value="0">{placeholder}</option>
+                {options.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+              <svg
+                className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2}
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+              </svg>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => stepOption(1)}
+              disabled={disabled || currentIndex < 0 || currentIndex >= options.length - 1}
+              title={`Next ${label}`}
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={onPrint ?? (() => window.print())}
+          disabled={printDisabled}
+          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#123E73] px-4 text-xs font-bold text-white shadow-sm transition hover:bg-[#0d2e56] disabled:cursor-not-allowed disabled:opacity-45"
+        >
+          <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+          </svg>
+          Print Report
+        </button>
+      </div>
+
+      {(bottomLeft || bottomRight) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/70 px-4 py-2.5 sm:px-5">
+          <div>{bottomLeft}</div>
+          {bottomRight && <div>{bottomRight}</div>}
+        </div>
+      )}
+    </div>
+  );
+}

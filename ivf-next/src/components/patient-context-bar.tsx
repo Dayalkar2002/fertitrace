@@ -14,35 +14,44 @@ interface PatientContextBarProps {
 export function PatientContextBar({ patient, onSelectPatient }: PatientContextBarProps) {
   if (patient) {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-primary/20 bg-gradient-to-r from-brand-mist to-white px-4 py-3 shadow-sm">
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-dark text-xs font-bold text-white">
-            {patient.name.slice(0, 1).toUpperCase()}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-purple-200/70 bg-gradient-to-r from-purple-50/70 via-white to-slate-50/70 px-3 py-1.5 shadow-2xs">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+          <div className="flex items-center gap-2">
+            <div className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#181D38] text-[11px] font-bold text-white">
+              {patient.name.slice(0, 1).toUpperCase()}
+              <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border border-white bg-emerald-500" />
+            </div>
+            <span className="text-[13px] font-bold text-slate-900">{patient.name}</span>
           </div>
-          <div>
-            <div className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Patient</div>
-            <strong className="text-slate-800">{patient.name}</strong>
-          </div>
-          <div>
-            <div className="text-[10px] font-bold uppercase tracking-wide text-slate-400">UHID</div>
-            <strong className="text-slate-800">{patient.uhid || '—'}</strong>
-          </div>
-          <div>
-            <div className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Partner</div>
-            <strong className="text-slate-800">{patient.partner || '—'}</strong>
-          </div>
-          <div>
-            <div className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Age / Gender</div>
-            <strong className="text-slate-800">
-              {patient.age ?? '—'} Y / {patient.gender || '—'}
+
+          <span className="rounded-md border border-purple-200 bg-purple-50 px-2 py-0.5 font-mono text-[11px] font-bold text-[#6345A6]">
+            {patient.uhid || '—'}
+          </span>
+
+          <span className="hidden h-3.5 w-px bg-slate-200 sm:inline-block" />
+
+          <span className="text-slate-500">
+            Partner: <strong className="font-semibold text-slate-800">{patient.partner || '—'}</strong>
+          </span>
+
+          <span className="hidden h-3.5 w-px bg-slate-200 sm:inline-block" />
+
+          <span className="text-slate-500">
+            Age:{' '}
+            <strong className="font-semibold text-slate-800">
+              {patient.age ?? '—'} Y{patient.gender ? ` · ${patient.gender}` : ''}
             </strong>
-          </div>
+          </span>
         </div>
+
         <button
           type="button"
           onClick={onSelectPatient}
-          className="inline-flex items-center gap-2 rounded-xl border border-brand-primary/30 bg-white px-3 py-2 text-sm font-semibold text-brand-dark hover:bg-brand-light"
+          className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-bold text-slate-700 shadow-2xs transition hover:border-purple-300 hover:bg-purple-50 hover:text-[#6345A6]"
         >
+          <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+          </svg>
           Change Patient
         </button>
       </div>
@@ -50,15 +59,18 @@ export function PatientContextBar({ patient, onSelectPatient }: PatientContextBa
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-      <div>
-        <div className="font-semibold">No patient selected</div>
-        <div className="text-amber-800/80">Select a satellite clinic and patient to open clinical modules.</div>
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/90 px-3 py-1.5 text-xs text-amber-950">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="h-2 w-2 rounded-full bg-amber-500" />
+        <span className="font-bold">No patient selected</span>
+        <span className="hidden text-amber-800/80 sm:inline">
+          · Select a satellite clinic and patient to open clinical modules.
+        </span>
       </div>
       <button
         type="button"
         onClick={onSelectPatient}
-        className="inline-flex items-center gap-2 rounded-xl border border-amber-300 bg-white px-3 py-2 text-sm font-semibold text-amber-900 hover:bg-amber-100"
+        className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-2.5 text-[11px] font-bold text-amber-900 transition hover:bg-amber-100"
       >
         Select Patient
       </button>

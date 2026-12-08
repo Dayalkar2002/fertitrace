@@ -22,20 +22,31 @@ function isReportTabActive(pathname: string, route: string) {
 function ReportScreenHeader({ title }: { title: string }) {
   const pathname = usePathname();
   return (
-    <div className="print:hidden mb-3">
-      <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#6345A6]">Reports</p>
-      <h1 className="mt-0.5 font-display text-lg sm:text-xl font-bold text-slate-900">{title}</h1>
-      <div className="mt-3 flex flex-wrap gap-2">
+    <div className="print:hidden mb-2 flex flex-wrap items-center justify-between gap-2">
+      <div className="flex items-center gap-2.5">
+        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-[#6345A6] to-[#123E73] text-white shadow-sm">
+          <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+        </div>
+        <div className="flex items-baseline gap-2">
+          <h1 className="font-display text-base sm:text-lg font-extrabold tracking-tight text-slate-900">{title}</h1>
+          <span className="hidden text-[10px] font-bold uppercase tracking-[0.14em] text-[#6345A6] sm:inline">
+            Clinical Lab Reports
+          </span>
+        </div>
+      </div>
+      <div className="inline-flex rounded-xl border border-slate-200/90 bg-slate-100/80 p-1 shadow-xs">
         {REPORT_TABS.map((tab) => {
           const active = isReportTabActive(pathname, tab.route);
           return (
             <Link
               key={tab.route}
               href={tab.route}
-              className={`rounded-full px-4 py-1.5 text-xs font-bold transition ${
+              className={`rounded-lg px-4 py-1.5 text-xs font-bold transition ${
                 active
                   ? 'bg-[#6345A6] text-white shadow-sm'
-                  : 'border border-slate-200 bg-white text-slate-600 hover:bg-purple-50 hover:text-[#6345A6]'
+                  : 'text-slate-600 hover:bg-white/70 hover:text-slate-900'
               }`}
             >
               {tab.label}

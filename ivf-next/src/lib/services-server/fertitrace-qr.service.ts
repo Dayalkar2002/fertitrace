@@ -78,6 +78,43 @@ MEMORY_QR_STORE.set('SP000789', {
   createdAt: new Date().toISOString(),
 });
 
+const sampleStrawCode = '56101041220BA52C9GOBLVERDVIBLSTBR';
+MEMORY_QR_STORE.set('SP000790', {
+  qrId: 'FT-QR-1002',
+  qrString: encodeFertiTraceQR({
+    clinicId: 'CL001',
+    caseId: 'CASE26001234',
+    cycleId: 'CY2600456',
+    specimenId: 'SP000790',
+    specimenType: 'EMBRYO',
+    containerType: '12',
+    unitNo: '01',
+    createdAt: '20261204T1446',
+    signature: 'SIG12345',
+  }),
+  systemCode: 'FT',
+  qrVersion: 'V1',
+  clinicId: 'CL001',
+  patientId: 101,
+  patientName: 'Farah Mohammed Khan',
+  patientUhid: 'UHID-2026-904',
+  caseId: 'CASE26001234',
+  cycleId: 'CY2600456',
+  specimenId: 'SP000790',
+  specimenType: 'EMBRYO',
+  containerType: '12',
+  containerUnitNo: '01',
+  procedureName: 'EMBRYO FREEZING',
+  compactCode: sampleStrawCode,
+  labelSize: 'C',
+  storageLocation: 'CC-BA52 / C-9 / GO-BLUE / VE-RED / VI-BLACK / ST-BROWN',
+  checksum: 'SIG12345',
+  status: 'CRYOPRESERVED',
+  isPreassigned: false,
+  createdBy: 'Dr. Sachin Kadam',
+  createdAt: new Date().toISOString(),
+});
+
 /**
  * Generate a unique Specimen ID: SP + 6 digits (e.g. SP000842)
  */
@@ -258,57 +295,32 @@ export async function validateScannedQR(params: {
 }> {
   const { scannedCode, expectedPatientUhid, expectedCycleId, workstationId, scannedBy, witnessUser } = params;
 
-  // Step A: Parse QR
-  const decoded = decodeFertiTraceQR(scannedCode);
-  let specimenId = '';
+  // Step A: Match a QR string, a straw barcode, a specimen id, or a vendor code.
+  const clean = scannedCode.trim();
+  const decoded = decodeFertiTraceQR(clean);
 
-  if (decoded.success && decoded.data) {
-    specimenId = decoded.data.specimenId;
-  } else {
-    // If not pipe-separated V1 string, check if it is a preassigned vendor code or compact barcode
-    const clean = scannedCode.trim();
-    const foundByCompact = Array.from(MEMORY_QR_STORE.values()).find(
-      (r) => r.compactCode === clean || r.preassignedVendorCode === clean || r.specimenId === clean
-    );
-    if (foundByCompact) {
-      specimenId = foundByCompact.specimenId;
-    }
-  }
+  const matchesCode = (r: FertiTraceQRRecord) =>
+    r.qrString === clean ||
+    r.compactCode === clean ||
+    r.preassignedVendorCode === clean ||
+    r.specimenId === clean ||
+    (decoded.success && decoded.data ? r.specimenId === decoded.data.specimenId : false);
 
-  if (!specimenId) {
-    // Unknown or corrupted code
-    const audit: FertiTraceAuditLogEntry = {
-      logId: Date.now(),
-      specimenId: 'UNKNOWN',
-      qrString: scannedCode,
-      workstationId,
-      eventType: 'SCAN_VALIDATE',
-      verificationResult: 'MISMATCH',
-      primaryUser: scannedBy,
-      witnessUser,
-      details: decoded.error || 'Scanned code not found in FertiTrace registry.',
-      timestamp: new Date().toISOString(),
-    };
-    MEMORY_AUDIT_LOGS.unshift(audit);
+  let record = Array.from(MEMORY_QR_STORE.values()).find(matchesCode);
 
-    return {
-      result: 'MISMATCH',
-      isMatch: false,
-      message: decoded.error || 'Scanned QR code does not belong to any registered specimen.',
-      alarmTriggered: true,
-    };
-  }
-
-  // Step B: Look up record
-  let record = MEMORY_QR_STORE.get(specimenId);
-
-  // If DB configured, attempt DB lookup
-  if (isDbConfigured()) {
+  if (!record && isDbConfigured()) {
     try {
       const pool = await getPool();
       const res = await pool.request()
-        .input('SpecimenId', specimenId)
-        .query('SELECT TOP 1 * FROM FertiTrace_QR_Records WHERE SpecimenId = @SpecimenId OR CompactCode = @SpecimenId OR PreassignedVendorCode = @SpecimenId');
+        .input('Code', clean)
+        .query(`
+          SELECT TOP 1 *
+          FROM FertiTrace_QR_Records
+          WHERE SpecimenId = @Code
+             OR CompactCode = @Code
+             OR PreassignedVendorCode = @Code
+             OR QrString = @Code
+        `);
       if (res.recordset && res.recordset.length > 0) {
         const row = res.recordset[0];
         record = {
@@ -318,6 +330,8 @@ export async function validateScannedQR(params: {
           qrVersion: row.QrVersion,
           clinicId: row.ClinicId,
           patientId: row.PatientId,
+          patientName: row.PatientName || undefined,
+          patientUhid: row.PatientUhid || undefined,
           caseId: row.CaseId,
           cycleId: row.CycleId,
           specimenId: row.SpecimenId,
@@ -342,13 +356,31 @@ export async function validateScannedQR(params: {
   }
 
   if (!record) {
+    const audit: FertiTraceAuditLogEntry = {
+      logId: Date.now(),
+      specimenId: decoded.data?.specimenId || 'UNKNOWN',
+      qrString: clean,
+      workstationId,
+      eventType: 'SCAN_VALIDATE',
+      verificationResult: 'MISMATCH',
+      primaryUser: scannedBy,
+      witnessUser,
+      details: decoded.error || 'Scanned code not found in FertiTrace registry.',
+      timestamp: new Date().toISOString(),
+    };
+    MEMORY_AUDIT_LOGS.unshift(audit);
+
     return {
       result: 'MISMATCH',
       isMatch: false,
-      message: `Specimen ${specimenId} not found in database.`,
+      message: decoded.success
+        ? `Scanned code is a FertiTrace QR but specimen ${decoded.data?.specimenId || ''} is not registered.`
+        : 'Scanned code does not belong to any registered specimen.',
       alarmTriggered: true,
     };
   }
+
+  const specimenId = record.specimenId;
 
   // Step C: Check Lifecycle Status (Rule: Closed codes trigger Mismatch/Blocked)
   if (['TRANSFERRED', 'DISPOSED', 'CANCELLED'].includes(record.status)) {

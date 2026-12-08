@@ -8,6 +8,7 @@ export interface ReportSection {
 export interface IuiReportId {
   iuiId: string;
   label: string;
+  indication?: string;
 }
 
 export interface IuiSummaryResult {
@@ -33,7 +34,7 @@ export type ArtCycleTypeIndex = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 export const ART_CYCLE_LABELS: Record<string, string> = {
   'OP+ET': 'OP+ET',
   'FET': 'FET',
-  'OF': 'Oocyte Freezing',
+  'OF': 'Frozen Oocyte Donor',
   'THO': 'THO+ET',
   'ER': 'ER+ET',
   'OD': 'OD',
@@ -43,6 +44,11 @@ export const ART_CYCLE_LABELS: Record<string, string> = {
 export interface ArtCycleOption {
   id: string;
   label: string;
+  cycleId?: string;
+  patientName?: string;
+  category?: string;
+  cycleCode?: string;
+  date?: string;
 }
 
 export interface ArtCycleSummaryResult {
@@ -50,6 +56,10 @@ export interface ArtCycleSummaryResult {
   type: ArtCycleTypeIndex;
   typeLabel: string;
   title: string;
+  sheetTitle: string;
+  sheetSubtitle: string;
+  hasEmbryoFreezing?: boolean;
+  hasOocyteFreezing?: boolean;
   underPreparation?: boolean;
   sections: ReportSection[];
 }

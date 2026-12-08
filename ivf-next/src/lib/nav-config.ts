@@ -219,6 +219,7 @@ export const TOP_NAV_MENUS: TopNavMenu[] = [
   { label: 'Dashboard', route: '/dashboard', icon: 'dashboard' },
   { label: 'Master', icon: 'masters', columns: getMasterColumns() },
   { label: 'Barcode Label', route: '/label-printing', icon: 'label' },
+  { label: 'Scan', route: '/scan-validate', icon: 'witness' },
   {
     label: 'Cryo',
     icon: 'cryo',
@@ -227,6 +228,7 @@ export const TOP_NAV_MENUS: TopNavMenu[] = [
       { label: 'Semen Donor', route: '/sperm?mode=semen-donor' },
       { label: 'Oocytes Cryopreservation', route: '/oocyte-embryo?tab=cryopreservation&type=oocyte' },
       { label: 'Embryos Cryopreservation', route: '/oocyte-embryo?tab=cryopreservation&type=embryo' },
+      { label: 'Scan & Validate (TC22)', route: '/scan-validate' },
       { label: 'Cryonavigation (Scan & Validate)', route: '/cryonavigation' },
     ],
   },
@@ -263,6 +265,7 @@ export const SIDE_NAV_SECTIONS: SideNavSection[] = [
       { label: 'Users & Roles', route: '/masters/user', icon: 'users' },
       { label: 'Smart Card / Access', route: '/smartcard', icon: 'smartcard' },
       { label: 'Label Printing', route: '/label-printing', icon: 'label' },
+      { label: 'Scan & Validate', route: '/scan-validate', icon: 'witness' },
       { label: 'Help & Support', route: '/help', icon: 'help' },
       { label: 'Logout', route: '/login', icon: 'logout' },
     ],
@@ -380,6 +383,7 @@ export const DEFAULT_LEFT_MENUS: LeftMenuItem[] = [
   { nodeId: 14, nodeName: 'users_roles', label: 'Users & Roles', route: '/masters/user', icon: 'users', orderIndex: 14, isActive: true },
   { nodeId: 15, nodeName: 'smart_card_access', label: 'Smart Card / Access', route: '/smartcard', icon: 'smartcard', orderIndex: 15, isActive: true },
   { nodeId: 16, nodeName: 'label_printing', label: 'Label Printing', route: '/label-printing', icon: 'label', orderIndex: 16, isActive: true },
+  { nodeId: 19, nodeName: 'scan_validate', label: 'Scan & Validate', route: '/scan-validate', icon: 'witness', orderIndex: 16, isActive: true },
   { nodeId: 17, nodeName: 'help_support', label: 'Help & Support', route: '/help', icon: 'help', orderIndex: 17, isActive: true },
   { nodeId: 18, nodeName: 'logout', label: 'Logout', route: '/login', icon: 'logout', orderIndex: 18, isActive: true },
 ];
