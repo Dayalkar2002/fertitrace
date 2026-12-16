@@ -7,9 +7,10 @@ interface FertiTraceQRCodeProps {
   value: string;
   size?: number;
   className?: string;
+  fluid?: boolean;
 }
 
-export function FertiTraceQRCode({ value, size = 120, className = '' }: FertiTraceQRCodeProps) {
+export function FertiTraceQRCode({ value, size = 120, className = '', fluid = false }: FertiTraceQRCodeProps) {
   const [svgString, setSvgString] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
 
@@ -63,7 +64,9 @@ export function FertiTraceQRCode({ value, size = 120, className = '' }: FertiTra
 
   return (
     <div
-      className={`inline-block select-none ${className}`}
+      className={`select-none ${
+        fluid ? 'block h-full w-full [&_svg]:block [&_svg]:h-full [&_svg]:w-full' : 'inline-block'
+      } ${className}`}
       dangerouslySetInnerHTML={{ __html: svgString }}
     />
   );

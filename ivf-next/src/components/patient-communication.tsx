@@ -359,7 +359,7 @@ export function PatientCommunication() {
   }
 
   return (
-    <div className="mx-auto max-w-[1280px] space-y-5 font-sans text-slate-800 selection:bg-pink-500 selection:text-white pb-10">
+    <div className="mx-auto max-w-[1280px] space-y-2.5 font-sans text-slate-800 selection:bg-pink-500 selection:text-white pb-4">
       
       {/* Toast Alert Banner */}
       {toastMessage && (
@@ -391,7 +391,7 @@ export function PatientCommunication() {
       </div>
 
       {/* Recipient & Contact Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/90 bg-white px-4 py-2.5 text-xs shadow-2xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-white px-3 py-1.5 text-xs shadow-2xs">
         <div className="flex flex-wrap items-center gap-4 sm:gap-6">
           <div className="flex items-center gap-2">
             <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Recipient:</span>
@@ -430,17 +430,14 @@ export function PatientCommunication() {
       </div>
 
       {/* 2. SEND MESSAGE Card */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs space-y-5">
-        <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+      <div className="rounded-xl border border-slate-200/80 bg-white p-3.5 shadow-2xs space-y-2.5">
+        <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
           {channel === 'SMS' ? 'MANUAL SMS' : 'SEND MESSAGE'}
         </h2>
 
         {channel === 'SMS' && (
-          <div className="grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:grid-cols-2">
-            <p className="sm:col-span-2 text-[11px] text-slate-500">
-              Same fields as SMART Manual SMS: patient name, phone number, and message. SMS is sent on the SMART gateway.
-            </p>
-            <label className="block text-xs font-medium text-slate-600">
+          <div className="grid grid-cols-1 gap-2.5 rounded-lg border border-slate-200 bg-slate-50/70 p-2.5 sm:grid-cols-2">
+            <label className="block text-[11px] font-medium text-slate-600">
               Name
               <select
                 value={selectedPatient?.id || ''}
@@ -451,7 +448,7 @@ export function PatientCommunication() {
                   const digits = (next.mobile || next.phone || '').replace(/\D/g, '').slice(-10);
                   if (digits) setSmsPhone(digits);
                 }}
-                className="mt-1 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800"
+                className="mt-1 h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800"
               >
                 <option value="">Select patient</option>
                 {(patients.length ? patients : selectedPatient ? [selectedPatient] : []).map((item) => (
@@ -461,26 +458,26 @@ export function PatientCommunication() {
                 ))}
               </select>
             </label>
-            <label className="block text-xs font-medium text-slate-600">
+            <label className="block text-[11px] font-medium text-slate-600">
               Patient Phone No
               <input
                 value={smsPhone}
                 onChange={(e) => setSmsPhone(e.target.value.replace(/[^\d]/g, '').slice(0, 10))}
                 inputMode="numeric"
                 placeholder="10 digit mobile"
-                className="mt-1 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800"
+                className="mt-1 h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800"
               />
             </label>
           </div>
         )}
 
         {channel === 'Email' && (
-          <div className="grid grid-cols-1 gap-4 rounded-xl border border-sky-200 bg-sky-50/50 p-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2.5 rounded-lg border border-sky-200 bg-sky-50/50 p-2.5 sm:grid-cols-2">
             <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
-              <span>Emails are dispatched via IVF CRAAFT Official Mail (<strong>ivfcraaftindia@gmail.com</strong>).</span>
+              <span>Emails via IVF CRAAFT Official Mail (<strong>ivfcraaftindia@gmail.com</strong>).</span>
               <span className="font-semibold text-emerald-700 bg-emerald-100/90 px-2 py-0.5 rounded text-[10px]">Gmail SMTP Active</span>
             </div>
-            <label className="block text-xs font-medium text-slate-600">
+            <label className="block text-[11px] font-medium text-slate-600">
               Patient Name
               <select
                 value={selectedPatient?.id || ''}
@@ -490,7 +487,7 @@ export function PatientCommunication() {
                   selectPatient(next);
                   if (next.email) setEmailRecipient(next.email);
                 }}
-                className="mt-1 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800"
+                className="mt-1 h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800"
               >
                 <option value="">Select patient</option>
                 {(patients.length ? patients : selectedPatient ? [selectedPatient] : []).map((item) => (
@@ -500,24 +497,24 @@ export function PatientCommunication() {
                 ))}
               </select>
             </label>
-            <label className="block text-xs font-medium text-slate-600">
+            <label className="block text-[11px] font-medium text-slate-600">
               Recipient Email Address
               <input
                 type="email"
                 value={emailRecipient}
                 onChange={(e) => setEmailRecipient(e.target.value)}
                 placeholder="patient@example.com"
-                className="mt-1 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800"
+                className="mt-1 h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800"
               />
             </label>
           </div>
         )}
 
-        {/* Row 1: Message Type & Channel */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {/* Row 1 & 2: Message Type, Channel, Template, Language */}
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
           {/* Message Type */}
           <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">
+            <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
               Message Type
             </label>
             <select
@@ -531,7 +528,7 @@ export function PatientCommunication() {
                 );
                 if (matchedKey) handleTemplateChange(matchedKey);
               }}
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-800 outline-none transition focus:border-pink-500 focus:ring-2 focus:ring-pink-500/10"
+              className="h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800 outline-none transition focus:border-pink-500 focus:ring-2 focus:ring-pink-500/10"
             >
               {Array.from(new Map(SMS_TEMPLATES.map((t) => [t.messageType, t])).values()).map((t) => (
                 <option key={t.id} value={t.messageType}>
@@ -541,62 +538,15 @@ export function PatientCommunication() {
             </select>
           </div>
 
-          {/* Channel Radio Group */}
-          <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1.5">
-              Channel
-            </label>
-            <div className="flex items-center gap-6 pt-1">
-              <label className="flex items-center gap-2 cursor-pointer select-none">
-                <input
-                  type="radio"
-                  name="channel"
-                  value="SMS"
-                  checked={channel === 'SMS'}
-                  onChange={() => setChannel('SMS')}
-                  className="h-4 w-4 text-pink-600 border-slate-300 focus:ring-pink-500"
-                />
-                <span className="text-xs font-medium text-slate-700">SMS</span>
-              </label>
-
-              <label className="flex items-center gap-2 cursor-pointer select-none">
-                <input
-                  type="radio"
-                  name="channel"
-                  value="WhatsApp"
-                  checked={channel === 'WhatsApp'}
-                  onChange={() => setChannel('WhatsApp')}
-                  className="h-4 w-4 text-pink-600 border-slate-300 focus:ring-pink-500"
-                />
-                <span className="text-xs font-medium text-slate-700">WhatsApp</span>
-              </label>
-
-              <label className="flex items-center gap-2 cursor-pointer select-none">
-                <input
-                  type="radio"
-                  name="channel"
-                  value="Email"
-                  checked={channel === 'Email'}
-                  onChange={() => setChannel('Email')}
-                  className="h-4 w-4 text-pink-600 border-slate-300 focus:ring-pink-500"
-                />
-                <span className="text-xs font-medium text-slate-700">Email</span>
-              </label>
-            </div>
-          </div>
-        </div>
-
-        {/* Row 2: Message Template & Language */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {/* Template */}
           <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">
+            <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
               Message Template
             </label>
             <select
               value={templateKey}
               onChange={(e) => handleTemplateChange(e.target.value)}
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-800 outline-none transition focus:border-pink-500 focus:ring-2 focus:ring-pink-500/10"
+              className="h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800 outline-none transition focus:border-pink-500 focus:ring-2 focus:ring-pink-500/10"
             >
               {Object.entries(DLT_TEMPLATES).map(([key, item]) => (
                 <option key={key} value={key}>
@@ -608,13 +558,13 @@ export function PatientCommunication() {
 
           {/* Language */}
           <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">
+            <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
               Language
             </label>
             <select
               value={language}
               onChange={(e) => setLanguage(e.target.value)}
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-800 outline-none transition focus:border-pink-500 focus:ring-2 focus:ring-pink-500/10"
+              className="h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800 outline-none transition focus:border-pink-500 focus:ring-2 focus:ring-pink-500/10"
             >
               <option value="English">English</option>
               <option value="Hindi">Hindi</option>
@@ -622,10 +572,54 @@ export function PatientCommunication() {
               <option value="Gujarati">Gujarati</option>
             </select>
           </div>
+
+          {/* Channel Radio Group */}
+          <div>
+            <label className="block text-[11px] font-medium text-slate-600 mb-1">
+              Channel
+            </label>
+            <div className="flex items-center gap-3 pt-1">
+              <label className="flex items-center gap-1.5 cursor-pointer select-none">
+                <input
+                  type="radio"
+                  name="channel"
+                  value="SMS"
+                  checked={channel === 'SMS'}
+                  onChange={() => setChannel('SMS')}
+                  className="h-3.5 w-3.5 text-pink-600 border-slate-300 focus:ring-pink-500"
+                />
+                <span className="text-xs font-medium text-slate-700">SMS</span>
+              </label>
+
+              <label className="flex items-center gap-1.5 cursor-pointer select-none">
+                <input
+                  type="radio"
+                  name="channel"
+                  value="WhatsApp"
+                  checked={channel === 'WhatsApp'}
+                  onChange={() => setChannel('WhatsApp')}
+                  className="h-3.5 w-3.5 text-pink-600 border-slate-300 focus:ring-pink-500"
+                />
+                <span className="text-xs font-medium text-slate-700">WhatsApp</span>
+              </label>
+
+              <label className="flex items-center gap-1.5 cursor-pointer select-none">
+                <input
+                  type="radio"
+                  name="channel"
+                  value="Email"
+                  checked={channel === 'Email'}
+                  onChange={() => setChannel('Email')}
+                  className="h-3.5 w-3.5 text-pink-600 border-slate-300 focus:ring-pink-500"
+                />
+                <span className="text-xs font-medium text-slate-700">Email</span>
+              </label>
+            </div>
+          </div>
         </div>
 
         {/* Row 3: Message Textarea & Live Preview Chat Bubble */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
           
           {/* Left: Message Textarea */}
           <div className="lg:col-span-8">
@@ -691,7 +685,7 @@ export function PatientCommunication() {
             </div>
             <div className="relative">
               <textarea
-                rows={5}
+                rows={3}
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 onKeyDown={(e) => {
@@ -702,7 +696,7 @@ export function PatientCommunication() {
                 }}
                 maxLength={maxChars}
                 placeholder="Type your message or choose a template..."
-                className="w-full rounded-xl border border-slate-200 bg-white p-3.5 text-xs leading-relaxed text-slate-800 outline-none transition focus:border-pink-500 focus:ring-2 focus:ring-pink-500/10 font-mono"
+                className="w-full rounded-lg border border-slate-200 bg-white p-2.5 text-xs leading-relaxed text-slate-800 outline-none transition focus:border-pink-500 focus:ring-2 focus:ring-pink-500/10 font-mono"
               />
 
               {/* Quick One-Click Variable Chips */}
@@ -767,7 +761,7 @@ export function PatientCommunication() {
                 {copiedPreview ? '✓ Copied!' : '📋 Copy Text'}
               </button>
             </div>
-            <div className="relative rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4 min-h-[140px] flex items-center justify-center">
+            <div className="relative rounded-xl border border-slate-200/80 bg-slate-50/60 p-2.5 min-h-[100px] flex items-center justify-center">
               
               {/* WhatsApp or SMS Bubble */}
               <div className={`relative max-w-xs rounded-2xl p-3.5 text-xs shadow-xs transition-all ${
@@ -792,14 +786,14 @@ export function PatientCommunication() {
         </div>
 
         {/* Row 4: Action Buttons */}
-        <div className="flex items-center justify-end gap-3 pt-2">
+        <div className="flex items-center justify-end gap-2 pt-1">
           <button
             type="button"
             onClick={() => {
               setToastMessage('Live Preview is updated in real-time on the right.');
               setTimeout(() => setToastMessage(null), 3000);
             }}
-            className="rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-xs font-bold uppercase tracking-wide text-slate-700 hover:bg-slate-50 transition active:scale-[0.99]"
+            className="rounded-lg border border-slate-300 bg-white px-4 py-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-700 hover:bg-slate-50 transition active:scale-[0.99]"
           >
             PREVIEW
           </button>
@@ -809,13 +803,13 @@ export function PatientCommunication() {
             disabled={sending || (channel === 'WhatsApp' && !whatsappReady) || (channel === 'SMS' && smsDigits.length < 10)}
             onClick={handleSendMessage}
             title="Press Ctrl+Enter to send"
-            className="flex items-center gap-2 rounded-xl bg-[#e11d48] hover:bg-[#be123c] px-6 py-2.5 text-xs font-bold uppercase tracking-wide text-white shadow-md shadow-pink-600/20 transition active:scale-[0.99] disabled:opacity-60"
+            className="flex items-center gap-1.5 rounded-lg bg-[#e11d48] hover:bg-[#be123c] px-4 py-1.5 text-[11px] font-bold uppercase tracking-wide text-white shadow-sm transition active:scale-[0.99] disabled:opacity-60"
           >
-            <svg className="h-4 w-4 fill-current -rotate-45" viewBox="0 0 24 24">
+            <svg className="h-3.5 w-3.5 fill-current -rotate-45" viewBox="0 0 24 24">
               <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" />
             </svg>
             <span>{sending ? 'SENDING...' : channel === 'SMS' ? 'SEND SMS' : 'SEND MESSAGE'}</span>
-            <kbd className="hidden sm:inline-block rounded bg-pink-700/60 px-1.5 py-0.5 text-[9px] font-mono text-pink-100">
+            <kbd className="hidden sm:inline-block rounded bg-pink-700/60 px-1 py-0.5 text-[9px] font-mono text-pink-100">
               Ctrl+↵
             </kbd>
           </button>
@@ -824,8 +818,8 @@ export function PatientCommunication() {
       </div>
 
       {/* 3. COMMUNICATION HISTORY Table Card */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+      <div className="rounded-xl border border-slate-200/80 bg-white p-3.5 shadow-2xs space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
           <div className="flex flex-wrap items-center gap-2.5">
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700">
               COMMUNICATION HISTORY
@@ -903,23 +897,23 @@ export function PatientCommunication() {
           </div>
         </div>
 
-        <div className="overflow-x-auto rounded-xl border border-slate-200/80">
-          <table className="w-full min-w-[700px] text-left text-xs">
-            <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200/80">
+        <div className="overflow-x-auto rounded-lg border border-slate-200/80">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200/80">
               <tr>
-                <th className="px-4 py-3">Date / Time</th>
-                <th className="px-4 py-3">Message Type</th>
-                <th className="px-4 py-3">Channel</th>
-                <th className="px-4 py-3">Recipient</th>
-                <th className="px-4 py-3">Sent By</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-center">Details</th>
+                <th className="px-2.5 py-2">Date / Time</th>
+                <th className="px-2.5 py-2">Message Type</th>
+                <th className="px-2.5 py-2">Channel</th>
+                <th className="px-2.5 py-2">Recipient</th>
+                <th className="px-2.5 py-2">Sent By</th>
+                <th className="px-2.5 py-2">Status</th>
+                <th className="px-2.5 py-2 text-center">Details</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {filteredHistory.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-xs text-slate-400">
+                  <td colSpan={7} className="px-3 py-4 text-center text-xs text-slate-400">
                     No communication records matching your filter or search.
                   </td>
                 </tr>
@@ -927,12 +921,12 @@ export function PatientCommunication() {
                 filteredHistory.map((rec) => (
                   <tr key={rec.id} className="hover:bg-slate-50/60 transition">
                     {/* Date / Time */}
-                    <td className="px-4 py-3.5 font-medium text-slate-700">
+                    <td className="px-2.5 py-2 font-medium text-slate-700">
                       {rec.dateTime}
                     </td>
 
                   {/* Message Type */}
-                  <td className="px-4 py-3.5 font-bold text-slate-900">
+                  <td className="px-2.5 py-2 font-bold text-slate-900">
                     {rec.messageType}
                   </td>
 

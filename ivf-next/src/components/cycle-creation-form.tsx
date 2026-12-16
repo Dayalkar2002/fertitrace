@@ -292,12 +292,12 @@ export function CycleCreationForm() {
   }
 
   const fieldCls =
-    'h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 shadow-xs transition focus:border-[#6345A6] focus:outline-none focus:ring-2 focus:ring-[#6345A6]/10';
-  const labelCls = 'w-40 shrink-0 pt-2 text-sm font-medium text-slate-600';
+    'h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-800 shadow-xs transition focus:border-[#6345A6] focus:outline-none focus:ring-2 focus:ring-[#6345A6]/10';
+  const labelCls = 'w-28 shrink-0 text-xs font-semibold text-slate-600';
 
   return (
     <PatientRequired>
-      <div className="mx-auto max-w-6xl space-y-5">
+      <div className="mx-auto max-w-6xl space-y-2.5 pb-4">
         
         {/* Floating Toast Notification */}
         {toastMessage && (
@@ -308,52 +308,49 @@ export function CycleCreationForm() {
         )}
 
         {/* SMART Cryo Stock Summary Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-2 text-xs shadow-2xs">
-          <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-emerald-950 text-[11px] font-semibold">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="text-slate-600">ET Frozen :</span>
-              <strong className="rounded bg-white px-2 py-0.5 border border-emerald-300 text-emerald-900">{cryoStock.etFrozen}</strong>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-1.5 text-xs shadow-2xs">
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 text-emerald-950 text-[11px] font-semibold">
+            <span className="inline-flex items-center gap-1">
+              <span className="text-slate-600">ET Frozen:</span>
+              <strong className="rounded bg-white px-1.5 py-0.5 border border-emerald-300 text-emerald-900">{cryoStock.etFrozen}</strong>
             </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="text-slate-600">BT Frozen :</span>
-              <strong className="rounded bg-white px-2 py-0.5 border border-emerald-300 text-emerald-900">{cryoStock.btFrozen}</strong>
+            <span className="inline-flex items-center gap-1">
+              <span className="text-slate-600">BT Frozen:</span>
+              <strong className="rounded bg-white px-1.5 py-0.5 border border-emerald-300 text-emerald-900">{cryoStock.btFrozen}</strong>
             </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="text-slate-600">Total Frozen Oocytes :</span>
-              <strong className="rounded bg-white px-2 py-0.5 border border-emerald-300 text-emerald-900">{cryoStock.totalFrozenOocytes}</strong>
+            <span className="inline-flex items-center gap-1">
+              <span className="text-slate-600">Frozen Oocytes:</span>
+              <strong className="rounded bg-white px-1.5 py-0.5 border border-emerald-300 text-emerald-900">{cryoStock.totalFrozenOocytes}</strong>
             </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="text-slate-600">MII Frozen :</span>
-              <strong className="rounded bg-white px-2 py-0.5 border border-emerald-300 text-emerald-900">{cryoStock.miiFrozen}</strong>
+            <span className="inline-flex items-center gap-1">
+              <span className="text-slate-600">MII:</span>
+              <strong className="rounded bg-white px-1.5 py-0.5 border border-emerald-300 text-emerald-900">{cryoStock.miiFrozen}</strong>
             </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="text-slate-600">MI Frozen :</span>
-              <strong className="rounded bg-white px-2 py-0.5 border border-emerald-300 text-emerald-900">{cryoStock.miFrozen}</strong>
+            <span className="inline-flex items-center gap-1">
+              <span className="text-slate-600">MI:</span>
+              <strong className="rounded bg-white px-1.5 py-0.5 border border-emerald-300 text-emerald-900">{cryoStock.miFrozen}</strong>
             </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="text-slate-600">GV Frozen :</span>
-              <strong className="rounded bg-white px-2 py-0.5 border border-emerald-300 text-emerald-900">{cryoStock.gvFrozen}</strong>
+            <span className="inline-flex items-center gap-1">
+              <span className="text-slate-600">GV:</span>
+              <strong className="rounded bg-white px-1.5 py-0.5 border border-emerald-300 text-emerald-900">{cryoStock.gvFrozen}</strong>
             </span>
           </div>
         </div>
 
-        {/* 1. Saved Cycles Table Card (Preserved Layout) */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">Cycle Creation</h1>
-                <span className="rounded-full bg-purple-50 px-2.5 py-0.5 text-xs font-semibold text-purple-700 border border-purple-200">
-                  {savedCycles.length} Saved Cycles
-                </span>
-              </div>
-              <p className="mt-0.5 text-xs text-slate-500">Saved cycles for this patient, same source as SMART Cycle List.</p>
-            </div>
+        {/* 1. Saved Cycles Table Card (Compact) */}
+        <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-xs">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
+              <h1 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight">Cycle Creation</h1>
+              <span className="rounded-full bg-purple-50 px-2 py-0.5 text-[11px] font-semibold text-purple-700 border border-purple-200">
+                {savedCycles.length} Saved Cycles
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => router.push('/cycle/summary')}
-              className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-purple-300 hover:text-[#6345A6] transition shadow-xs"
+              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-purple-300 hover:text-[#6345A6] transition shadow-2xs"
             >
               Cycle Summary
             </button>
@@ -375,7 +372,7 @@ export function CycleCreationForm() {
                 setTimeout(() => setToastMessage(null), 3000);
                 document.getElementById('cycle-creation-form')?.scrollIntoView({ behavior: 'smooth' });
               }}
-              className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 transition shadow-xs active:scale-[0.99]"
+              className="flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition shadow-2xs active:scale-[0.99]"
             >
               <span>+</span>
               <span>Add New</span>
@@ -383,29 +380,29 @@ export function CycleCreationForm() {
             </div>
           </div>
 
-          <div className="overflow-x-auto rounded-xl border border-slate-200">
-            <table className="min-w-full text-left text-sm">
-              <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <div className="max-h-44 overflow-auto rounded-lg border border-slate-200">
+            <table className="min-w-full text-left text-xs">
+              <thead className="sticky top-0 z-10 bg-slate-50 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
                 <tr>
-                  <th className="px-3 py-2.5">Go To</th>
-                  <th className="px-3 py-2.5">Cycle Id</th>
-                  <th className="px-3 py-2.5">Type</th>
-                  <th className="px-3 py-2.5">Cycle Date</th>
-                  <th className="px-3 py-2.5">Post Treatment</th>
-                  <th className="px-3 py-2.5">Advice</th>
+                  <th className="px-2.5 py-1.5">Go To</th>
+                  <th className="px-2.5 py-1.5">Cycle Id</th>
+                  <th className="px-2.5 py-1.5">Type</th>
+                  <th className="px-2.5 py-1.5">Cycle Date</th>
+                  <th className="px-2.5 py-1.5">Post Treatment</th>
+                  <th className="px-2.5 py-1.5">Advice</th>
                 </tr>
               </thead>
               <tbody>
                 {loadingCycles && (
                   <tr>
-                    <td colSpan={6} className="px-3 py-6 text-center text-slate-500">
+                    <td colSpan={6} className="px-3 py-3 text-center text-slate-500">
                       Loading saved cycles…
                     </td>
                   </tr>
                 )}
                 {!loadingCycles && savedCycles.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="px-3 py-6 text-center text-slate-500">
+                    <td colSpan={6} className="px-3 py-3 text-center text-slate-500">
                       No saved cycles for this patient yet.
                     </td>
                   </tr>
@@ -420,14 +417,14 @@ export function CycleCreationForm() {
                         isSelected ? 'bg-purple-100/60 ring-1 ring-purple-300' : 'hover:bg-purple-50/70'
                       }`}
                     >
-                      <td className="px-3 py-2.5">
+                      <td className="px-2.5 py-1.5">
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             selectSavedCycle(row, false);
                           }}
-                          className={`rounded-md px-3 py-1 text-xs font-semibold transition shadow-2xs inline-flex items-center gap-1 active:scale-95 ${
+                          className={`rounded px-2 py-0.5 text-[11px] font-semibold transition shadow-2xs inline-flex items-center gap-1 active:scale-95 ${
                             isSelected
                               ? 'bg-emerald-600 text-white hover:bg-emerald-700'
                               : 'bg-[#6345A6] hover:bg-[#553890] text-white'
@@ -435,23 +432,23 @@ export function CycleCreationForm() {
                           title={`Select cycle ${row.cycleId} and view monitoring sheet below`}
                         >
                           <span>{isSelected ? 'Viewing' : 'Select'}</span>
-                          <span className="text-[11px]">{isSelected ? '✓' : '↓'}</span>
+                          <span className="text-[10px]">{isSelected ? '✓' : '↓'}</span>
                         </button>
                       </td>
-                      <td className="px-3 py-2.5 font-semibold text-slate-800 font-mono">
+                      <td className="px-2.5 py-1.5 font-semibold text-slate-800 font-mono">
                         {row.cycleId}
                         {isSelected && (
-                          <span className="ml-2 rounded-full bg-purple-200 text-purple-900 px-2 py-0.5 text-[10px] font-bold">
+                          <span className="ml-1.5 rounded-full bg-purple-200 text-purple-900 px-1.5 py-0.5 text-[9px] font-bold">
                             Active
                           </span>
                         )}
                       </td>
-                      <td className="px-3 py-2.5 text-slate-700">{row.typeLabel}</td>
-                      <td className="px-3 py-2.5 text-slate-600">{row.cycleDate || '—'}</td>
-                      <td className="max-w-[220px] truncate px-3 py-2.5 text-slate-600" title={row.postTreatment}>
+                      <td className="px-2.5 py-1.5 text-slate-700">{row.typeLabel}</td>
+                      <td className="px-2.5 py-1.5 text-slate-600">{row.cycleDate || '—'}</td>
+                      <td className="max-w-[200px] truncate px-2.5 py-1.5 text-slate-600" title={row.postTreatment}>
                         {row.postTreatment || '—'}
                       </td>
-                      <td className="max-w-[220px] truncate px-3 py-2.5 text-slate-600" title={row.advice}>
+                      <td className="max-w-[200px] truncate px-2.5 py-1.5 text-slate-600" title={row.advice}>
                         {row.advice || '—'}
                       </td>
                     </tr>
@@ -462,52 +459,53 @@ export function CycleCreationForm() {
           </div>
         </div>
 
-        {/* 2. New Cycle Form Card (Preserved Layout with Latest Friendly Features) */}
-        <div id="cycle-creation-form" className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
-            <h2 className="text-lg font-bold text-slate-900">New cycle</h2>
+        {/* 2. New Cycle Form Card */}
+        <div id="cycle-creation-form" className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs">
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+            <h2 className="text-sm font-bold text-slate-900">New Cycle</h2>
             <div className="flex items-center gap-2 text-xs text-slate-400">
-              <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-600">
-                Press ⌘S or Ctrl+S to save
+              <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[10px] text-slate-600">
+                ⌘S / Ctrl+S to save
               </span>
             </div>
           </div>
 
-          <div className="space-y-5">
-            {/* Patient ID Row */}
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <label className={labelCls}>Patient ID</label>
-              <div className="flex min-w-0 flex-1 flex-wrap gap-2">
-                <input readOnly value={selectedPatient?.uhid || String(patId)} className={`${fieldCls} max-w-xs bg-slate-50 font-mono`} />
-                <input readOnly value={patientName} className={`${fieldCls} max-w-xs bg-slate-50 font-medium`} />
-              </div>
-            </div>
-
-            {/* Cycle ID (Auto) with 1-Click Copy */}
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <label className={labelCls}>
-                Cycle ID (Auto) <span className="text-rose-500">*</span>
-              </label>
+          <div className="space-y-2.5">
+            {/* Patient ID + Cycle ID side-by-side */}
+            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
               <div className="flex items-center gap-2">
-                <input readOnly value={cycleId || 'Generating…'} className={`${fieldCls} max-w-xs bg-slate-50 font-bold font-mono text-purple-700`} />
-                {cycleId && (
-                  <button
-                    type="button"
-                    onClick={handleCopyCycleId}
-                    title="Copy Cycle ID"
-                    className="flex h-10 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-800 transition"
-                  >
-                    <span>{copiedId ? '✓' : '📋'}</span>
-                    <span>{copiedId ? 'Copied' : 'Copy'}</span>
-                  </button>
-                )}
+                <label className={labelCls}>Patient</label>
+                <div className="flex min-w-0 flex-1 gap-1.5">
+                  <input readOnly value={selectedPatient?.uhid || String(patId)} className={`${fieldCls} w-28 shrink-0 bg-slate-50 font-mono`} />
+                  <input readOnly value={patientName} className={`${fieldCls} min-w-0 flex-1 bg-slate-50 font-medium`} />
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <label className={labelCls}>
+                  Cycle ID <span className="text-rose-500">*</span>
+                </label>
+                <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                  <input readOnly value={cycleId || 'Generating…'} className={`${fieldCls} min-w-0 flex-1 bg-slate-50 font-bold font-mono text-purple-700`} />
+                  {cycleId && (
+                    <button
+                      type="button"
+                      onClick={handleCopyCycleId}
+                      title="Copy Cycle ID"
+                      className="flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-800 transition shrink-0"
+                    >
+                      <span>{copiedId ? '✓' : '📋'}</span>
+                      <span>{copiedId ? 'Copied' : 'Copy'}</span>
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
 
             {/* Cycle Type */}
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
+            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center">
               <label className={labelCls}>Cycle Type</label>
-              <div className="grid min-w-0 flex-1 grid-cols-2 gap-2 md:grid-cols-4">
+              <div className="grid min-w-0 flex-1 grid-cols-2 gap-1.5 md:grid-cols-4">
                 {CYCLE_CREATION_TYPES.map((item) => {
                   const meta = CYCLE_TYPE_CARDS[item.value];
                   const active = cycleType === item.value;
@@ -516,22 +514,22 @@ export function CycleCreationForm() {
                       key={item.value}
                       type="button"
                       onClick={() => setCycleType(item.value)}
-                      className={`flex items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left transition ${
+                      className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left transition ${
                         active
-                          ? 'border-[#6345A6] bg-purple-50 ring-2 ring-[#6345A6]/20'
+                          ? 'border-[#6345A6] bg-purple-50 ring-1 ring-[#6345A6]/30'
                           : 'border-slate-200 bg-white hover:border-purple-300 hover:bg-purple-50/40'
                       }`}
                     >
                       <span
-                        className={`flex h-8 w-9 shrink-0 items-center justify-center rounded-lg text-[10px] font-black text-white ${meta.tone}`}
+                        className={`flex h-6 w-7 shrink-0 items-center justify-center rounded-md text-[9px] font-black text-white ${meta.tone}`}
                       >
                         {meta.code}
                       </span>
                       <span className="min-w-0">
-                        <span className={`block text-xs font-bold ${active ? 'text-[#6345A6]' : 'text-slate-800'}`}>
+                        <span className={`block text-[11px] font-bold leading-tight ${active ? 'text-[#6345A6]' : 'text-slate-800'}`}>
                           {meta.title}
                         </span>
-                        <span className="block text-[10px] leading-tight text-slate-500">{meta.hint}</span>
+                        <span className="block truncate text-[9px] leading-tight text-slate-500">{meta.hint}</span>
                       </span>
                     </button>
                   );
@@ -540,9 +538,9 @@ export function CycleCreationForm() {
             </div>
 
             {/* Treatment Type */}
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
+            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center">
               <label className={labelCls}>Treatment Type</label>
-              <div className="min-w-0 flex-1 space-y-2">
+              <div className="min-w-0 flex-1 space-y-1">
                 {(cycleType === 'IUI'
                   ? (['Fresh', 'Frozen'] as const).map((group) => ({
                       group,
@@ -550,9 +548,9 @@ export function CycleCreationForm() {
                     }))
                   : [{ group: '', items: TREATMENT_TYPES }]
                 ).map(({ group, items }) => (
-                  <div key={group || 'all'} className="flex flex-wrap items-center gap-2">
+                  <div key={group || 'all'} className="flex flex-wrap items-center gap-1.5">
                     {group && (
-                      <span className="w-14 text-[10px] font-bold uppercase tracking-wide text-slate-400">{group}</span>
+                      <span className="w-12 text-[10px] font-bold uppercase tracking-wide text-slate-400">{group}</span>
                     )}
                     {items.map((item) => {
                       const active = treatmentType === item.value;
@@ -561,9 +559,9 @@ export function CycleCreationForm() {
                           key={item.value}
                           type="button"
                           onClick={() => setTreatmentType(item.value)}
-                          className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                          className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
                             active
-                              ? 'border-[#6345A6] bg-[#6345A6] text-white shadow-xs'
+                              ? 'border-[#6345A6] bg-[#6345A6] text-white shadow-2xs'
                               : 'border-slate-200 bg-white text-slate-700 hover:border-purple-300 hover:text-[#6345A6]'
                           }`}
                         >
@@ -576,128 +574,121 @@ export function CycleCreationForm() {
               </div>
             </div>
 
-            {/* Start Date & LMP with 1-Click Quick Presets */}
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <label className={labelCls}>
-                Start Date <span className="text-rose-500">*</span>
-              </label>
-              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-4">
-                <div className="flex items-center gap-2">
-                  <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className={`${fieldCls} max-w-[220px]`} />
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => setStartDate(todayInput())}
-                      className="rounded bg-slate-100 px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-purple-100 hover:text-purple-700 transition"
-                    >
-                      Today
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setStartDate(addDaysToDate(todayInput(), -1))}
-                      className="rounded bg-slate-100 px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-200 transition"
-                    >
-                      Yesterday
-                    </button>
-                  </div>
+            {/* Dates & Consultant in Compact 2-Column Grid */}
+            <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
+              <div className="flex items-center gap-2">
+                <label className={labelCls}>
+                  Start Date <span className="text-rose-500">*</span>
+                </label>
+                <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                  <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className={`${fieldCls} min-w-0 flex-1`} />
+                  <button
+                    type="button"
+                    onClick={() => setStartDate(todayInput())}
+                    className="rounded bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-600 hover:bg-purple-100 hover:text-purple-700 transition shrink-0"
+                  >
+                    Today
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStartDate(addDaysToDate(todayInput(), -1))}
+                    className="rounded bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-600 hover:bg-slate-200 transition shrink-0"
+                  >
+                    Yesterday
+                  </button>
                 </div>
+              </div>
 
-                <span className="text-sm font-medium text-slate-600">LMP</span>
-                <div className="flex items-center gap-2">
-                  <input type="date" value={lmp} onChange={(e) => setLmp(e.target.value)} className={`${fieldCls} max-w-[180px]`} />
+              <div className="flex items-center gap-2">
+                <label className={labelCls}>LMP</label>
+                <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                  <input type="date" value={lmp} onChange={(e) => setLmp(e.target.value)} className={`${fieldCls} min-w-0 flex-1`} />
                   <button
                     type="button"
                     onClick={() => setLmp(addDaysToDate(startDate, -14))}
                     title="Set LMP to 14 days before start date"
-                    className="rounded bg-slate-100 px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-200 transition"
+                    className="rounded bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-600 hover:bg-slate-200 transition shrink-0"
                   >
                     -14d
                   </button>
                 </div>
               </div>
-            </div>
 
-            {/* Expected OPU Date with Auto-Calculation Presets */}
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <label className={labelCls}>Expected OPU Date</label>
-              <div className="flex flex-wrap items-center gap-2">
-                <input
-                  type="date"
-                  value={expectedOpuDate}
-                  onChange={(e) => setExpectedOpuDate(e.target.value)}
-                  className={`${fieldCls} max-w-[220px]`}
-                />
-                {isOpuCycle ? (
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => setExpectedOpuDate(addDaysToDate(startDate, 14))}
-                      className="rounded bg-purple-50 border border-purple-200 px-2 py-1 text-[11px] font-bold text-purple-700 hover:bg-purple-100 transition"
-                    >
-                      +14 Days (Standard)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setExpectedOpuDate(addDaysToDate(startDate, 12))}
-                      className="rounded bg-slate-100 px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-200 transition"
-                    >
-                      +12 Days
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setExpectedOpuDate(addDaysToDate(startDate, 16))}
-                      className="rounded bg-slate-100 px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-200 transition"
-                    >
-                      +16 Days
-                    </button>
-                  </div>
-                ) : (
-                  <span className="text-xs text-slate-400 italic">OPU not required for {cycleType}</span>
-                )}
+              <div className="flex items-center gap-2">
+                <label className={labelCls}>Expected OPU</label>
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
+                  <input
+                    type="date"
+                    value={expectedOpuDate}
+                    onChange={(e) => setExpectedOpuDate(e.target.value)}
+                    className={`${fieldCls} min-w-0 flex-1`}
+                  />
+                  {isOpuCycle ? (
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setExpectedOpuDate(addDaysToDate(startDate, 14))}
+                        className="rounded bg-purple-50 border border-purple-200 px-1.5 py-1 text-[10px] font-bold text-purple-700 hover:bg-purple-100 transition"
+                      >
+                        +14d
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setExpectedOpuDate(addDaysToDate(startDate, 12))}
+                        className="rounded bg-slate-100 px-1.5 py-1 text-[10px] font-medium text-slate-600 hover:bg-slate-200 transition"
+                      >
+                        +12d
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setExpectedOpuDate(addDaysToDate(startDate, 16))}
+                        className="rounded bg-slate-100 px-1.5 py-1 text-[10px] font-medium text-slate-600 hover:bg-slate-200 transition"
+                      >
+                        +16d
+                      </button>
+                    </div>
+                  ) : (
+                    <span className="text-[10px] text-slate-400 italic">Not req.</span>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <label className={labelCls}>Consultant</label>
+                <select
+                  value={consultantId}
+                  onChange={(e) => setConsultantId(Number(e.target.value))}
+                  className={`${fieldCls} min-w-0 flex-1`}
+                >
+                  <option value={0}>Select consultant</option>
+                  {doctors.map((doc) => (
+                    <option key={doc.id} value={doc.id}>
+                      {doc.name}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
 
-            {/* Consultant Doctor */}
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <label className={labelCls}>Consultant</label>
-              <select
-                value={consultantId}
-                onChange={(e) => setConsultantId(Number(e.target.value))}
-                className={`${fieldCls} max-w-xs`}
-              >
-                <option value={0}>Select consultant</option>
-                {doctors.map((doc) => (
-                  <option key={doc.id} value={doc.id}>
-                    {doc.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
             {/* SMART Application Cycle Entry Module Tabs */}
-            <div className="pt-3 pb-2">
-              <div className="rounded-2xl border border-purple-100 bg-gradient-to-r from-purple-50/90 via-slate-50 to-amber-50/40 p-2 sm:p-2.5 shadow-xs flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#6345A6] text-white text-xs shadow-2xs font-bold">
+            <div className="pt-1">
+              <div className="rounded-xl border border-purple-100 bg-gradient-to-r from-purple-50/90 via-slate-50 to-amber-50/40 px-2.5 py-1.5 shadow-2xs flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#6345A6] text-white text-[11px] font-bold">
                     ⚙️
                   </div>
-                  <div>
-                    <span className="text-xs font-bold uppercase tracking-wider text-purple-900 block leading-tight">
-                      Cycle Entry Module
-                    </span>
-                    <span className="text-[11px] text-slate-500">
-                      Access history, survival analysis, charts and clinical outcomes
-                    </span>
-                  </div>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-purple-900">
+                    Cycle Entry Module
+                  </span>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1.5 bg-white/90 backdrop-blur-xs p-1 rounded-xl border border-purple-100/80 shadow-2xs text-xs font-semibold">
+                <div className="flex flex-wrap items-center gap-1 bg-white/90 p-0.5 rounded-lg border border-purple-100/80 text-[11px] font-semibold">
                   <button
                     type="button"
                     onClick={() => setActiveSmartTab(activeSmartTab === 'history' ? 'none' : 'history')}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all duration-150 cursor-pointer ${
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md transition cursor-pointer ${
                       activeSmartTab === 'history'
-                        ? 'bg-[#6345A6] text-white shadow-xs font-bold ring-2 ring-purple-300/60'
+                        ? 'bg-[#6345A6] text-white font-bold'
                         : 'text-slate-600 hover:text-purple-700 hover:bg-purple-50/70'
                     }`}
                   >
@@ -708,9 +699,9 @@ export function CycleCreationForm() {
                   <button
                     type="button"
                     onClick={() => setActiveSmartTab(activeSmartTab === 'survival' ? 'none' : 'survival')}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all duration-150 cursor-pointer ${
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md transition cursor-pointer ${
                       activeSmartTab === 'survival'
-                        ? 'bg-[#6345A6] text-white shadow-xs font-bold ring-2 ring-purple-300/60'
+                        ? 'bg-[#6345A6] text-white font-bold'
                         : 'text-slate-600 hover:text-purple-700 hover:bg-purple-50/70'
                     }`}
                   >
@@ -723,7 +714,7 @@ export function CycleCreationForm() {
                     onClick={() => {
                       document.getElementById('cycle-monitoring-section')?.scrollIntoView({ behavior: 'smooth' });
                     }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-slate-600 hover:text-purple-700 hover:bg-purple-50/70 transition cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-slate-600 hover:text-purple-700 hover:bg-purple-50/70 transition cursor-pointer"
                   >
                     <span>📊</span>
                     <span>Monitoring Chart</span>
@@ -739,7 +730,7 @@ export function CycleCreationForm() {
                         router.push('/cycle/entry');
                       }
                     }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 transition cursor-pointer font-bold"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 transition cursor-pointer font-bold"
                     title="Open Cycle Retrieval"
                   >
                     <span>🧪</span>
@@ -749,9 +740,9 @@ export function CycleCreationForm() {
                   <button
                     type="button"
                     onClick={() => setActiveSmartTab(activeSmartTab === 'outcome' ? 'none' : 'outcome')}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all duration-150 cursor-pointer ${
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md transition cursor-pointer ${
                       activeSmartTab === 'outcome'
-                        ? 'bg-[#6345A6] text-white shadow-xs font-bold ring-2 ring-purple-300/60'
+                        ? 'bg-[#6345A6] text-white font-bold'
                         : 'text-slate-600 hover:text-purple-700 hover:bg-purple-50/70'
                     }`}
                   >
@@ -760,18 +751,18 @@ export function CycleCreationForm() {
                   </button>
                 </div>
 
-                <div className="flex items-center gap-1.5 bg-purple-100/70 text-purple-900 border border-purple-200/80 px-2.5 py-1 rounded-lg text-xs font-mono font-bold">
-                  <span className="text-[10px] uppercase tracking-wider text-purple-600 font-sans font-semibold">CycID:</span>
+                <div className="flex items-center gap-1 bg-purple-100/70 text-purple-900 border border-purple-200/80 px-2 py-0.5 rounded-md text-[11px] font-mono font-bold">
+                  <span className="text-[9px] uppercase tracking-wider text-purple-600 font-sans font-semibold">CycID:</span>
                   <span>{cycleId || '—'}</span>
                 </div>
               </div>
 
               {/* Inline Smart Tab Content Panel */}
               {activeSmartTab !== 'none' && (
-                <div className="mt-3 rounded-2xl border border-purple-200/90 bg-white p-4 sm:p-6 shadow-sm transition-all animate-fadeIn">
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-5">
-                    <div className="flex items-center gap-2.5">
-                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-purple-100 text-[#6345A6] text-sm font-bold">
+                <div className="mt-2 rounded-xl border border-purple-200/90 bg-white p-3 shadow-xs transition-all animate-fadeIn">
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-2 mb-3">
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-purple-100 text-[#6345A6] text-xs font-bold">
                         {activeSmartTab === 'survival' ? '🧬' : activeSmartTab === 'history' ? '📋' : '🎯'}
                       </span>
                       <div>
@@ -808,10 +799,9 @@ export function CycleCreationForm() {
             </div>
 
             {/* Protocol */}
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
-              <label className={`${labelCls} sm:pt-2`}>Protocol</label>
-              <div className="min-w-0 flex-1 space-y-2">
-                <div className="flex flex-wrap gap-x-6 gap-y-2">
+            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center">
+              <label className={labelCls}>Protocol</label>
+              <div className="min-w-0 flex-1 flex flex-wrap items-center gap-x-4 gap-y-1">
                   {MONITORING_SHEET_OPTIONS.map((item) => {
                     const isExistingCycle = Boolean(cycleId && cycleId !== 'draft' && savedCycles.some((c) => c.cycleId === cycleId));
                     const currentSaved = savedCycles.find((c) => c.cycleId === cycleId);
@@ -828,7 +818,7 @@ export function CycleCreationForm() {
                             ? 'Disabled: Only filled monitoring sheet data is available for this cycle'
                             : undefined
                         }
-                        className={`flex items-center gap-2 text-sm font-medium transition ${
+                        className={`flex items-center gap-1.5 text-xs font-medium transition ${
                           !disabled ? 'text-slate-700 hover:text-purple-700 cursor-pointer' : 'cursor-not-allowed opacity-40 text-slate-400'
                         }`}
                       >
@@ -841,53 +831,46 @@ export function CycleCreationForm() {
                           onChange={() => {
                             if (!disabled) setMonitoringSheet(item.value);
                           }}
-                          className="h-4 w-4 accent-[#6345A6] disabled:cursor-not-allowed"
+                          className="h-3.5 w-3.5 accent-[#6345A6] disabled:cursor-not-allowed"
                         />
                         <span>{item.label}</span>
                         {!disabled && (
                           <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" title="Valid protocol for this cycle" />
                         )}
                         {isExistingCycle && !disabled && (
-                          <span className="ml-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-1.5 py-0.2">
+                          <span className="ml-0.5 text-[9px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-1">
                             ✓ Filled
                           </span>
                         )}
                       </label>
                     );
                   })}
-                </div>
-                <p className="text-[11px] text-slate-500">{monitoringSheetHint(cycleType, treatmentType)}</p>
+                  <span className="text-[10px] text-slate-400 ml-auto">{monitoringSheetHint(cycleType, treatmentType)}</span>
               </div>
             </div>
 
             {/* Dedicated Cycle Monitoring Sheet Section */}
             <div
               id="cycle-monitoring-section"
-              className="scroll-mt-6 rounded-2xl border-2 border-purple-200 bg-slate-50/60 p-4 sm:p-6 shadow-xs space-y-4"
+              className="scroll-mt-4 rounded-xl border border-purple-200 bg-slate-50/60 p-3 shadow-xs space-y-2.5"
             >
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-purple-100 pb-3">
-                <div className="flex items-center gap-3">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#6345A6] text-white text-base shadow-2xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-purple-100 pb-2">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#6345A6] text-white text-xs shadow-2xs">
                     📊
                   </span>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-base font-bold text-slate-900">
-                        Cycle Monitoring Sheet
-                      </h3>
-                      {cycleId && (
-                        <span className="rounded-full bg-purple-100 px-2.5 py-0.5 font-mono text-xs font-bold text-purple-800 border border-purple-200">
-                          {cycleId}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-slate-500">
-                      Protocol:{' '}
-                      <strong className="text-purple-900">
-                        {getMonitoringSheetLabel(monitoringSheet) || 'Select protocol above'}
-                      </strong>{' '}
-                      · Review stimulation & follicle development, then proceed to retrieval.
-                    </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-xs sm:text-sm font-bold text-slate-900">
+                      Cycle Monitoring Sheet
+                    </h3>
+                    {cycleId && (
+                      <span className="rounded-full bg-purple-100 px-2 py-0.5 font-mono text-[11px] font-bold text-purple-800 border border-purple-200">
+                        {cycleId}
+                      </span>
+                    )}
+                    <span className="text-[11px] text-slate-500">
+                      · <strong className="text-purple-900">{getMonitoringSheetLabel(monitoringSheet) || 'Select protocol above'}</strong>
+                    </span>
                   </div>
                 </div>
 
@@ -902,26 +885,26 @@ export function CycleCreationForm() {
                       router.push('/cycle/entry');
                     }
                   }}
-                  className="flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:shadow transition active:scale-95"
+                  className="flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white shadow-2xs transition active:scale-95"
                   title="Proceed to Cycle Retrieval Screen"
                 >
                   <span>Next: Go to Cycle Retrieval Screen</span>
-                  <span className="text-base font-black">→</span>
+                  <span className="font-black">→</span>
                 </button>
               </div>
 
               {monitoringSheet ? (
                 <CycleMonitoringChart option={monitoringSheet} cycleId={cycleId || 'draft'} />
               ) : (
-                <div className="p-8 text-center text-xs text-slate-500 bg-white rounded-xl border border-dashed border-slate-300">
+                <div className="p-4 text-center text-xs text-slate-500 bg-white rounded-lg border border-dashed border-slate-300">
                   Select a protocol above or click &quot;Select&quot; on a saved cycle to view its monitoring sheet.
                 </div>
               )}
 
               {/* Bottom Next Button after viewing the monitoring sheet */}
               {monitoringSheet && (
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-purple-100 pt-3">
-                  <p className="text-xs text-slate-500">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-purple-100 pt-2">
+                  <p className="text-[11px] text-slate-500">
                     Finished reviewing monitoring sheet? Proceed directly to cycle retrieval.
                   </p>
                   <button
@@ -934,55 +917,55 @@ export function CycleCreationForm() {
                         router.push('/cycle/entry');
                       }
                     }}
-                    className="flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-6 py-2.5 text-sm font-bold text-white shadow-sm transition active:scale-95"
+                    className="flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-4 py-1.5 text-xs font-bold text-white shadow-2xs transition active:scale-95"
                   >
                     <span>Next: Go to Cycle Retrieval Screen</span>
-                    <span className="text-base font-black">→</span>
+                    <span className="font-black">→</span>
                   </button>
                 </div>
               )}
             </div>
 
             {/* Notes with Real-time Character Counter */}
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
+            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start">
               <label className={labelCls}>Notes</label>
               <div className="w-full">
                 <textarea
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  rows={4}
+                  rows={2}
                   maxLength={500}
                   placeholder="Clinical notes, stimulation observations, or special instructions..."
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm shadow-xs focus:border-[#6345A6] focus:outline-none focus:ring-2 focus:ring-[#6345A6]/10"
+                  className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs shadow-xs focus:border-[#6345A6] focus:outline-none focus:ring-2 focus:ring-[#6345A6]/10"
                 />
-                <div className="mt-1 text-right text-[11px] text-slate-400">
-                  {notes.length} / 500 characters
+                <div className="mt-0.5 text-right text-[10px] text-slate-400">
+                  {notes.length} / 500
                 </div>
               </div>
             </div>
           </div>
 
-          {error && <p className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700 animate-fadeIn">{error}</p>}
+          {error && <p className="mt-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs text-rose-700 animate-fadeIn">{error}</p>}
 
           {/* Form Actions */}
-          <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
             <button
               type="button"
               onClick={() => router.push('/dashboard')}
-              className="rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition active:scale-[0.99]"
+              className="rounded-lg border border-slate-300 bg-white px-4 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition active:scale-[0.99]"
             >
               Cancel
             </button>
 
-            <div className="flex items-center gap-3">
-              <span className="hidden sm:inline text-xs text-slate-400 font-mono">
+            <div className="flex items-center gap-2.5">
+              <span className="hidden sm:inline text-[11px] text-slate-400 font-mono">
                 ⌘S / Ctrl+S
               </span>
               <button
                 type="button"
                 disabled={saving}
                 onClick={() => void saveAndNext()}
-                className="flex items-center gap-2 rounded-lg bg-[#6345A6] px-6 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#553890] transition active:scale-[0.99] disabled:opacity-60"
+                className="flex items-center gap-1.5 rounded-lg bg-[#6345A6] px-5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-[#553890] transition active:scale-[0.99] disabled:opacity-60"
               >
                 <span>{saving ? 'Saving…' : 'Save & Next →'}</span>
               </button>

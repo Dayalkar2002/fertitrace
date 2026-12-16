@@ -11,23 +11,19 @@ import {
   FERTITRACE_LABEL_SIZES,
   FertiTraceSpecimenType,
   FertiTraceQRRecord,
-  FertiTraceConsumableItem,
 } from '@/lib/types/fertitrace-qr';
 import {
   encodeFertiTraceQR,
   generateCompactAlphanumeric,
   formatCompactCryoLocation,
   formatCompactTimestamp,
-  labelUsesLinearBarcode,
 } from '@/lib/fertitrace-qr';
 import {
   apiGenerateQR,
   apiAllotPreassignedLabel,
-  apiListConsumableInventory,
   apiListQRHistory,
 } from '@/lib/services/fertitrace-qr';
 import { FertiTraceQRCode } from '@/components/common/fertitrace-qr-code';
-import { FertiTraceBarcode } from '@/components/common/fertitrace-barcode';
 import type { PatientCycleRow } from '@/lib/types/cycle';
 import Link from 'next/link';
 
@@ -71,6 +67,7 @@ export default function LabelPrintingPage() {
   const [procedureName, setProcedureName] = useState<string>('IVF CYCLE');
   const [cycleId, setCycleId] = useState<string>('');
   const [labelSizeKey, setLabelSizeKey] = useState<'A' | 'B' | 'C' | 'D' | 'E' | 'F'>('B');
+  const [clinicDetails, setClinicDetails] = useState<string>('SMART • CL001');
   const [copies, setCopies] = useState<number>(2);
   const [cryoLocation, setCryoLocation] = useState<string>('CC-BA52/C-9/GO-BLUE/VE-RED/VI-BLACK/ST-BROWN');
   const [notes, setNotes] = useState<string>('');
@@ -83,31 +80,24 @@ export default function LabelPrintingPage() {
   const [previousSizeKey, setPreviousSizeKey] = useState<'A' | 'B' | 'C' | 'D' | 'E' | 'F'>('B');
   const [showRollAlert, setShowRollAlert] = useState<boolean>(false);
 
-  // Queue & Inventory
+  // Dynamic Database Queue
   const [currentRecord, setCurrentRecord] = useState<FertiTraceQRRecord | null>(null);
   const [batchQueue, setBatchQueue] = useState<FertiTraceQRRecord[]>([]);
-  const [inventory, setInventory] = useState<FertiTraceConsumableItem[]>([]);
   const [statusMessage, setStatusMessage] = useState<{ text: string; type: 'success' | 'error' | 'info' } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [activeTableTab, setActiveTableTab] = useState<'both' | 'records' | 'stock'>('both');
   const [recordSearch, setRecordSearch] = useState<string>('');
-  const [stockSearch, setStockSearch] = useState<string>('');
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
 
   // Print ref
   const printableAreaRef = useRef<HTMLDivElement>(null);
 
-  // Refresh DB Tables
+  // Refresh Dynamic DB Records
   const refreshDbTables = async () => {
     setIsRefreshing(true);
     try {
-      const [items, records] = await Promise.all([
-        apiListConsumableInventory(),
-        apiListQRHistory(),
-      ]);
-      setInventory(items);
+      const records = await apiListQRHistory();
       setBatchQueue(records);
-      setStatusMessage({ text: 'Data refreshed dynamically from SQL Server DemoART22.', type: 'info' });
+      setStatusMessage({ text: 'Dynamic QR records refreshed from SQL Server.', type: 'info' });
       setTimeout(() => setStatusMessage(null), 3000);
     } catch (e) {
       console.error(e);
@@ -131,16 +121,12 @@ export default function LabelPrintingPage() {
       .finally(() => setLoadingPatients(false));
   }, [token, selectedPatId]);
 
-  // Load inventory & history
+  // Load dynamic QR records from SQL Server
   useEffect(() => {
-    apiListConsumableInventory()
-      .then((items) => setInventory(items))
-      .catch((err) => console.warn('Could not load inventory:', err));
-
     apiListQRHistory()
       .then((records) => {
+        setBatchQueue(records);
         if (records.length > 0) {
-          setBatchQueue(records);
           setCurrentRecord(records[0]);
         }
       })
@@ -204,11 +190,6 @@ export default function LabelPrintingPage() {
   const currentConsumableObj = useMemo(() => {
     return FERTITRACE_CONSUMABLES.find((c) => c.code === consumableCode) || FERTITRACE_CONSUMABLES[6];
   }, [consumableCode]);
-
-  const strawBarcode = labelUsesLinearBarcode(
-    currentRecord?.containerType || consumableCode,
-    currentRecord?.labelSize || labelSizeKey
-  );
 
   // Fetch cycles of this patient
   useEffect(() => {
@@ -350,19 +331,12 @@ export default function LabelPrintingPage() {
 
       setCurrentRecord(record);
       setStatusMessage({
-        text: `V1 QR generated successfully! Specimen ID: ${record.specimenId}. ${copies} unit(s) deducted from stock.`,
+        text: `V1 QR generated & saved in SQL Server! Specimen ID: ${record.specimenId}.`,
         type: 'success',
       });
 
-      // Refresh inventory & history dynamically from database
-      const [updatedInventory, updatedHistory] = await Promise.all([
-        apiListConsumableInventory(),
-        apiListQRHistory(),
-      ]);
-      setInventory(updatedInventory);
-      if (updatedHistory.length > 0) {
-        setBatchQueue(updatedHistory);
-      }
+      const updatedHistory = await apiListQRHistory();
+      setBatchQueue(updatedHistory);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to generate QR';
       setStatusMessage({ text: msg, type: 'error' });
@@ -399,19 +373,12 @@ export default function LabelPrintingPage() {
       setCurrentRecord(record);
       setPreassignedBarcode('');
       setStatusMessage({
-        text: `Pre-assigned barcode successfully bound to Specimen ${record.specimenId}! Stock deducted.`,
+        text: `Pre-assigned barcode bound & saved to Specimen ${record.specimenId}.`,
         type: 'success',
       });
 
-      // Refresh inventory & history dynamically from database
-      const [updatedInventory, updatedHistory] = await Promise.all([
-        apiListConsumableInventory(),
-        apiListQRHistory(),
-      ]);
-      setInventory(updatedInventory);
-      if (updatedHistory.length > 0) {
-        setBatchQueue(updatedHistory);
-      }
+      const updatedHistory = await apiListQRHistory();
+      setBatchQueue(updatedHistory);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Allotment failed';
       setPreassignedError(msg);
@@ -427,16 +394,10 @@ export default function LabelPrintingPage() {
     if (!target) return;
 
     window.print();
-    const strawJob = labelUsesLinearBarcode(target.containerType, target.labelSize);
     setStatusMessage({
-      text: strawJob
-        ? `Sent ${copies} straw barcode copies of ${target.specimenId} to the ZDesigner ZD621R. Choose that printer and set margins to none.`
-        : `Sent ${copies} QR label copies of ${target.specimenId} to the ZDesigner ZD621R. Choose that printer and set margins to none.`,
+      text: `Sent ${copies} QR label copies of ${target.specimenId} to the ZDesigner ZD621R. Choose that printer and set margins to none.`,
       type: 'info',
     });
-
-    // Refresh inventory in background
-    apiListConsumableInventory().then((items) => setInventory(items)).catch(() => {});
   };
 
   const filteredRecords = useMemo(() => {
@@ -452,40 +413,23 @@ export default function LabelPrintingPage() {
     );
   }, [batchQueue, recordSearch]);
 
-  const filteredStock = useMemo(() => {
-    if (!stockSearch.trim()) return inventory;
-    const q = stockSearch.toLowerCase();
-    return inventory.filter(
-      (s) =>
-        s.name.toLowerCase().includes(q) ||
-        s.code.toLowerCase().includes(q) ||
-        s.category.toLowerCase().includes(q)
-    );
-  }, [inventory, stockSearch]);
-
   return (
-    <div className="space-y-6 font-sans text-slate-800">
+    <div className="space-y-2.5 pb-4 font-sans text-slate-800">
       
       {/* Roll Change Alert Banner */}
       {showRollAlert && (
-        <div className="rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 shadow-sm animate-in fade-in slide-in-from-top-2 duration-200 print:hidden">
-          <div className="flex items-start justify-between">
-            <div className="flex items-center gap-3">
-              <span className="text-2xl">⚠️</span>
-              <div>
-                <h4 className="text-xs font-black uppercase tracking-wider text-amber-900">
-                  Thermal Printer Roll Change Required
-                </h4>
-                <p className="text-xs text-amber-800 font-medium">
-                  Switched to <strong className="font-bold">{currentSizeObj.name}</strong> ({currentSizeObj.widthMm} x {currentSizeObj.heightMm} mm).
-                  Please ensure <strong className="underline decoration-amber-500">{currentSizeObj.rollName}</strong> is loaded into the printer before sending print jobs.
-                </p>
-              </div>
+        <div className="rounded-xl border border-amber-400 bg-amber-50 px-3 py-2 shadow-2xs animate-in fade-in slide-in-from-top-2 duration-200 print:hidden">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-base">⚠️</span>
+              <p className="text-[11px] text-amber-900 font-medium truncate">
+                <strong className="font-bold">Roll Change:</strong> Switched to <strong>{currentSizeObj.name}</strong> ({currentSizeObj.widthMm}×{currentSizeObj.heightMm}mm). Ensure <strong className="underline">{currentSizeObj.rollName}</strong> is loaded.
+              </p>
             </div>
             <button
               type="button"
               onClick={() => setShowRollAlert(false)}
-              className="rounded-lg bg-amber-200/60 px-2.5 py-1 text-[11px] font-bold text-amber-900 hover:bg-amber-300 transition"
+              className="shrink-0 rounded-md bg-amber-200/70 px-2 py-0.5 text-[10px] font-bold text-amber-900 hover:bg-amber-300 transition"
             >
               Acknowledge
             </button>
@@ -494,31 +438,40 @@ export default function LabelPrintingPage() {
       )}
 
       {/* Header Bar */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-2xl bg-white p-4.5 border border-slate-200/80 shadow-xs print:hidden">
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-purple-100 text-[#6345A6] shadow-2xs">
-            <span className="text-2xl">🏷️</span>
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 border border-slate-200/80 shadow-2xs print:hidden">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-purple-100 text-[#6345A6]">
+            <span className="text-base">🏷️</span>
           </div>
-          <div>
-            <h1 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-              <span>FERTITRACE Barcode & V1 QR Generator</span>
-              <span className="rounded-full bg-purple-100 px-2.5 py-0.5 text-[10px] font-bold text-[#6345A6] uppercase tracking-wider">
-                ISO 15189 / ART Act 2022
-              </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight">
+              FERTITRACE Barcode &amp; V1 QR Generator
             </h1>
-            <p className="text-xs text-slate-500 font-medium">
-              High-resolution thermal printing with 11-field V1 QR payload & compact location barcode
-            </p>
+            <span className="rounded-full bg-purple-100 px-2 py-0.5 text-[10px] font-bold text-[#6345A6] uppercase tracking-wider">
+              ISO 15189 / ART Act 2022
+            </span>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Live Clock Pill (Field 8) */}
+          <div className="hidden xl:flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50/70 px-2.5 py-1 text-[11px]">
+            <span className="relative flex h-2 w-2">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+            </span>
+            <span className="font-mono font-bold text-slate-900">{formatDocxDate(liveClock)}</span>
+            <span className="font-mono text-[10px] text-emerald-800 border-l border-emerald-200 pl-1.5">
+              ISO:{formatCompactTimestamp(liveClock)}
+            </span>
+          </div>
+
           {/* Toggle Generation Mode */}
-          <div className="flex rounded-xl bg-slate-100 p-1 text-xs font-bold text-slate-600 w-full sm:w-auto justify-between sm:justify-start">
+          <div className="flex rounded-lg bg-slate-100 p-0.5 text-[11px] font-bold text-slate-600">
             <button
               type="button"
               onClick={() => setGenerationMode('system')}
-              className={`flex-1 sm:flex-initial text-center rounded-lg px-3 py-1.5 transition ${
+              className={`rounded-md px-2.5 py-1 transition ${
                 generationMode === 'system'
                   ? 'bg-white text-[#6345A6] shadow-2xs'
                   : 'hover:text-slate-900'
@@ -529,7 +482,7 @@ export default function LabelPrintingPage() {
             <button
               type="button"
               onClick={() => setGenerationMode('preassigned')}
-              className={`flex-1 sm:flex-initial text-center rounded-lg px-3 py-1.5 transition ${
+              className={`rounded-md px-2.5 py-1 transition ${
                 generationMode === 'preassigned'
                   ? 'bg-white text-[#6345A6] shadow-2xs'
                   : 'hover:text-slate-900'
@@ -543,10 +496,10 @@ export default function LabelPrintingPage() {
             type="button"
             onClick={() => handlePrint()}
             disabled={!currentRecord}
-            className="flex w-full sm:w-auto justify-center items-center gap-2 rounded-xl bg-[#6345A6] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#52388c] transition disabled:opacity-50"
+            className="flex items-center gap-1.5 rounded-lg bg-[#6345A6] px-3 py-1.5 text-[11px] font-bold text-white shadow-2xs hover:bg-[#52388c] transition disabled:opacity-50"
           >
             <span>🖨️</span>
-            <span>Print Current Label</span>
+            <span>Print Label</span>
           </button>
         </div>
       </div>
@@ -554,7 +507,7 @@ export default function LabelPrintingPage() {
       {/* Status Alert */}
       {statusMessage && (
         <div
-          className={`rounded-xl p-3 text-xs font-bold border print:hidden ${
+          className={`rounded-lg px-3 py-1.5 text-xs font-bold border print:hidden ${
             statusMessage.type === 'success'
               ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
               : statusMessage.type === 'error'
@@ -567,27 +520,33 @@ export default function LabelPrintingPage() {
       )}
 
       {/* Main Grid: Config Form + Live Label Preview */}
-      <div className="grid gap-6 lg:grid-cols-12 print:hidden">
+      <div className="grid gap-3 lg:grid-cols-12 print:hidden">
         
-        {/* Left Form: Configuration (7 cols) */}
-        <div className="space-y-5 lg:col-span-7">
+        {/* Left Form: Unified Patient/Cycle & Master Variables Card (7 cols) */}
+        <div className="lg:col-span-7 rounded-xl border border-slate-200/80 bg-white p-3.5 shadow-xs space-y-3">
           
-          {/* Patient / Cycle Card */}
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs space-y-3">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                1. Patient & Cycle Selection
-              </label>
-              {loadingPatients && (
-                <span className="text-[10px] font-bold text-[#6345A6] animate-pulse">
-                  Loading patients...
-                </span>
-              )}
+          {/* Section 1: Patient & Cycle Selection */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-1.5">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                1. Patient &amp; Cycle Selection
+              </span>
+              <div className="flex items-center gap-2">
+                {loadingPatients && (
+                  <span className="text-[10px] font-bold text-[#6345A6] animate-pulse">
+                    Loading patients...
+                  </span>
+                )}
+                <div className="flex xl:hidden items-center gap-1.5 rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+                  <span className="font-mono font-bold text-slate-900">{formatDocxDate(liveClock)}</span>
+                </div>
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
               <div>
-                <label className="text-[11px] font-bold text-slate-600 mb-1 block">Patient / Couple</label>
+                <label className="text-[11px] font-bold text-slate-600 mb-0.5 block">Patient / Couple</label>
                 <select
                   value={selectedPatId}
                   onChange={(e) => {
@@ -607,7 +566,7 @@ export default function LabelPrintingPage() {
                       });
                     }
                   }}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-bold text-slate-800 focus:border-[#6345A6] focus:outline-hidden"
+                  className="h-8 w-full rounded-lg border border-slate-200 bg-slate-50/50 px-2.5 text-xs font-bold text-slate-800 focus:border-[#6345A6] focus:outline-hidden"
                 >
                   {patients.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -621,11 +580,11 @@ export default function LabelPrintingPage() {
               </div>
 
               <div>
-                <div className="flex items-center justify-between mb-1">
+                <div className="flex items-center justify-between mb-0.5">
                   <label className="text-[11px] font-bold text-slate-600 block">Cycles of this Patient</label>
                   <div className="flex items-center gap-2">
                     {loadingCycles && (
-                      <span className="text-[10px] font-bold text-[#6345A6] animate-pulse">Loading cycles...</span>
+                      <span className="text-[10px] font-bold text-[#6345A6] animate-pulse">Loading...</span>
                     )}
                     <Link
                       href="/cycle/creation"
@@ -639,7 +598,7 @@ export default function LabelPrintingPage() {
                   <select
                     value={cycleId}
                     onChange={(e) => setCycleId(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-mono font-bold text-slate-800 focus:border-[#6345A6] focus:outline-hidden"
+                    className="h-8 w-full rounded-lg border border-slate-200 bg-slate-50/50 px-2.5 text-xs font-mono font-bold text-slate-800 focus:border-[#6345A6] focus:outline-hidden"
                   >
                     {patientCycles.map((cyc) => (
                       <option key={cyc.cycleId} value={cyc.cycleId}>
@@ -648,13 +607,13 @@ export default function LabelPrintingPage() {
                     ))}
                   </select>
                 ) : (
-                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-2 text-xs text-amber-800 flex items-center justify-between gap-1">
-                    <span>No cycles found for this patient</span>
+                  <div className="h-8 rounded-lg border border-amber-200 bg-amber-50 px-2.5 text-[11px] text-amber-800 flex items-center justify-between gap-1">
+                    <span className="truncate">No cycles found</span>
                     <Link
                       href="/cycle/creation"
                       className="font-bold underline text-amber-900 shrink-0"
                     >
-                      + Create Cycle
+                      + Create
                     </Link>
                   </div>
                 )}
@@ -662,56 +621,25 @@ export default function LabelPrintingPage() {
             </div>
           </div>
 
-          {/* Live Process Date / Time Card (Field 8 in BAR CODE GENERATION VARIABLES.docx) */}
-          <div className="rounded-2xl border border-emerald-200/80 bg-gradient-to-r from-emerald-50/80 via-teal-50/50 to-white p-4 shadow-2xs">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-              <div className="flex items-center gap-2.5">
-                <div className="relative flex h-3 w-3">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
-                </div>
-                <div>
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-800">
-                    Live Process Date / Time (Field 8)
-                  </div>
-                  <div className="font-mono text-base font-black text-slate-900">
-                    {formatDocxDate(liveClock)}
-                  </div>
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="rounded-lg bg-white border border-emerald-200 px-2.5 py-1 font-mono text-[11px] font-bold text-emerald-800 shadow-2xs">
-                  ISO: {formatCompactTimestamp(liveClock)}
-                </span>
-                <span className="rounded-lg bg-emerald-600 px-2 py-1 text-[10px] font-black text-white uppercase tracking-wider">
-                  Live Sync
-                </span>
-              </div>
-            </div>
-            <p className="mt-2 text-[10px] text-slate-500">
-              Only last two digits of year (e.g. 2026 &rarr; 26) with live ticking 24-hr time as specified in <span className="font-semibold text-slate-700">BAR CODE GENERATION VARIABLES.docx</span>. Real-time encoded into QR payload.
-            </p>
-          </div>
-
-          {/* Master Variables Card */}
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-              <label className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                2. Master Variables (Specimen & Consumables)
-              </label>
+          {/* Section 2: Master Variables */}
+          <div className="space-y-2.5 pt-1 border-t border-slate-100">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                2. Master Variables (Specimen &amp; Consumables)
+              </span>
               <span className="text-[10px] text-slate-400 font-mono">
-                13 Master Consumables Loaded
+                {FERTITRACE_CONSUMABLES.length} Master Consumables
               </span>
             </div>
 
             {/* Specimen Type, Container, Unit No */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <div>
-                <label className="text-[11px] font-bold text-slate-600 mb-1 block">Specimen Type</label>
+                <label className="text-[11px] font-bold text-slate-600 mb-0.5 block">Specimen Type</label>
                 <select
                   value={specimenType}
                   onChange={(e) => setSpecimenType(e.target.value as FertiTraceSpecimenType)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-bold text-slate-800 focus:border-[#6345A6] focus:outline-hidden"
+                  className="h-8 w-full rounded-lg border border-slate-200 bg-slate-50/50 px-2.5 text-xs font-bold text-slate-800 focus:border-[#6345A6] focus:outline-hidden"
                 >
                   <option value="EMBRYO">EMBRYO</option>
                   <option value="SEMEN">SEMEN</option>
@@ -720,7 +648,7 @@ export default function LabelPrintingPage() {
               </div>
 
               <div>
-                <label className="text-[11px] font-bold text-slate-600 mb-1 block">Consumable Type</label>
+                <label className="text-[11px] font-bold text-slate-600 mb-0.5 block">Consumable Type</label>
                 <select
                   value={consumableCode}
                   onChange={(e) => {
@@ -730,7 +658,7 @@ export default function LabelPrintingPage() {
                       handleLabelSizeChange('C');
                     }
                   }}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-bold text-slate-800 focus:border-[#6345A6] focus:outline-hidden"
+                  className="h-8 w-full rounded-lg border border-slate-200 bg-slate-50/50 px-2.5 text-xs font-bold text-slate-800 focus:border-[#6345A6] focus:outline-hidden"
                 >
                   {FERTITRACE_CONSUMABLES.map((c) => (
                     <option key={c.code} value={c.code}>
@@ -741,25 +669,25 @@ export default function LabelPrintingPage() {
               </div>
 
               <div>
-                <label className="text-[11px] font-bold text-slate-600 mb-1 block">Unit / Dish No.</label>
+                <label className="text-[11px] font-bold text-slate-600 mb-0.5 block">Unit / Dish No.</label>
                 <input
                   type="text"
                   value={unitNo}
                   onChange={(e) => setUnitNo(e.target.value)}
                   placeholder="01"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-mono font-bold text-slate-800 focus:border-[#6345A6] focus:outline-hidden text-center"
+                  className="h-8 w-full rounded-lg border border-slate-200 bg-slate-50/50 px-2.5 text-xs font-mono font-bold text-slate-800 focus:border-[#6345A6] focus:outline-hidden text-center"
                 />
               </div>
             </div>
 
             {/* Procedure & Roll Size */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
-                <label className="text-[11px] font-bold text-slate-600 mb-1 block">Clinical Procedure</label>
+                <label className="text-[11px] font-bold text-slate-600 mb-0.5 block">Clinical Procedure</label>
                 <select
                   value={procedureName}
                   onChange={(e) => setProcedureName(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-bold text-slate-800 focus:border-[#6345A6] focus:outline-hidden"
+                  className="h-8 w-full rounded-lg border border-slate-200 bg-slate-50/50 px-2.5 text-xs font-bold text-slate-800 focus:border-[#6345A6] focus:outline-hidden"
                 >
                   {FERTITRACE_PROCEDURES.map((proc) => (
                     <option key={proc} value={proc}>
@@ -770,13 +698,13 @@ export default function LabelPrintingPage() {
               </div>
 
               <div>
-                <label className="text-[11px] font-bold text-slate-600 mb-1 block">
+                <label className="text-[11px] font-bold text-slate-600 mb-0.5 block">
                   Label Roll / Dimension (A–F)
                 </label>
                 <select
                   value={labelSizeKey}
                   onChange={(e) => handleLabelSizeChange(e.target.value as 'A' | 'B' | 'C' | 'D' | 'E' | 'F')}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-bold text-slate-800 focus:border-[#6345A6] focus:outline-hidden"
+                  className="h-8 w-full rounded-lg border border-slate-200 bg-slate-50/50 px-2.5 text-xs font-bold text-slate-800 focus:border-[#6345A6] focus:outline-hidden"
                 >
                   {FERTITRACE_LABEL_SIZES.map((size) => (
                     <option key={size.key} value={size.key}>
@@ -785,8 +713,8 @@ export default function LabelPrintingPage() {
                   ))}
                 </select>
                 {consumableCode === '12' && (
-                  <p className="mt-1.5 text-[10px] font-semibold text-amber-800">
-                    Straw labels print a Code 128 barcode on the ZD621R. A QR on this flag is too small for the TC22 to read. Load Roll C (50.8 × 6.4 mm) or Roll A.
+                  <p className="mt-1 text-[10px] font-semibold text-amber-800">
+                    All specimen labels print QR Code with Clinic, Patient ID &amp; Name.
                   </p>
                 )}
               </div>
@@ -794,7 +722,7 @@ export default function LabelPrintingPage() {
 
             {/* Cryo Location (if straw, cryovial, or freezing procedure) */}
             {(['12', '13'].includes(consumableCode) || procedureName.includes('FREEZING')) && (
-              <div className="rounded-xl bg-purple-50/60 p-3.5 border border-purple-100 space-y-2">
+              <div className="rounded-lg bg-purple-50/60 p-2.5 border border-purple-100 space-y-1">
                 <label className="text-[11px] font-bold text-[#6345A6] flex items-center justify-between">
                   <span>❄️ Cryo Tank Coordinate String (Slash Format)</span>
                   <span className="text-[10px] font-mono text-purple-600">
@@ -806,7 +734,7 @@ export default function LabelPrintingPage() {
                   value={cryoLocation}
                   onChange={(e) => setCryoLocation(e.target.value)}
                   placeholder="CC-BA52/C-9/GO-BLUE/VE-RED/VI-BLACK/ST-BROWN"
-                  className="w-full rounded-lg border border-purple-200 bg-white px-3 py-1.5 text-xs font-mono font-bold text-slate-800 focus:border-[#6345A6] focus:outline-hidden"
+                  className="h-7 w-full rounded-md border border-purple-200 bg-white px-2.5 text-xs font-mono font-bold text-slate-800 focus:border-[#6345A6] focus:outline-hidden"
                 />
                 <span className="text-[10px] text-purple-700 block">
                   Tank (BA) • Canister (C) • Goblet (GO) • Visotube (VE) • Visor (VI) • Straw (ST)
@@ -816,7 +744,7 @@ export default function LabelPrintingPage() {
 
             {/* Pre-assigned Barcode Input Mode */}
             {generationMode === 'preassigned' && (
-              <div className="rounded-xl bg-amber-50 p-3.5 border border-amber-200 space-y-2">
+              <div className="rounded-lg bg-amber-50 p-2.5 border border-amber-200 space-y-1">
                 <div className="flex items-center justify-between">
                   <label className="text-[11px] font-bold text-amber-900">
                     Scan Pre-printed Vendor Barcode
@@ -830,7 +758,7 @@ export default function LabelPrintingPage() {
                   value={preassignedBarcode}
                   onChange={(e) => setPreassignedBarcode(e.target.value)}
                   placeholder="Scan pre-printed dish/straw barcode here..."
-                  className="w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs font-mono font-bold text-slate-900 focus:border-amber-500 focus:outline-hidden"
+                  className="h-8 w-full rounded-md border border-amber-300 bg-white px-2.5 text-xs font-mono font-bold text-slate-900 focus:border-amber-500 focus:outline-hidden"
                   autoFocus
                 />
                 {preassignedError && (
@@ -839,27 +767,37 @@ export default function LabelPrintingPage() {
               </div>
             )}
 
-            {/* Copies & Action Button */}
-            <div className="flex items-center gap-3 pt-2">
-              <div className="w-24">
-                <label className="text-[11px] font-bold text-slate-600 mb-1 block">Copies</label>
+            {/* Clinic Details, Copies & Action Button */}
+            <div className="flex flex-wrap items-end gap-2.5 pt-1">
+              <div className="w-36">
+                <label className="text-[11px] font-bold text-slate-600 mb-0.5 block">Clinic Details</label>
+                <input
+                  type="text"
+                  value={clinicDetails}
+                  onChange={(e) => setClinicDetails(e.target.value)}
+                  placeholder="SMART • CL001"
+                  className="h-8 w-full rounded-lg border border-slate-200 bg-slate-50/50 px-2.5 text-xs font-bold text-slate-800"
+                />
+              </div>
+              <div className="w-16">
+                <label className="text-[11px] font-bold text-slate-600 mb-0.5 block">Copies</label>
                 <input
                   type="number"
                   min="1"
                   max="100"
                   value={copies}
                   onChange={(e) => setCopies(Math.max(1, parseInt(e.target.value) || 1))}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-bold text-slate-800 text-center"
+                  className="h-8 w-full rounded-lg border border-slate-200 bg-slate-50/50 px-2 text-xs font-bold text-slate-800 text-center"
                 />
               </div>
 
-              <div className="flex-1 pt-5">
+              <div className="flex-1 min-w-[200px]">
                 {generationMode === 'system' ? (
                   <button
                     type="button"
                     onClick={handleGenerateSystemQR}
                     disabled={isSubmitting}
-                    className="w-full rounded-xl bg-[#6345A6] py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#52388c] transition flex items-center justify-center gap-2 disabled:opacity-50"
+                    className="h-8 w-full rounded-lg bg-[#6345A6] text-xs font-bold text-white shadow-2xs hover:bg-[#52388c] transition flex items-center justify-center gap-1.5 disabled:opacity-50"
                   >
                     <span>⚡</span>
                     <span>{isSubmitting ? 'Registering V1 QR...' : 'Generate Printable Barcode & V1 QR'}</span>
@@ -869,7 +807,7 @@ export default function LabelPrintingPage() {
                     type="button"
                     onClick={handleAllotPreassigned}
                     disabled={isSubmitting || !preassignedBarcode.trim()}
-                    className="w-full rounded-xl bg-amber-600 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-amber-700 transition flex items-center justify-center gap-2 disabled:opacity-50"
+                    className="h-8 w-full rounded-lg bg-amber-600 text-xs font-bold text-white shadow-2xs hover:bg-amber-700 transition flex items-center justify-center gap-1.5 disabled:opacity-50"
                   >
                     <span>🔗</span>
                     <span>{isSubmitting ? 'Allotting...' : 'Allot Pre-assigned Label to Database'}</span>
@@ -877,141 +815,118 @@ export default function LabelPrintingPage() {
                 )}
               </div>
             </div>
-
-          </div>
-
-          {/* Consumable Inventory Live Stock Widget */}
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs space-y-3">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-2">
-                <span>📦 Real-time Consumable Stock Deductions</span>
-              </h3>
-              <span className="text-[10px] text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                Auto-Deducted on Print/Procedure
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-              {inventory.slice(0, 4).map((item) => (
-                <div key={item.code} className="rounded-xl border border-slate-100 bg-slate-50/50 p-2.5">
-                  <div className="text-[10px] font-bold text-slate-400 truncate">{item.name}</div>
-                  <div className="mt-1 flex items-baseline justify-between">
-                    <span className="text-base font-black text-slate-800">{item.stockOnHand}</span>
-                    <span className="text-[10px] text-purple-700 font-semibold">{item.allocatedCount} in use</span>
-                  </div>
-                </div>
-              ))}
-            </div>
           </div>
 
         </div>
 
         {/* Right Column: Live Printable Label Preview (5 cols) */}
-        <div className="space-y-5 lg:col-span-5">
+        <div className="lg:col-span-5">
           
-          <div className="sticky top-6 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs space-y-4">
+          <div className="sticky top-4 rounded-xl border border-slate-200/80 bg-white p-3.5 shadow-xs space-y-2.5">
             
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-1.5">
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-purple-700">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-purple-700 block leading-none">
                   Label Preview ({currentSizeObj.name})
                 </span>
-                <h3 className="text-sm font-black text-slate-900">
+                <h3 className="text-xs font-black text-slate-900 mt-0.5">
                   {currentRecord?.specimenId ? `Specimen: ${currentRecord.specimenId}` : 'Preview Mode'}
                 </h3>
               </div>
-              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-slate-600">
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
                 {currentSizeObj.widthMm} x {currentSizeObj.heightMm} mm
               </span>
             </div>
 
-            {/* Physical Label Mockup Box */}
-            <div className="flex justify-center p-3 bg-slate-100/70 rounded-2xl border border-slate-200/60">
-              
-              <div
-                className="bg-white rounded-lg p-3 shadow-md border border-slate-300 flex flex-col justify-between"
-                style={{
-                  width: `${Math.min(340, currentSizeObj.widthMm * 6)}px`,
-                  minHeight: `${Math.min(220, currentSizeObj.heightMm * 6)}px`,
-                }}
-              >
-                {/* Header line on label */}
-                <div className="flex items-center justify-between border-b border-slate-900 pb-1 text-[9px] font-mono font-black text-slate-900">
-                  <span>FERTITRACE • {currentRecord?.clinicId || 'CL001'}</span>
-                  <span>{activePat.refNo}</span>
-                </div>
+            {/* Physical Label Mockup Box — QR Code Only for ALL Specimens */}
+            <div className="flex justify-center p-2.5 bg-slate-100/70 rounded-xl border border-slate-200/60">
+              {(() => {
+                const previewThin = currentSizeObj.heightMm <= 8;
+                const clinicText = (clinicDetails || '').trim() || `SMART • ${currentRecord?.clinicId || 'CL001'}`;
+                const patNameText = currentRecord?.patientName || activePat.name;
+                const patIdText = currentRecord?.patientUhid || activePat.refNo;
+                const qrVal = currentRecord?.qrString || livePreviewQRString;
 
-                {/* Center Content: QR or straw barcode + details */}
-                <div className={`flex gap-3 py-2 ${strawBarcode ? 'flex-col' : 'items-center'}`}>
-                  {strawBarcode ? (
-                    <div className="w-full rounded-sm border border-slate-200 bg-white px-1 py-1">
-                      <div className="h-10 w-full">
-                        <FertiTraceBarcode value={currentRecord?.compactCode || livePreviewCompactCode} />
+                if (previewThin) {
+                  return (
+                    <div
+                      className="bg-white rounded-md px-2 py-1 shadow-md border border-slate-300 flex items-center gap-2.5"
+                      style={{
+                        width: `${Math.max(240, Math.min(340, currentSizeObj.widthMm * 6))}px`,
+                        minHeight: '54px',
+                      }}
+                    >
+                      <div className="shrink-0 bg-white border border-slate-200 p-0.5 flex items-center justify-center">
+                        <FertiTraceQRCode value={qrVal} size={42} />
                       </div>
-                      <div className="truncate text-center font-mono text-[8px] font-bold text-slate-900">
-                        {currentRecord?.compactCode || livePreviewCompactCode}
+                      <div className="flex-1 min-w-0 flex flex-col justify-center gap-0.5">
+                        <div className="flex items-center justify-between gap-2 text-[8px] font-bold text-slate-600 leading-none">
+                          <span className="uppercase truncate">{clinicText}</span>
+                          <span className="font-mono text-slate-900 shrink-0">{patIdText}</span>
+                        </div>
+                        <div className="text-[11px] font-extrabold text-slate-950 leading-tight truncate">
+                          {patNameText}
+                        </div>
                       </div>
                     </div>
-                  ) : (
-                    <div className="shrink-0 rounded-sm bg-white p-1 border border-slate-200 flex items-center justify-center">
-                      <FertiTraceQRCode
-                        value={currentRecord?.qrString || livePreviewQRString}
-                        size={currentSizeObj.heightMm > 20 ? 80 : 54}
-                      />
-                    </div>
-                  )}
+                  );
+                }
 
-                  {/* Biological & Procedure Text */}
-                  <div className="flex-1 space-y-0.5 text-[9px] text-slate-800 leading-tight">
-                    <div className="font-bold text-slate-950 text-[10px] truncate">
-                      {activePat.name}
+                return (
+                  <div
+                    className="bg-white rounded-lg p-2.5 shadow-md border border-slate-300 flex flex-col justify-between gap-1.5"
+                    style={{
+                      width: `${Math.max(220, Math.min(340, currentSizeObj.widthMm * 6))}px`,
+                      minHeight: `${Math.max(110, Math.min(210, currentSizeObj.heightMm * 6))}px`,
+                    }}
+                  >
+                    {/* Header: Clinic Details + Patient ID */}
+                    <div className="flex items-center justify-between border-b border-slate-900 pb-1 text-[9px] font-extrabold text-slate-950">
+                      <span className="uppercase tracking-wide truncate">{clinicText}</span>
+                      <span className="font-mono shrink-0">{patIdText}</span>
                     </div>
-                    <div className="text-[8px] text-slate-600">
-                      Sp: <strong className="text-slate-950">{specimenType}</strong> ({currentConsumableObj.name} #{unitNo})
-                    </div>
-                    <div className="text-[8px] text-slate-600">
-                      Proc: <strong>{procedureName}</strong>
-                    </div>
-                    <div className="text-[8px] font-mono text-purple-900 font-bold">
-                      {currentRecord?.specimenId || 'SP000789'} • Cycle: {cycleId}
+
+                    {/* Center: QR Code + Bold Patient Name & PatID Only */}
+                    <div className="flex items-center gap-3 my-auto py-1">
+                      <div className="shrink-0 rounded-sm bg-white p-0.5 border border-slate-200 flex items-center justify-center">
+                        <FertiTraceQRCode
+                          value={qrVal}
+                          size={currentSizeObj.heightMm > 24 ? 86 : currentSizeObj.heightMm > 15 ? 72 : 52}
+                        />
+                      </div>
+
+                      <div className="flex-1 min-w-0 space-y-1">
+                        <div className="font-mono text-[9.5px] font-bold text-slate-700 truncate">
+                          PatID: <span className="text-slate-950">{patIdText}</span>
+                        </div>
+                        <div className="font-extrabold text-slate-950 text-[12.5px] leading-tight break-words">
+                          {patNameText}
+                        </div>
+                      </div>
                     </div>
                   </div>
-                </div>
-
-                {/* Secondary Alphanumeric Location / Barcode String */}
-                <div className="border-t border-slate-900 pt-1 text-center font-mono">
-                  <div className="text-[8px] font-black tracking-widest text-slate-900 truncate">
-                    *{currentRecord?.compactCode || livePreviewCompactCode}*
-                  </div>
-                  <div className="text-[6px] text-slate-500 uppercase tracking-tighter">
-                    ISO 15189 ELECTRONIC WITNESSING
-                  </div>
-                </div>
-
-              </div>
-
+                );
+              })()}
             </div>
 
             {/* Technical Payload Inspector */}
-            <div className="rounded-xl bg-slate-50 p-3.5 border border-slate-200/80 space-y-2 text-xs">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                11-Field V1 QR String Payload
+            <div className="rounded-lg bg-slate-50 p-2.5 border border-slate-200/80 space-y-1 text-xs">
+              <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                <span>11-Field V1 QR Payload</span>
+                <span className="text-slate-600 font-mono normal-case">{currentRecord?.compactCode || livePreviewCompactCode}</span>
               </div>
-              <div className="rounded-lg bg-white p-2 font-mono text-[10px] font-bold text-[#6345A6] border border-slate-200 break-all select-all">
+              <div className="rounded bg-white px-2 py-1 font-mono text-[10px] font-bold text-[#6345A6] border border-slate-200 break-all select-all">
                 {currentRecord?.qrString || livePreviewQRString}
-              </div>
-              <div className="text-[10px] text-slate-400 font-medium">
-                Alphanumeric Secondary Line: <strong className="text-slate-700 font-mono">{currentRecord?.compactCode || livePreviewCompactCode}</strong>
               </div>
             </div>
 
             {/* Print Buttons */}
-            <div className="flex items-center gap-2 pt-1">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => handlePrint()}
                 disabled={!currentRecord}
-                className="flex-1 rounded-xl bg-[#6345A6] py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#52388c] transition flex items-center justify-center gap-2 disabled:opacity-50"
+                className="flex-1 rounded-lg bg-[#6345A6] py-2 text-xs font-bold text-white shadow-2xs hover:bg-[#52388c] transition flex items-center justify-center gap-1.5 disabled:opacity-50"
               >
                 <span>🖨️</span>
                 <span>Send to Thermal Printer ({copies} Copies)</span>
@@ -1024,105 +939,45 @@ export default function LabelPrintingPage() {
 
       </div>
 
-      {/* Dynamic Database Tables Section (print:hidden) */}
-      <div className="space-y-6 print:hidden">
-
-        {/* Tab Navigation & Database Sync Controls */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-200 pb-3">
-          <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl">
-            <button
-              type="button"
-              onClick={() => setActiveTableTab('both')}
-              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 ${
-                activeTableTab === 'both'
-                  ? 'bg-white text-purple-950 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <span>📑</span>
-              <span>Both Tables</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTableTab('records')}
-              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 ${
-                activeTableTab === 'records'
-                  ? 'bg-white text-purple-950 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <span>📋</span>
-              <span>Generated QR Records</span>
-              <span className="rounded-full bg-purple-100 px-1.5 py-0.2 text-[10px] text-purple-800 font-bold">
-                {batchQueue.length}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTableTab('stock')}
-              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 ${
-                activeTableTab === 'stock'
-                  ? 'bg-white text-purple-950 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <span>📦</span>
-              <span>Consumable Stock Deductions</span>
-              <span className="rounded-full bg-emerald-100 px-1.5 py-0.2 text-[10px] text-emerald-800 font-bold">
-                {inventory.length}
-              </span>
-            </button>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] font-mono text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg border border-emerald-200 flex items-center gap-1">
-              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
-              <span>Live DB Synced (DemoART22)</span>
-            </span>
-            <button
-              type="button"
-              onClick={refreshDbTables}
-              disabled={isRefreshing}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-2xs transition flex items-center gap-1.5 disabled:opacity-50"
-            >
-              <span className={isRefreshing ? 'animate-spin' : ''}>🔄</span>
-              <span>{isRefreshing ? 'Refreshing...' : 'Refresh DB'}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* 1. Generated QR Records Table */}
-        {(activeTableTab === 'both' || activeTableTab === 'records') && (
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-3">
-              <div>
-                <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                  <span>📋 Generated QR Records & Batch Queue</span>
-                  <span className="text-xs text-slate-400 font-normal">
-                    (Table: <code className="text-purple-700 font-mono">FertiTrace_QR_Records</code>)
-                  </span>
+      {/* Dynamic Database QR Records Section (print:hidden) */}
+      <div className="print:hidden">
+        <div className="rounded-xl border border-slate-200/80 bg-white p-3.5 shadow-xs space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-xs sm:text-sm font-bold text-slate-900">
+                  📋 Generated QR Records
                 </h2>
-                <p className="text-[11px] text-slate-500 mt-0.5">
-                  Live specimen QR labels registered dynamically in database. Click Preview to view thermal label or Print to reprint.
-                </p>
+                <span className="rounded-full bg-purple-100 px-2 py-0.5 text-[10px] text-purple-800 font-bold">
+                  {filteredRecords.length} / {batchQueue.length}
+                </span>
+                <span className="text-[10px] font-mono text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 flex items-center gap-1">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                  <span>FertiTrace_QR_Records</span>
+                </span>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 <input
                   type="text"
                   placeholder="Search QR records..."
                   value={recordSearch}
                   onChange={(e) => setRecordSearch(e.target.value)}
-                  className="rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:border-[#6345A6] focus:outline-hidden w-48 sm:w-60"
+                  className="h-7 rounded-lg border border-slate-200 bg-slate-50/50 px-2.5 text-xs text-slate-800 placeholder-slate-400 focus:border-[#6345A6] focus:outline-hidden w-44 sm:w-56"
                 />
-                <span className="text-xs text-slate-400 font-medium whitespace-nowrap">
-                  {filteredRecords.length} / {batchQueue.length} records
-                </span>
+                <button
+                  type="button"
+                  onClick={refreshDbTables}
+                  disabled={isRefreshing}
+                  className="h-7 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50 shadow-2xs transition flex items-center gap-1 disabled:opacity-50"
+                >
+                  <span className={isRefreshing ? 'animate-spin' : ''}>🔄</span>
+                  <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
+                </button>
               </div>
             </div>
 
             {filteredRecords.length === 0 ? (
-              <div className="py-8 text-center text-xs text-slate-400">
+              <div className="py-5 text-center text-xs text-slate-400">
                 {batchQueue.length === 0
                   ? 'No QR records in database yet. Generate a label above to create your first record.'
                   : 'No records match your search filter.'}
@@ -1132,14 +987,14 @@ export default function LabelPrintingPage() {
                 <table className="w-full text-left text-xs text-slate-700">
                   <thead className="border-b border-slate-100 bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                     <tr>
-                      <th className="px-3 py-2.5">Specimen ID</th>
-                      <th className="px-3 py-2.5">Patient / Case</th>
-                      <th className="px-3 py-2.5">Material / Container</th>
-                      <th className="px-3 py-2.5">Compact Code</th>
-                      <th className="px-3 py-2.5">Roll</th>
-                      <th className="px-3 py-2.5">Status</th>
-                      <th className="px-3 py-2.5">Created At</th>
-                      <th className="px-3 py-2.5 text-right">Actions</th>
+                      <th className="px-2.5 py-1.5">Specimen ID</th>
+                      <th className="px-2.5 py-1.5">Patient / Case</th>
+                      <th className="px-2.5 py-1.5">Material / Container</th>
+                      <th className="px-2.5 py-1.5">Compact Code</th>
+                      <th className="px-2.5 py-1.5">Roll</th>
+                      <th className="px-2.5 py-1.5">Status</th>
+                      <th className="px-2.5 py-1.5">Created At</th>
+                      <th className="px-2.5 py-1.5 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -1152,28 +1007,28 @@ export default function LabelPrintingPage() {
                             isCurrent ? 'bg-purple-50/60 font-semibold' : 'hover:bg-slate-50/80'
                           }`}
                         >
-                          <td className="px-3 py-2.5 font-mono font-bold text-[#6345A6]">
+                          <td className="px-2.5 py-1.5 font-mono font-bold text-[#6345A6]">
                             {item.specimenId}
                           </td>
-                          <td className="px-3 py-2.5">
+                          <td className="px-2.5 py-1.5">
                             <div className="font-bold text-slate-900">{item.patientName || item.caseId}</div>
                             <div className="text-[10px] text-slate-400 font-mono">
                               Cycle: {item.cycleId || '—'} {item.patientUhid ? `• UHID: ${item.patientUhid}` : ''}
                             </div>
                           </td>
-                          <td className="px-3 py-2.5">
+                          <td className="px-2.5 py-1.5">
                             <span className="font-semibold text-slate-800">{item.specimenType}</span>
                             <span className="text-slate-400">
                               {' '}• {item.containerType} #{item.containerUnitNo}
                             </span>
                           </td>
-                          <td className="px-3 py-2.5 font-mono text-[11px] font-bold text-slate-700">
+                          <td className="px-2.5 py-1.5 font-mono text-[11px] font-bold text-slate-700">
                             {item.compactCode}
                           </td>
-                          <td className="px-3 py-2.5 font-bold">{item.labelSize}</td>
-                          <td className="px-3 py-2.5">
+                          <td className="px-2.5 py-1.5 font-bold">{item.labelSize}</td>
+                          <td className="px-2.5 py-1.5">
                             <span
-                              className={`rounded-md px-2 py-0.5 text-[10px] font-bold border ${
+                              className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold border ${
                                 item.status === 'ACTIVE'
                                   ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                   : item.status === 'IN_PROCESS'
@@ -1184,21 +1039,21 @@ export default function LabelPrintingPage() {
                               {item.status}
                             </span>
                           </td>
-                          <td className="px-3 py-2.5 text-[11px] text-slate-500 font-mono">
+                          <td className="px-2.5 py-1.5 text-[11px] text-slate-500 font-mono">
                             {item.createdAt ? new Date(item.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'}
                           </td>
-                          <td className="px-3 py-2.5 text-right space-x-1 whitespace-nowrap">
+                          <td className="px-2.5 py-1.5 text-right space-x-1 whitespace-nowrap">
                             <button
                               type="button"
                               onClick={() => setCurrentRecord(item)}
-                              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-50 shadow-2xs"
+                              className="rounded border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-bold text-slate-700 hover:bg-slate-50"
                             >
                               {isCurrent ? 'Viewing' : 'Preview'}
                             </button>
                             <button
                               type="button"
                               onClick={() => handlePrint(item)}
-                              className="rounded-lg bg-purple-50 px-2.5 py-1 text-[11px] font-bold text-[#6345A6] border border-purple-200 hover:bg-purple-100 shadow-2xs"
+                              className="rounded bg-purple-50 px-2 py-0.5 text-[10px] font-bold text-[#6345A6] border border-purple-200 hover:bg-purple-100"
                             >
                               Print
                             </button>
@@ -1211,137 +1066,6 @@ export default function LabelPrintingPage() {
               </div>
             )}
           </div>
-        )}
-
-        {/* 2. Real-time Consumable Stock Deductions Table */}
-        {(activeTableTab === 'both' || activeTableTab === 'stock') && (
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-3">
-              <div>
-                <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                  <span>📦 Real-time Consumable Stock Deductions Table</span>
-                  <span className="text-xs text-slate-400 font-normal">
-                    (Table: <code className="text-emerald-700 font-mono">FertiTrace_Consumable_Stock</code>)
-                  </span>
-                </h2>
-                <p className="text-[11px] text-slate-500 mt-0.5">
-                  Stock is automatically deducted in real time from SQL Server when QR labels are printed or specimens are allocated.
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  placeholder="Search consumables..."
-                  value={stockSearch}
-                  onChange={(e) => setStockSearch(e.target.value)}
-                  className="rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:border-[#6345A6] focus:outline-hidden w-48 sm:w-60"
-                />
-                <span className="text-xs text-slate-400 font-medium whitespace-nowrap">
-                  {filteredStock.length} / {inventory.length} items
-                </span>
-              </div>
-            </div>
-
-            {filteredStock.length === 0 ? (
-              <div className="py-8 text-center text-xs text-slate-400">
-                No consumable items match your search.
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs text-slate-700">
-                  <thead className="border-b border-slate-100 bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    <tr>
-                      <th className="px-3 py-2.5">Code</th>
-                      <th className="px-3 py-2.5">Consumable Name</th>
-                      <th className="px-3 py-2.5">Category</th>
-                      <th className="px-3 py-2.5">Stock On Hand</th>
-                      <th className="px-3 py-2.5">In Use (Allocated)</th>
-                      <th className="px-3 py-2.5">Total Consumed</th>
-                      <th className="px-3 py-2.5">Unit</th>
-                      <th className="px-3 py-2.5">Reorder Level</th>
-                      <th className="px-3 py-2.5 text-right">Stock Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {filteredStock.map((item) => {
-                      const isLow = item.stockOnHand <= item.reorderLevel;
-                      const isSelected = item.code === consumableCode;
-                      return (
-                        <tr
-                          key={item.code}
-                          className={`transition ${
-                            isSelected ? 'bg-amber-50/60 font-semibold' : 'hover:bg-slate-50/80'
-                          }`}
-                        >
-                          <td className="px-3 py-2.5 font-mono font-bold text-slate-900">
-                            {item.code}
-                          </td>
-                          <td className="px-3 py-2.5">
-                            <div className="font-bold text-slate-900 flex items-center gap-1.5">
-                              <span>{item.name}</span>
-                              {isSelected && (
-                                <span className="rounded-full bg-purple-100 text-[#6345A6] px-1.5 py-0.2 text-[9px] font-bold">
-                                  Selected
-                                </span>
-                              )}
-                            </div>
-                          </td>
-                          <td className="px-3 py-2.5 text-slate-600 font-medium">
-                            {item.category}
-                          </td>
-                          <td className="px-3 py-2.5 font-mono text-sm font-black">
-                            <span
-                              className={
-                                item.stockOnHand === 0
-                                  ? 'text-red-600'
-                                  : isLow
-                                  ? 'text-amber-600'
-                                  : 'text-emerald-700'
-                              }
-                            >
-                              {item.stockOnHand}
-                            </span>
-                          </td>
-                          <td className="px-3 py-2.5 font-mono font-bold text-purple-700">
-                            {item.allocatedCount} in use
-                          </td>
-                          <td className="px-3 py-2.5 font-mono text-slate-600">
-                            {item.consumedCount}
-                          </td>
-                          <td className="px-3 py-2.5 font-medium text-slate-500">
-                            {item.unitOfMeasure}
-                          </td>
-                          <td className="px-3 py-2.5 font-mono text-slate-500">
-                            {item.reorderLevel}
-                          </td>
-                          <td className="px-3 py-2.5 text-right">
-                            <span
-                              className={`rounded-md px-2 py-0.5 text-[10px] font-bold border ${
-                                item.stockOnHand === 0
-                                  ? 'bg-red-50 text-red-700 border-red-200'
-                                  : isLow
-                                  ? 'bg-amber-50 text-amber-700 border-amber-200'
-                                  : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                              }`}
-                            >
-                              {item.stockOnHand === 0
-                                ? 'Out of Stock'
-                                : isLow
-                                ? 'Low Stock'
-                                : 'Optimal'}
-                            </span>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        )}
-
       </div>
 
       {/* Hidden printable label. Page size matches the roll so the ZD621R does not scale or clip it. */}
@@ -1349,10 +1073,13 @@ export default function LabelPrintingPage() {
         {currentRecord && (() => {
           const printSize =
             FERTITRACE_LABEL_SIZES.find((s) => s.key === currentRecord.labelSize) || currentSizeObj;
-          const printStraw = labelUsesLinearBarcode(currentRecord.containerType, printSize.key);
           const thin = printSize.heightMm <= 8;
+          const compact = !thin && printSize.heightMm <= 14;
           const copyCount = Math.max(1, Math.min(copies, 20));
-          const symbolMm = Math.max(8, Math.min(18, printSize.heightMm - 8));
+          const symbolMm = thin ? 5.4 : compact ? 9 : Math.max(10, Math.min(18, printSize.heightMm - 7));
+          const printClinic = (clinicDetails || '').trim() || `SMART • ${currentRecord.clinicId || 'CL001'}`;
+          const printPatId = currentRecord.patientUhid || currentRecord.caseId;
+          const printPatName = currentRecord.patientName || currentRecord.caseId;
           return (
             <>
               <style dangerouslySetInnerHTML={{ __html: `
@@ -1391,70 +1118,94 @@ export default function LabelPrintingPage() {
               `}} />
               {Array.from({ length: copyCount }).map((_, index) => (
                 <div key={index} className="ft-label-sheet" style={{ fontFamily: 'Arial, Helvetica, sans-serif' }}>
-                  {printStraw ? (
+                  {thin ? (
+                    /* Ultra-thin 6.4mm Straw Flag: QR Code + Clinic, PatID & Name */
                     <div style={{
                       height: '100%',
                       boxSizing: 'border-box',
-                      padding: thin ? '0.3mm 1.2mm 0.2mm' : '1mm 1.4mm',
+                      padding: '0.3mm 1mm',
                       display: 'flex',
-                      flexDirection: 'column',
+                      alignItems: 'center',
+                      gap: '1.4mm',
                       background: '#fff',
+                      color: '#000',
                     }}>
-                      {!thin && (
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '6pt', fontWeight: 700, lineHeight: 1.1 }}>
-                          <span>FERTITRACE</span>
-                          <span>{currentRecord.caseId}</span>
-                        </div>
-                      )}
-                      {!thin && (
-                        <div style={{ fontSize: '6pt', lineHeight: 1.15 }}>
-                          {currentRecord.specimenType} #{currentRecord.containerUnitNo}
-                          {currentRecord.procedureName ? ` · ${currentRecord.procedureName}` : ''}
-                        </div>
-                      )}
-                      <div style={{ flex: 1, minHeight: 0, marginTop: thin ? 0 : '0.5mm' }}>
-                        <FertiTraceBarcode value={currentRecord.compactCode} />
+                      <div style={{ width: `${symbolMm}mm`, height: `${symbolMm}mm`, flexShrink: 0 }}>
+                        <FertiTraceQRCode value={currentRecord.qrString} size={28} />
                       </div>
-                      <div style={{
-                        textAlign: 'center',
-                        fontFamily: 'Consolas, monospace',
-                        fontSize: thin ? '4.5pt' : '5.5pt',
-                        fontWeight: 700,
-                        lineHeight: 1,
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                      }}>
-                        {currentRecord.compactCode}
+                      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '0.25mm' }}>
+                        <div style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          fontSize: '4.5pt',
+                          fontWeight: 700,
+                          lineHeight: 1.05,
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                        }}>
+                          <span>{printClinic}</span>
+                          <span>{printPatId}</span>
+                        </div>
+                        <div style={{ fontSize: '5.5pt', fontWeight: 800, lineHeight: 1.1, whiteSpace: 'nowrap', overflow: 'hidden' }}>
+                          {printPatName}
+                        </div>
+                      </div>
+                    </div>
+                  ) : compact ? (
+                    /* Compact 12mm Tube / Cryovial Label: QR Code + Clinic + PatID & Name */
+                    <div style={{
+                      height: '100%',
+                      boxSizing: 'border-box',
+                      padding: '0.7mm 1mm',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '1.2mm',
+                      background: '#fff',
+                      color: '#000',
+                    }}>
+                      <div style={{ width: `${symbolMm}mm`, height: `${symbolMm}mm`, flexShrink: 0 }}>
+                        <FertiTraceQRCode value={currentRecord.qrString} size={Math.round(symbolMm * 3.8)} />
+                      </div>
+                      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '0.4mm' }}>
+                        <div style={{ fontSize: '4.8pt', fontWeight: 700, lineHeight: 1.05, whiteSpace: 'nowrap', overflow: 'hidden' }}>
+                          {printClinic}
+                        </div>
+                        <div style={{ fontSize: '5pt', fontWeight: 700, lineHeight: 1.05, whiteSpace: 'nowrap', overflow: 'hidden' }}>
+                          PatID: {printPatId}
+                        </div>
+                        <div style={{ fontSize: '6pt', fontWeight: 800, lineHeight: 1.1, whiteSpace: 'nowrap', overflow: 'hidden' }}>
+                          {printPatName}
+                        </div>
                       </div>
                     </div>
                   ) : (
+                    /* Standard Specimen Label (22mm–54mm): Clinic, PatID, Name & QR Code ONLY */
                     <div style={{
                       height: '100%',
                       boxSizing: 'border-box',
-                      padding: '1mm',
+                      padding: '1mm 1.2mm',
                       display: 'flex',
                       flexDirection: 'column',
                       justifyContent: 'space-between',
                       background: '#fff',
                       color: '#000',
                     }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '0.2mm solid #000', paddingBottom: '0.4mm', fontSize: '6pt', fontWeight: 700 }}>
-                        <span>FERTITRACE</span>
-                        <span>{currentRecord.caseId}</span>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '0.25mm solid #000', paddingBottom: '0.4mm', fontSize: '6pt', fontWeight: 800 }}>
+                        <span>{printClinic}</span>
+                        <span>{printPatId}</span>
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '1.5mm', flex: 1, minHeight: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '1.8mm', flex: 1, minHeight: 0, padding: '0.5mm 0' }}>
                         <div style={{ width: `${symbolMm}mm`, height: `${symbolMm}mm`, flexShrink: 0 }}>
-                          <FertiTraceQRCode value={currentRecord.qrString} size={Math.round(symbolMm * 3.6)} />
+                          <FertiTraceQRCode value={currentRecord.qrString} size={Math.round(symbolMm * 3.8)} />
                         </div>
-                        <div style={{ fontSize: '6.5pt', lineHeight: 1.2 }}>
-                          <div style={{ fontWeight: 700 }}>{currentRecord.patientName || currentRecord.caseId}</div>
-                          <div>{currentRecord.specimenType} #{currentRecord.containerUnitNo}</div>
-                          <div>{currentRecord.procedureName || 'IVF'}</div>
-                          <div>{currentRecord.specimenId}</div>
+                        <div style={{ flex: 1, minWidth: 0, lineHeight: 1.25 }}>
+                          <div style={{ fontSize: '6.5pt', fontWeight: 700, marginBottom: '0.6mm' }}>
+                            PatID: {printPatId}
+                          </div>
+                          <div style={{ fontSize: '8.5pt', fontWeight: 800, wordBreak: 'break-word' }}>
+                            {printPatName}
+                          </div>
                         </div>
-                      </div>
-                      <div style={{ borderTop: '0.2mm solid #000', paddingTop: '0.3mm', textAlign: 'center', fontSize: '5.5pt', fontWeight: 700, fontFamily: 'Consolas, monospace' }}>
-                        {currentRecord.compactCode}
                       </div>
                     </div>
                   )}

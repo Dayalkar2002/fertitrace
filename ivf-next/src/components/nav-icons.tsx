@@ -52,6 +52,23 @@ export function NavIcon({ name, className = 'h-4 w-4' }: { name?: string; classN
           <circle cx="15" cy="13" r="2" />
         </svg>
       );
+    case 'et':
+      return (
+        <svg {...props}>
+          <circle cx="12" cy="12" r="9" />
+          <circle cx="9.5" cy="11" r="2" />
+          <circle cx="14.5" cy="11" r="2" />
+          <path d="M9 15.5l3 2.5 3-2.5" />
+        </svg>
+      );
+    case 'bt':
+      return (
+        <svg {...props}>
+          <circle cx="12" cy="12" r="9" />
+          <circle cx="12" cy="12" r="5" />
+          <circle cx="13.5" cy="10.5" r="1.5" />
+        </svg>
+      );
     case 'cryo':
       return (
         <svg {...props}>

@@ -54,7 +54,13 @@ export function TopNav() {
   }
 
   function activeChildLabel(menu: TopNavMenu) {
-    return menu.items?.find((item) => isItemActive(item.route))?.label;
+    const direct = menu.items?.find((item) => isItemActive(item.route))?.label;
+    if (direct) return direct;
+    for (const g of menu.groups ?? []) {
+      const found = g.items.find((item) => isItemActive(item.route));
+      if (found) return found.label;
+    }
+    return undefined;
   }
 
   function hasDropdown(menu: TopNavMenu): boolean {
@@ -342,7 +348,7 @@ export function TopNav() {
                           )}
                         </div>
                       ) : (
-                        /* 4 Columns of Standard SMART Masters */
+                        /* 4 Columns of Standard Masters */
                         <div className="mt-3.5 grid grid-cols-4 gap-3">
                           {filteredColumns.map((column, ci) => (
                             <div key={ci} className="space-y-1.5">
@@ -440,6 +446,51 @@ export function TopNav() {
                             <span>→</span>
                           </button>
                         )}
+                      </div>
+                    </div>
+                  ) : menu.groups?.length ? (
+                    /* Grouped Reports Dropdown */
+                    <div className="absolute right-0 sm:left-[-160px] top-full z-50 mt-2.5 w-[640px] max-w-[calc(100vw-32px)] rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl animate-in fade-in zoom-in-95 duration-150 max-h-[calc(100vh-110px)] overflow-y-auto">
+                      <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-2">
+                        <span className="text-xs font-black uppercase tracking-wider text-slate-700">
+                          {menu.label} Directory
+                        </span>
+                        <Link
+                          href="/reports"
+                          onClick={() => setOpenMenu(null)}
+                          className="text-[11px] font-bold text-[#6345A6] hover:underline"
+                        >
+                          All Reports Hub →
+                        </Link>
+                      </div>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        {menu.groups.map((group) => (
+                          <div key={group.label} className="space-y-1">
+                            <div className="px-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                              {group.label}
+                            </div>
+                            <div className="space-y-0.5">
+                              {group.items.map((item) => {
+                                const itemActive = isItemActive(item.route);
+                                return (
+                                  <Link
+                                    key={item.route + item.label}
+                                    href={item.route}
+                                    onClick={() => setOpenMenu(null)}
+                                    className={`flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs transition ${
+                                      itemActive
+                                        ? 'bg-purple-50 font-extrabold text-[#6345A6]'
+                                        : 'font-semibold text-slate-700 hover:bg-purple-50 hover:text-[#6345A6]'
+                                    }`}
+                                  >
+                                    <span>{item.label}</span>
+                                    <span className="text-[10px] opacity-40">→</span>
+                                  </Link>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        ))}
                       </div>
                     </div>
                   ) : (

@@ -3,18 +3,29 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { usePatientIds } from '@/components/clinical/clinical-shared';
-import { FertiTraceQRCode } from '@/components/common/fertitrace-qr-code';
-import { FertiTraceBarcode } from '@/components/common/fertitrace-barcode';
+import { useAuth } from '@/contexts/auth-context';
+import { apiFetch } from '@/lib/api';
+import { Cr80CardRenderer } from '@/components/smartcard/cr80-card-renderer';
+import { downloadCr80Pdf, downloadCr80Pngs } from '@/components/smartcard/cr80-export';
+import { transliterateToHindi } from '@/lib/hindi-transliterate';
 
 export interface SmartCardRecord {
   id: string;
   cardUid: string;
+  rfidTapped?: boolean;
+  rfidTappedAt?: string;
+  printedCount?: number;
+  lastPrintedAt?: string;
   holderName: string;
+  holderNameHindi?: string;
   holderType: 'Patient Couple' | 'Embryologist' | 'Doctor' | 'Lab Technician' | 'Donor';
   identifierId: string; // UHID or Staff ID
   secondaryName?: string; // Partner Name for Couples
+  secondaryNameHindi?: string;
   gender?: string; // Female | Male | Couple
   dob?: string; // e.g. 14/05/1992
+  contactNo?: string; // e.g. +91 98204 51120
+  address?: string; // Patient home address (printed on card back)
   age?: string; // e.g. 34 Y
   bloodGroup?: string; // e.g. B +ve
   registeredDate?: string; // e.g. 01/09/2026
@@ -23,6 +34,7 @@ export interface SmartCardRecord {
   issueDate: string;
   expiryDate: string;
   status: 'Active' | 'Suspended' | 'Revoked' | 'Expired';
+  photoUrl?: string;
   photoGradient: string;
   avatarInitials: string;
   lastTapTime?: string;
@@ -40,8 +52,6 @@ export interface AccessLogItem {
   doorName: string;
 }
 
-export type CardTemplateType = 'lifetime-clinical' | 'preprinted-overlay' | 'cleanroom-tech';
-
 const AVAILABLE_ZONES = [
   { id: 'cleanroom', name: 'Class 10,000 IVF Cleanroom', icon: '🔬', level: 'High' },
   { id: 'embryo_lab', name: 'Embryo Culture Suite (Incubators)', icon: '🧫', level: 'Critical' },
@@ -54,13 +64,19 @@ const AVAILABLE_ZONES = [
 const INITIAL_CARDS: SmartCardRecord[] = [
   {
     id: 'sc-1',
-    cardUid: 'FT-RFID-8842-9901',
+    cardUid: '',
+    rfidTapped: false,
+    printedCount: 0,
     holderName: 'Farah Mohammed Khan',
+    holderNameHindi: 'फ़राह मोहम्मद खान',
     secondaryName: 'Mohammed Shaikh',
+    secondaryNameHindi: 'मोहम्मद शेख',
     holderType: 'Patient Couple',
     identifierId: 'PT-004',
     gender: 'Female',
     dob: '14/05/1992',
+    contactNo: '+91 98204 51120',
+    address: 'Flat 402, Sunshine Residency, Bandra West, Mumbai - 400050',
     age: '34 Y',
     bloodGroup: 'B +ve',
     registeredDate: '2026-09-01',
@@ -77,12 +93,18 @@ const INITIAL_CARDS: SmartCardRecord[] = [
   {
     id: 'sc-2',
     cardUid: 'FT-RFID-9102-3341',
+    rfidTapped: true,
+    printedCount: 1,
     holderName: 'Anita Rajesh Patel',
+    holderNameHindi: 'अनीता राजेश पटेल',
     secondaryName: 'Rajesh Patel',
+    secondaryNameHindi: 'राजेश पटेल',
     holderType: 'Patient Couple',
     identifierId: 'PT-001',
     gender: 'Female',
     dob: '22/08/1990',
+    contactNo: '+91 98192 44310',
+    address: 'B-12, Green Park Society, Shivaji Nagar, Pune - 411005',
     age: '36 Y',
     bloodGroup: 'O +ve',
     registeredDate: '2026-08-15',
@@ -99,7 +121,10 @@ const INITIAL_CARDS: SmartCardRecord[] = [
   {
     id: 'sc-3',
     cardUid: 'FT-EMB-1001-A94F',
+    rfidTapped: true,
+    printedCount: 1,
     holderName: 'Dr. Sachin Kadam',
+    holderNameHindi: 'डॉ. सचिन कदम',
     holderType: 'Embryologist',
     identifierId: 'EMB-01',
     gender: 'Male',
@@ -122,7 +147,10 @@ const INITIAL_CARDS: SmartCardRecord[] = [
   {
     id: 'sc-4',
     cardUid: 'FT-DOC-2004-C81B',
+    rfidTapped: true,
+    printedCount: 1,
     holderName: 'Dr. Aarti Sharma',
+    holderNameHindi: 'डॉ. आरती शर्मा',
     holderType: 'Doctor',
     identifierId: 'DOC-03',
     gender: 'Female',
@@ -139,7 +167,10 @@ const INITIAL_CARDS: SmartCardRecord[] = [
   {
     id: 'sc-5',
     cardUid: 'FT-LAB-3008-E45D',
+    rfidTapped: true,
+    printedCount: 1,
     holderName: 'Rahul Verma',
+    holderNameHindi: 'राहुल वर्मा',
     holderType: 'Lab Technician',
     identifierId: 'LAB-05',
     gender: 'Male',
@@ -155,7 +186,10 @@ const INITIAL_CARDS: SmartCardRecord[] = [
   {
     id: 'sc-6',
     cardUid: 'FT-DNR-4091-889A',
+    rfidTapped: true,
+    printedCount: 0,
     holderName: 'Donor D-902',
+    holderNameHindi: 'डोनर डी-902',
     holderType: 'Donor',
     identifierId: 'OD-902',
     gender: 'Female',
@@ -246,132 +280,20 @@ function playBeep(success: boolean) {
   }
 }
 
-const cardSheetStyle: React.CSSProperties = {
-  width: '85.6mm',
-  height: '53.98mm',
-  boxSizing: 'border-box',
-  padding: '2.2mm 3mm 1.5mm',
-  background: '#ffffff',
-  color: '#111111',
-  display: 'flex',
-  flexDirection: 'column',
-  overflow: 'hidden',
-  fontFamily: 'Arial, Helvetica, sans-serif',
-};
-
-function CardBarcodeBand({ value, caption }: { value: string; caption: string }) {
-  return (
-    <div style={{ background: '#ffffff', marginTop: 'auto' }}>
-      <div style={{ height: '13mm', width: '100%', background: '#ffffff' }}>
-        <FertiTraceBarcode value={value} />
-      </div>
-      <div style={{
-        textAlign: 'center',
-        fontFamily: 'Consolas, monospace',
-        fontSize: '8px',
-        fontWeight: 700,
-        letterSpacing: '0.03em',
-        lineHeight: 1.15,
-        color: '#111111',
-        whiteSpace: 'nowrap',
-        overflow: 'hidden',
-      }}>
-        {caption}
-      </div>
-    </div>
-  );
-}
-
-function Cr80CardFace({
-  card,
-  qrValue,
-  side,
-}: {
-  card: SmartCardRecord;
-  qrValue: string;
-  side: 'front' | 'back';
-}) {
-  if (side === 'back') {
-    return (
-      <div className="cr80-page" style={cardSheetStyle}>
-        <div style={{
-          height: '7mm',
-          margin: '-2.2mm -3mm 1.4mm',
-          background: '#111111',
-          color: '#ffffff',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '0 3mm',
-          fontSize: '8px',
-          fontFamily: 'Consolas, monospace',
-        }}>
-          <span>FERTITRACE</span>
-          <span>SCAN BARCODE</span>
-        </div>
-        <div style={{ fontSize: '8px', lineHeight: 1.35 }}>
-          <div style={{ fontWeight: 700 }}>ART Act 2021 / 2022</div>
-          <div>Clinic property. Non-transferable. Scan this barcode on the TC22.</div>
-          <div style={{ marginTop: '0.8mm' }}>Valid until {card.expiryDate}</div>
-        </div>
-        <CardBarcodeBand value={`FTC|${card.identifierId}|${card.cardUid}`} caption={card.cardUid} />
-      </div>
-    );
-  }
-
-  return (
-    <div className="cr80-page" style={cardSheetStyle}>
-      <div style={{
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'flex-end',
-        borderBottom: '0.35mm solid #111111',
-        paddingBottom: '0.8mm',
-        marginBottom: '1.2mm',
-      }}>
-        <div>
-          <div style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.04em', lineHeight: 1 }}>FERTITRACE</div>
-          <div style={{ fontSize: '7px', marginTop: '0.4mm' }}>PATIENT IDENTITY CARD</div>
-        </div>
-        <div style={{ fontSize: '8px', fontWeight: 700 }}>{card.status.toUpperCase()}</div>
-      </div>
-      <div style={{ display: 'flex', gap: '2mm', alignItems: 'flex-start' }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: '12px', fontWeight: 800, lineHeight: 1.15 }}>{card.holderName}</div>
-          {card.secondaryName && (
-            <div style={{ fontSize: '8px', marginTop: '0.3mm' }}>Spouse: {card.secondaryName}</div>
-          )}
-          <div style={{ fontSize: '8px', marginTop: '0.6mm' }}>UHID {card.identifierId}</div>
-          <div style={{ fontSize: '8px' }}>
-            {[card.gender, card.dob ? `DOB ${card.dob}` : '', card.bloodGroup].filter(Boolean).join(' · ')}
-          </div>
-          <div style={{ fontSize: '8px' }}>Valid {card.issueDate} – {card.expiryDate}</div>
-        </div>
-        <div style={{ width: '16mm', height: '16mm', flexShrink: 0, background: '#ffffff' }}>
-          <FertiTraceQRCode value={qrValue} size={58} />
-        </div>
-      </div>
-      <CardBarcodeBand value={`FTC|${card.identifierId}|${card.cardUid}`} caption={card.cardUid} />
-    </div>
-  );
-}
-
 export function SmartCardClient() {
   const searchParams = useSearchParams();
-  const { selectedPatient, patientName } = usePatientIds();
+  const { token } = useAuth();
+  const { selectedPatient, patientName, patId, satId } = usePatientIds();
   const partnerName = selectedPatient?.partner ?? '';
 
   const [cards, setCards] = useState<SmartCardRecord[]>(INITIAL_CARDS);
   const [logs, setLogs] = useState<AccessLogItem[]>(INITIAL_LOGS);
   const [selectedCardId, setSelectedCardId] = useState<string>(INITIAL_CARDS[0].id);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [filterType, setFilterType] = useState<string>('All');
-  const [activeTab, setActiveTab] = useState<'directory' | 'logs' | 'matrix'>('directory');
 
-  // Card Template & View Controls
-  const [cardTemplate, setCardTemplate] = useState<CardTemplateType>('lifetime-clinical');
+  // Card View Controls
   const [cardSideView, setCardSideView] = useState<'front' | 'back' | 'both'>('front');
-  const [showPreprintedShell, setShowPreprintedShell] = useState<boolean>(true);
+  const [clinicName, setClinicName] = useState<string>('SMART');
+  const [footerText, setFooterText] = useState<string>('Clinic Contact: +91 22 4900 8800');
 
   // Modals & simulation
   const [showIssueModal, setShowIssueModal] = useState(false);
@@ -383,6 +305,7 @@ export function SmartCardClient() {
   const [printSides, setPrintSides] = useState<'both' | 'front' | 'back'>('both');
   const [printPreset, setPrintPreset] = useState<'zc300' | 'zd611r' | 'a4'>('zc300');
   const [ribbonType, setRibbonType] = useState<'ymcko' | 'resin-black'>('ymcko');
+  const [exporting, setExporting] = useState<'pdf' | 'png' | null>(null);
 
   // Tap simulation state
   const [simDoor, setSimDoor] = useState(AVAILABLE_ZONES[0].name);
@@ -396,15 +319,161 @@ export function SmartCardClient() {
   // New Card Form state
   const [newHolderType, setNewHolderType] = useState<SmartCardRecord['holderType']>('Patient Couple');
   const [newHolderName, setNewHolderName] = useState(patientName || '');
+  const [newHolderNameHindi, setNewHolderNameHindi] = useState(transliterateToHindi(patientName));
   const [newPartnerName, setNewPartnerName] = useState(partnerName || '');
+  const [newPartnerNameHindi, setNewPartnerNameHindi] = useState(transliterateToHindi(partnerName));
+  const [newDob, setNewDob] = useState('15/06/1993');
+  const [newContactNo, setNewContactNo] = useState('+91 98204 51120');
+  const [newAddress, setNewAddress] = useState('Flat 402, Sunshine Residency, Bandra West, Mumbai - 400050');
+  const [newPhotoUrl, setNewPhotoUrl] = useState<string>('');
   const [newIdNumber, setNewIdNumber] = useState(selectedPatient?.uhid || 'PT-AUTO');
-  const [newCardUid, setNewCardUid] = useState(`FT-RFID-${Math.floor(1000 + Math.random() * 9000)}-${Math.floor(1000 + Math.random() * 9000)}`);
+  const [newCardUid, setNewCardUid] = useState('');
   const [newSelectedZones, setNewSelectedZones] = useState<string[]>([AVAILABLE_ZONES[0].name, AVAILABLE_ZONES[4].name]);
   const [newValidityMonths, setNewValidityMonths] = useState('12');
 
+  // Physical White Card RFID Tap Binding & DB Sync State
+  const [rfidTapInput, setRfidTapInput] = useState('');
+  const [rfidBinding, setRfidBinding] = useState(false);
+  const [rfidError, setRfidError] = useState<string | null>(null);
+  const [rfidHighlight, setRfidHighlight] = useState(false);
+  const [scanLookupInput, setScanLookupInput] = useState('');
+  const [scanLookupLoading, setScanLookupLoading] = useState(false);
+  const [dbConnected, setDbConnected] = useState<boolean | null>(null);
+  const rfidInputRef = useRef<HTMLInputElement | null>(null);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const showToast = (msg: string) => {
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
+    setTimeout(() => setToastMessage(null), 3500);
+  };
+
+  const refreshFromDatabase = async () => {
+    try {
+      const res = await fetch('/api/smartcard', { cache: 'no-store' });
+      const data = await res.json();
+      if (res.ok && data.success && Array.isArray(data.cards)) {
+        if (data.cards.length > 0) {
+          setCards(data.cards);
+        }
+        if (Array.isArray(data.logs)) {
+          setLogs(data.logs);
+        }
+        setDbConnected(Boolean(data.dbConnected));
+      }
+    } catch {
+      // Keep local resilient fallback if network unavailable
+    }
+  };
+
+  useEffect(() => {
+    void refreshFromDatabase();
+  }, []);
+
+  // Dynamically hydrate active patient demographics & clinic settings from SQL Server
+  useEffect(() => {
+    if (!token) return;
+    apiFetch<{ success: boolean; data?: { clinicName?: string; contactPhone?: string } }>(
+      '/consent?action=clinic',
+      {},
+      token
+    )
+      .then((res) => {
+        if (res.data?.contactPhone) {
+          setFooterText(`Clinic Contact: ${res.data.contactPhone}`);
+        }
+      })
+      .catch(() => {});
+  }, [token]);
+
+  useEffect(() => {
+    if (!token || !patId) return;
+    apiFetch<{
+      success: boolean;
+      data?: {
+        patient?: {
+          uhid?: string;
+          name?: string;
+          partner?: string;
+          dob?: string;
+          mobile?: string;
+          address?: string;
+          age?: string;
+          date?: string;
+        };
+        clinic?: { consultant1?: string };
+      };
+    }>(`/consent?action=patient-context&patId=${patId}&satId=${satId || 0}`, {}, token)
+      .then((res) => {
+        const p = res.data?.patient;
+        if (!p || !p.name) return;
+        const uhidVal = p.uhid || selectedPatient?.uhid || `PT-${patId}`;
+        setCards((prev) => {
+          const existingIdx = prev.findIndex(
+            (c) => c.identifierId.toLowerCase() === uhidVal.toLowerCase()
+          );
+          if (existingIdx >= 0) {
+            const next = [...prev];
+            const ex = next[existingIdx];
+            next[existingIdx] = {
+              ...ex,
+              holderName: p.name || ex.holderName,
+              holderNameHindi: ex.holderNameHindi || transliterateToHindi(p.name || ex.holderName),
+              secondaryName: p.partner || ex.secondaryName,
+              secondaryNameHindi:
+                ex.secondaryNameHindi || (p.partner ? transliterateToHindi(p.partner) : undefined),
+              dob: p.dob && p.dob !== '—' ? p.dob : ex.dob,
+              contactNo: p.mobile && p.mobile !== '—' ? p.mobile : ex.contactNo,
+              address: p.address && p.address !== '—' ? p.address : ex.address,
+              age: p.age && p.age !== '—' ? p.age : ex.age,
+              doctorName: res.data?.clinic?.consultant1 || ex.doctorName,
+            };
+            setSelectedCardId(ex.id);
+            return next;
+          }
+          const created: SmartCardRecord = {
+            id: `sc-pat-${patId}`,
+            cardUid: '',
+            rfidTapped: false,
+            printedCount: 0,
+            holderName: p.name || '',
+            holderNameHindi: transliterateToHindi(p.name || ''),
+            secondaryName: p.partner && p.partner !== '—' ? p.partner : undefined,
+            secondaryNameHindi: p.partner && p.partner !== '—' ? transliterateToHindi(p.partner) : undefined,
+            holderType: 'Patient Couple',
+            identifierId: uhidVal,
+            gender: selectedPatient?.gender || 'Female',
+            dob: p.dob && p.dob !== '—' ? p.dob : '',
+            contactNo: p.mobile && p.mobile !== '—' ? p.mobile : '',
+            address: p.address && p.address !== '—' ? p.address : '',
+            age: p.age && p.age !== '—' ? p.age : '',
+            registeredDate: new Date().toISOString().split('T')[0],
+            doctorName: res.data?.clinic?.consultant1 || '',
+            zones: ['Patient Check-in & Witness Gate', 'OPU & ET Operating Theaters'],
+            issueDate: new Date().toISOString().split('T')[0],
+            expiryDate: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+            status: 'Active',
+            photoGradient: 'from-pink-500 to-purple-600',
+            avatarInitials: (p.name || 'PT').split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase(),
+            lastTapTime: 'Awaiting White Card Tap',
+            lastTapZone: 'Desk Reader',
+          };
+          setSelectedCardId(created.id);
+          return [created, ...prev];
+        });
+      })
+      .catch(() => {});
+  }, [token, patId, satId, selectedPatient?.uhid, selectedPatient?.gender]);
+
+  const persistCardUpsert = async (card: SmartCardRecord) => {
+    try {
+      await fetch('/api/smartcard', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'upsert', card }),
+      });
+    } catch {
+      // Non-blocking sync
+    }
   };
 
   // Synchronize URL search params (e.g. from Patient Master "💳 Card" navigation)
@@ -422,19 +491,24 @@ export function SmartCardClient() {
 
       if (existing) {
         setSelectedCardId(existing.id);
-        setCardTemplate('lifetime-clinical');
       } else if (nameParam) {
         // Synthesize and auto-register card for this patient
-        const newUid = uidParam || `FT-RFID-${Math.floor(1000 + Math.random() * 9000)}-${Math.floor(1000 + Math.random() * 9000)}`;
+        const newUid = uidParam || '';
         const autoCard: SmartCardRecord = {
           id: `sc-auto-${Date.now()}`,
           cardUid: newUid,
+          rfidTapped: Boolean(uidParam),
+          printedCount: 0,
           holderName: nameParam,
+          holderNameHindi: transliterateToHindi(nameParam),
           secondaryName: partnerParam || undefined,
+          secondaryNameHindi: partnerParam ? transliterateToHindi(partnerParam) : undefined,
           holderType: 'Patient Couple',
           identifierId: uhidParam,
           gender: 'Female',
           dob: '14/05/1992',
+          contactNo: '+91 98204 51120',
+          address: 'Flat 402, Sunshine Residency, Bandra West, Mumbai - 400050',
           age: '34 Y',
           bloodGroup: 'B +ve',
           registeredDate: new Date().toISOString().split('T')[0],
@@ -450,7 +524,7 @@ export function SmartCardClient() {
         };
         setCards((prev) => [autoCard, ...prev]);
         setSelectedCardId(autoCard.id);
-        setCardTemplate('lifetime-clinical');
+        void persistCardUpsert(autoCard);
         showToast(`Loaded Lifetime Patient Card for ${nameParam} (${uhidParam})`);
       }
     }
@@ -459,27 +533,6 @@ export function SmartCardClient() {
   const selectedCard = useMemo(() => {
     return cards.find((c) => c.id === selectedCardId) || cards[0];
   }, [cards, selectedCardId]);
-
-  const filteredCards = useMemo(() => {
-    return cards.filter((c) => {
-      const matchType =
-        filterType === 'All' ||
-        (filterType === 'Staff' && ['Embryologist', 'Doctor', 'Lab Technician'].includes(c.holderType)) ||
-        (filterType === 'Couples' && c.holderType === 'Patient Couple') ||
-        (filterType === 'Donors' && c.holderType === 'Donor') ||
-        (filterType === 'Suspended' && c.status !== 'Active');
-
-      const q = searchQuery.toLowerCase().trim();
-      const matchQuery =
-        !q ||
-        c.holderName.toLowerCase().includes(q) ||
-        c.cardUid.toLowerCase().includes(q) ||
-        c.identifierId.toLowerCase().includes(q) ||
-        (c.secondaryName && c.secondaryName.toLowerCase().includes(q));
-
-      return matchType && matchQuery;
-    });
-  }, [cards, filterType, searchQuery]);
 
   // Handle Tap Simulation
   const handleExecuteTap = (cardToTap: SmartCardRecord, door: string) => {
@@ -531,18 +584,41 @@ export function SmartCardClient() {
       holder: cardToTap.holderName,
       zone: door,
     });
+
+    void fetch('/api/smartcard', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'tap-log',
+        cardId: cardToTap.id,
+        cardUid: cardToTap.cardUid,
+        identifierId: cardToTap.identifierId,
+        holderName: cardToTap.holderName,
+        holderType: cardToTap.holderType,
+        zone: door,
+        doorName: `${door} Access Reader`,
+        result: resultStatus,
+        lastTapTime: 'Just now',
+      }),
+    }).catch(() => {});
   };
 
   // Toggle Card Status (Active / Suspended / Revoked)
   const handleToggleStatus = (cardId: string) => {
+    const target = cards.find((c) => c.id === cardId);
+    const nextStatus: SmartCardRecord['status'] = target?.status === 'Active' ? 'Suspended' : 'Active';
     setCards((prev) =>
       prev.map((c) => {
         if (c.id !== cardId) return c;
-        const nextStatus: SmartCardRecord['status'] = c.status === 'Active' ? 'Suspended' : 'Active';
-        showToast(`Card ${c.cardUid} is now ${nextStatus}`);
+        showToast(`Card ${c.identifierId} is now ${nextStatus}`);
         return { ...c, status: nextStatus };
       })
     );
+    void fetch('/api/smartcard', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'tap-log', cardId, status: nextStatus }),
+    }).catch(() => {});
   };
 
   // Issue New Card
@@ -557,15 +633,25 @@ export function SmartCardClient() {
     const expiry = new Date();
     expiry.setMonth(today.getMonth() + parseInt(newValidityMonths, 10));
 
+    const cleanUid = newCardUid.trim();
     const newRecord: SmartCardRecord = {
       id: `sc-${Date.now()}`,
-      cardUid: newCardUid,
+      cardUid: cleanUid,
+      rfidTapped: Boolean(cleanUid),
+      printedCount: 0,
       holderName: newHolderName,
+      holderNameHindi: (newHolderNameHindi || '').trim() || transliterateToHindi(newHolderName),
       secondaryName: newHolderType === 'Patient Couple' ? newPartnerName : undefined,
+      secondaryNameHindi:
+        newHolderType === 'Patient Couple' && newPartnerName
+          ? (newPartnerNameHindi || '').trim() || transliterateToHindi(newPartnerName)
+          : undefined,
       holderType: newHolderType,
       identifierId: newIdNumber,
       gender: newHolderType === 'Patient Couple' ? 'Female' : 'Staff',
-      dob: '15/06/1993',
+      dob: newDob.trim() || '15/06/1993',
+      contactNo: newContactNo.trim() || '+91 98204 51120',
+      address: newAddress.trim() || 'Flat 402, Sunshine Residency, Bandra West, Mumbai - 400050',
       age: '33 Y',
       bloodGroup: 'A +ve',
       registeredDate: today.toISOString().split('T')[0],
@@ -574,6 +660,7 @@ export function SmartCardClient() {
       issueDate: today.toISOString().split('T')[0],
       expiryDate: expiry.toISOString().split('T')[0],
       status: 'Active',
+      photoUrl: newPhotoUrl || undefined,
       photoGradient:
         newHolderType === 'Patient Couple'
           ? 'from-rose-500 to-indigo-600'
@@ -593,13 +680,255 @@ export function SmartCardClient() {
     setCards((prev) => [newRecord, ...prev]);
     setSelectedCardId(newRecord.id);
     setShowIssueModal(false);
-    showToast(`Smart Card successfully issued for ${newHolderName}`);
+    void persistCardUpsert(newRecord);
+    showToast(
+      newRecord.rfidTapped
+        ? `Smart Card issued & RFID bound for ${newHolderName}`
+        : `Card created for ${newHolderName} — tap blank white RFID card before printing`
+    );
     playBeep(true);
   };
 
-  // Trigger Native Print Dialog
-  const handleTriggerPrint = () => {
+  // Bind / Tap physical blank white RFID card to selected patient in SQL DB via SP
+  const handleBindWhiteCardRfid = async (overrideUid?: string) => {
+    const uid = (overrideUid ?? rfidTapInput).trim();
+    if (!uid) {
+      playBeep(false);
+      setRfidError('Please tap your blank white RFID card on the reader (or enter its UID).');
+      rfidInputRef.current?.focus();
+      return;
+    }
+
+    setRfidBinding(true);
+    setRfidError(null);
+    try {
+      const res = await fetch('/api/smartcard', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'bind-rfid',
+          cardId: selectedCard.id,
+          rfidUid: uid,
+          card: selectedCard,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        playBeep(false);
+        setRfidError(data.message || 'Could not bind white card RFID UID.');
+        showToast(data.message || 'RFID binding blocked.');
+        return;
+      }
+
+      if (data.card) {
+        setCards((prev) => prev.map((c) => (c.id === selectedCard.id ? data.card : c)));
+      }
+      setRfidTapInput('');
+      setRfidHighlight(false);
+      setRfidError(null);
+      playBeep(true);
+      showToast(`White card RFID synced with ${selectedCard.identifierId} — ready to print!`);
+      void refreshFromDatabase();
+    } catch {
+      playBeep(false);
+      setRfidError('Network error while saving RFID binding.');
+    } finally {
+      setRfidBinding(false);
+    }
+  };
+
+  // Scan lookup (catches printed patient card details from physical RFID tap or QR/Barcode scan)
+  const handleScanLookup = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const token = scanLookupInput.trim();
+    if (!token) return;
+
+    setScanLookupLoading(true);
+    try {
+      const res = await fetch('/api/smartcard', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'lookup', scanCode: token }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success || !data.card) {
+        playBeep(false);
+        showToast(data.message || 'No patient card matched that RFID / QR scan.');
+        return;
+      }
+      setCards((prev) => {
+        const exists = prev.some((c) => c.id === data.card.id);
+        return exists ? prev.map((c) => (c.id === data.card.id ? data.card : c)) : [data.card, ...prev];
+      });
+      setSelectedCardId(data.card.id);
+      setScanLookupInput('');
+      playBeep(true);
+      showToast(`Caught patient from scan: ${data.card.holderName} (${data.card.identifierId})`);
+    } catch {
+      playBeep(false);
+      showToast('Failed to query patient card by scan.');
+    } finally {
+      setScanLookupLoading(false);
+    }
+  };
+
+  // Pre-Print Guard: Blocks printing/PDF/PNG until white card RFID is tapped & saved in DB
+  const ensureRfidTappedBeforePrint = async (recordPrintEvent = false): Promise<boolean> => {
+    if (!selectedCard.rfidTapped || !selectedCard.cardUid.trim()) {
+      const msg = `Cannot print yet: Tap your blank white RFID card on the reader first so its chip is synced with PatID ${selectedCard.identifierId}.`;
+      playBeep(false);
+      setRfidError(msg);
+      setRfidHighlight(true);
+      setTimeout(() => {
+        rfidInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        rfidInputRef.current?.focus();
+      }, 60);
+      showToast('Print locked — tap blank white RFID card first.');
+      return false;
+    }
+
+    if (!recordPrintEvent) {
+      return true;
+    }
+
+    try {
+      const res = await fetch('/api/smartcard', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'verify-print', cardId: selectedCard.id }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.allowed) {
+        playBeep(false);
+        const msg =
+          data.message ||
+          `RFID not verified in database for ${selectedCard.identifierId}. Please tap your blank white card first.`;
+        setRfidError(msg);
+        setRfidHighlight(true);
+        rfidInputRef.current?.focus();
+        showToast(msg);
+        return false;
+      }
+      if (data.card) {
+        setCards((prev) => prev.map((c) => (c.id === selectedCard.id ? data.card : c)));
+      }
+      void refreshFromDatabase();
+      return true;
+    } catch {
+      return true;
+    }
+  };
+
+  const handleUpdateSelectedField = (
+    field: 'holderName' | 'holderNameHindi' | 'secondaryName' | 'secondaryNameHindi' | 'contactNo' | 'address',
+    value: string
+  ) => {
+    setCards((prev) =>
+      prev.map((c) => {
+        if (c.id !== selectedCard.id) return c;
+        const nextCard =
+          field === 'holderName'
+            ? { ...c, holderName: value, holderNameHindi: transliterateToHindi(value) }
+            : field === 'secondaryName'
+            ? { ...c, secondaryName: value, secondaryNameHindi: value ? transliterateToHindi(value) : '' }
+            : { ...c, [field]: value };
+
+        if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = setTimeout(() => {
+          void persistCardUpsert(nextCard);
+        }, 500);
+        return nextCard;
+      })
+    );
+  };
+
+  const handleUpdateSelectedPhoto = (file: File | null) => {
+    if (!file) {
+      setCards((prev) =>
+        prev.map((c) => {
+          if (c.id !== selectedCard.id) return c;
+          const next = { ...c, photoUrl: undefined };
+          void persistCardUpsert(next);
+          return next;
+        })
+      );
+      showToast('Removed patient photo from card.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+      if (!dataUrl) return;
+      setCards((prev) =>
+        prev.map((c) => {
+          if (c.id !== selectedCard.id) return c;
+          const next = { ...c, photoUrl: dataUrl };
+          void persistCardUpsert(next);
+          return next;
+        })
+      );
+      showToast('Updated patient photo on card.');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleOpenPrintModal = async () => {
+    const ok = await ensureRfidTappedBeforePrint(false);
+    if (ok) setShowPrintModal(true);
+  };
+
+  // Trigger Native Print Dialog (with Pre-Print RFID Check + Print Log SP)
+  const handleTriggerPrint = async () => {
+    const ok = await ensureRfidTappedBeforePrint(true);
+    if (!ok) return;
     window.print();
+  };
+
+  const handleDownloadPdf = async () => {
+    const ok = await ensureRfidTappedBeforePrint(true);
+    if (!ok) return;
+    setExporting('pdf');
+    try {
+      await downloadCr80Pdf({
+        card: selectedCard,
+        qrValue: qrString,
+        ribbon: ribbonType,
+        sides: printSides,
+        preset: printPreset,
+        clinicName,
+        footerText,
+      });
+      showToast(
+        printPreset === 'a4'
+          ? 'Downloaded A4 2-up CR-80 Print PDF (exact 85.60 × 53.98 mm)'
+          : 'Downloaded CR-80 Card Print PDF (85.60 × 53.98 mm)'
+      );
+    } catch {
+      showToast('Failed to generate CR-80 Print PDF.');
+    } finally {
+      setExporting(null);
+    }
+  };
+
+  const handleDownloadPngs = async () => {
+    const ok = await ensureRfidTappedBeforePrint(true);
+    if (!ok) return;
+    setExporting('png');
+    try {
+      await downloadCr80Pngs({
+        card: selectedCard,
+        qrValue: qrString,
+        ribbon: ribbonType,
+        sides: printSides,
+        clinicName,
+        footerText,
+      });
+      showToast('Downloaded crisp 600 DPI PNGs (2022 × 1276 px · CR-80 ISO)');
+    } catch {
+      showToast('Failed to export 300 DPI PNGs.');
+    } finally {
+      setExporting(null);
+    }
   };
 
   // FertiTrace Witnessing QR String Payload
@@ -607,7 +936,7 @@ export function SmartCardClient() {
 
   return (
     <>
-    <div className="space-y-5 pb-12 print:hidden">
+    <div className="space-y-2.5 pb-4 print:hidden">
       {/* Toast Notification */}
       {toastMessage && (
         <div className="fixed top-20 right-6 z-50 flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-white px-4 py-3 shadow-xl ring-1 ring-emerald-500/20 animate-in fade-in slide-in-from-top-4">
@@ -617,7 +946,7 @@ export function SmartCardClient() {
       )}
 
       {/* 1. Header Banner & Template Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-white px-3 py-2 shadow-2xs">
         <div className="flex items-center gap-3.5">
           <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 via-indigo-700 to-purple-800 text-white shadow-md shadow-indigo-500/20">
             <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -634,28 +963,39 @@ export function SmartCardClient() {
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 CR-80 ISO Print Engine Ready
               </span>
+              {dbConnected !== null && (
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold border ${
+                    dbConnected
+                      ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                      : 'bg-amber-50 text-amber-700 border-amber-200'
+                  }`}
+                >
+                  {dbConnected ? 'SQL SP Sync Active' : 'Local Demo Mode'}
+                </span>
+              )}
             </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              ISO/IEC 7810 ID-1 (85.60 &times; 53.98 mm) lifetime patient cards, pre-printed blank overlays & cleanroom RFID access tokens
+            <p className="text-[11px] text-slate-500">
+              ISO/IEC 7810 ID-1 (85.60 &times; 53.98 mm) · Blank RFID overlay &amp; cleanroom access
             </p>
           </div>
         </div>
 
         {/* Action Controls */}
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-1.5 flex-wrap">
           <button
             type="button"
-            onClick={() => setShowPrintModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-bold text-slate-700 shadow-2xs transition active:scale-[0.98]"
+            onClick={() => void handleOpenPrintModal()}
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-2.5 py-1.5 text-[11px] font-bold text-slate-700 shadow-2xs transition active:scale-[0.98]"
             title="Open Print to CR-80 ISO Card Dialog"
           >
             <span>🖨️</span>
-            <span>Print to CR-80 Card</span>
+            <span>Print CR-80</span>
           </button>
           <button
             type="button"
             onClick={() => setShowTapModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100/70 px-3.5 py-2 text-xs font-bold text-indigo-700 transition active:scale-[0.98]"
+            className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100/70 px-2.5 py-1.5 text-[11px] font-bold text-indigo-700 transition active:scale-[0.98]"
           >
             <span>📶</span>
             <span>Simulate RFID Tap</span>
@@ -664,11 +1004,13 @@ export function SmartCardClient() {
             type="button"
             onClick={() => {
               setNewHolderName(patientName || '');
+              setNewHolderNameHindi(transliterateToHindi(patientName));
               setNewPartnerName(partnerName || '');
+              setNewPartnerNameHindi(transliterateToHindi(partnerName));
               setNewIdNumber(selectedPatient?.uhid || 'PT-AUTO');
               setShowIssueModal(true);
             }}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition active:scale-[0.98]"
+            className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 px-2.5 py-1.5 text-[11px] font-bold text-white shadow-2xs transition active:scale-[0.98]"
           >
             <span>+</span>
             <span>Issue New Card</span>
@@ -676,133 +1018,170 @@ export function SmartCardClient() {
         </div>
       </div>
 
-      {/* 2. Template Selector Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-100 bg-gradient-to-r from-indigo-50/60 via-purple-50/40 to-slate-50 p-2.5">
-        <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mr-1.5">Card Template:</span>
-          
-          <button
-            type="button"
-            onClick={() => setCardTemplate('lifetime-clinical')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition shadow-2xs ${
-              cardTemplate === 'lifetime-clinical'
-                ? 'bg-indigo-600 text-white shadow-indigo-500/20'
-                : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
-            }`}
-          >
-            <span>💳</span>
-            <span>Lifetime Patient Card (CR-80 ISO)</span>
-            <span className="rounded bg-indigo-400/30 px-1 py-0.2 text-[9px] font-medium text-white">Recommended</span>
-          </button>
+      {/* 2. Guided White RFID Card Flow + View Bar */}
+      <div className="rounded-xl border border-indigo-100 bg-gradient-to-r from-indigo-50/70 via-sky-50/50 to-slate-50 p-2 space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1 text-xs font-bold text-white shadow-2xs">
+              <span>💳</span>
+              <span>White RFID Card Sync &amp; Print Workflow</span>
+            </span>
+            <span className="text-[11px] font-medium text-slate-600 hidden sm:inline">
+              Tap blank white card before printing so RFID chip + QR + Barcode point to the same patient
+            </span>
+          </div>
 
-          <button
-            type="button"
-            onClick={() => setCardTemplate('preprinted-overlay')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition shadow-2xs ${
-              cardTemplate === 'preprinted-overlay'
-                ? 'bg-indigo-600 text-white shadow-indigo-500/20'
-                : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
-            }`}
-          >
-            <span>🏷️</span>
-            <span>Pre-Printed Shell Overlay (Black Resin)</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setCardTemplate('cleanroom-tech')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition shadow-2xs ${
-              cardTemplate === 'cleanroom-tech'
-                ? 'bg-indigo-600 text-white shadow-indigo-500/20'
-                : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
-            }`}
-          >
-            <span>🔬</span>
-            <span>Cleanroom Technical Token</span>
-          </button>
+          {/* View Side Controller */}
+          <div className="flex items-center gap-1 rounded-lg bg-white p-1 border border-slate-200 text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => setCardSideView('front')}
+              className={`rounded px-2.5 py-1 transition ${
+                cardSideView === 'front' ? 'bg-slate-900 text-white font-bold' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Front Side
+            </button>
+            <button
+              type="button"
+              onClick={() => setCardSideView('back')}
+              className={`rounded px-2.5 py-1 transition ${
+                cardSideView === 'back' ? 'bg-slate-900 text-white font-bold' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Back Side
+            </button>
+            <button
+              type="button"
+              onClick={() => setCardSideView('both')}
+              className={`rounded px-2.5 py-1 transition ${
+                cardSideView === 'both' ? 'bg-slate-900 text-white font-bold' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Dual View (CR-80)
+            </button>
+          </div>
         </div>
 
-        {/* View Side Controller */}
-        <div className="flex items-center gap-1 rounded-lg bg-white p-1 border border-slate-200 text-xs font-semibold">
-          <button
-            type="button"
-            onClick={() => setCardSideView('front')}
-            className={`rounded px-2.5 py-1 transition ${
-              cardSideView === 'front' ? 'bg-slate-900 text-white font-bold' : 'text-slate-600 hover:text-slate-900'
+        {/* 4-Step Operator Flow */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 text-[11px]">
+          <div
+            className={`rounded-lg border px-2.5 py-1.5 flex items-center gap-2 ${
+              selectedCard.rfidTapped
+                ? 'border-emerald-200 bg-emerald-50/90 text-emerald-900'
+                : 'border-amber-300 bg-amber-50 text-amber-950 ring-1 ring-amber-300'
             }`}
           >
-            Front Side
-          </button>
-          <button
-            type="button"
-            onClick={() => setCardSideView('back')}
-            className={`rounded px-2.5 py-1 transition ${
-              cardSideView === 'back' ? 'bg-slate-900 text-white font-bold' : 'text-slate-600 hover:text-slate-900'
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white text-[10px] font-extrabold shadow-2xs">
+              {selectedCard.rfidTapped ? '✓' : '1'}
+            </span>
+            <div className="min-w-0">
+              <div className="font-bold truncate">Tap Blank White Card</div>
+              <div className="text-[10px] opacity-80 truncate">
+                {selectedCard.rfidTapped ? 'Chip UID captured' : 'Required before print'}
+              </div>
+            </div>
+          </div>
+
+          <div
+            className={`rounded-lg border px-2.5 py-1.5 flex items-center gap-2 ${
+              selectedCard.rfidTapped
+                ? 'border-emerald-200 bg-emerald-50/90 text-emerald-900'
+                : 'border-slate-200 bg-white text-slate-600'
             }`}
           >
-            Back Side
-          </button>
-          <button
-            type="button"
-            onClick={() => setCardSideView('both')}
-            className={`rounded px-2.5 py-1 transition ${
-              cardSideView === 'both' ? 'bg-slate-900 text-white font-bold' : 'text-slate-600 hover:text-slate-900'
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white text-[10px] font-extrabold shadow-2xs">
+              {selectedCard.rfidTapped ? '✓' : '2'}
+            </span>
+            <div className="min-w-0">
+              <div className="font-bold truncate">Synced in Database</div>
+              <div className="text-[10px] opacity-80 truncate">
+                Linked to {selectedCard.identifierId} via SP
+              </div>
+            </div>
+          </div>
+
+          <div
+            className={`rounded-lg border px-2.5 py-1.5 flex items-center gap-2 ${
+              (selectedCard.printedCount || 0) > 0
+                ? 'border-emerald-200 bg-emerald-50/90 text-emerald-900'
+                : selectedCard.rfidTapped
+                ? 'border-indigo-200 bg-white text-indigo-900'
+                : 'border-slate-200 bg-white/70 text-slate-500'
             }`}
           >
-            Dual View (CR-80)
-          </button>
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white text-[10px] font-extrabold shadow-2xs">
+              {(selectedCard.printedCount || 0) > 0 ? '✓' : '3'}
+            </span>
+            <div className="min-w-0">
+              <div className="font-bold truncate">Print CR-80 Card</div>
+              <div className="text-[10px] opacity-80 truncate">
+                {(selectedCard.printedCount || 0) > 0
+                  ? `Printed ${selectedCard.printedCount}x`
+                  : selectedCard.rfidTapped
+                  ? 'Ready to print'
+                  : 'Locked until step 1'}
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 flex items-center gap-2 text-slate-700">
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-extrabold">
+              4
+            </span>
+            <div className="min-w-0">
+              <div className="font-bold truncate">Scan RFID or QR</div>
+              <div className="text-[10px] opacity-80 truncate">Catches full patient record</div>
+            </div>
+          </div>
         </div>
       </div>
 
       {/* 3. Top Metric KPI Tiles */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-[11px] font-semibold uppercase tracking-wider">Total Lifetime Cards</span>
-            <span className="text-base">💳</span>
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-2xs">
+          <div>
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 block">Lifetime Cards</span>
+            <span className="text-[10px] text-emerald-600 font-medium">● {cards.filter((c) => c.status === 'Active').length} Active</span>
           </div>
-          <p className="mt-1 font-mono text-xl font-bold text-slate-900">{cards.length}</p>
-          <p className="mt-0.5 text-[10px] text-emerald-600 font-medium">● {cards.filter((c) => c.status === 'Active').length} Active & Validated</p>
+          <p className="font-mono text-lg font-bold text-slate-900">{cards.length}</p>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-[11px] font-semibold uppercase tracking-wider">Patient Couple Cards</span>
-            <span className="text-base">👥</span>
+        <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-2xs">
+          <div>
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 block">Patient Couple</span>
+            <span className="text-[10px] text-purple-600 font-medium">Lifetime ID</span>
           </div>
-          <p className="mt-1 font-mono text-xl font-bold text-purple-900">
+          <p className="font-mono text-lg font-bold text-purple-900">
             {cards.filter((c) => c.holderType === 'Patient Couple').length}
           </p>
-          <p className="mt-0.5 text-[10px] text-purple-600 font-medium">One Card • Lifetime Identity</p>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-[11px] font-semibold uppercase tracking-wider">Cleanroom Personnel</span>
-            <span className="text-base">🔬</span>
+        <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-2xs">
+          <div>
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 block">Cleanroom Staff</span>
+            <span className="text-[10px] text-slate-500 font-medium">Class 10k access</span>
           </div>
-          <p className="mt-1 font-mono text-xl font-bold text-indigo-900">
+          <p className="font-mono text-lg font-bold text-indigo-900">
             {cards.filter((c) => c.zones.includes('Class 10,000 IVF Cleanroom')).length}
           </p>
-          <p className="mt-0.5 text-[10px] text-slate-500 font-medium">Class 10k airlock certified</p>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-[11px] font-semibold uppercase tracking-wider">Access Events Today</span>
-            <span className="text-base">🛡️</span>
+        <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-2xs">
+          <div>
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 block">Access Events</span>
+            <span className="text-[10px] text-slate-500 font-medium">
+              {logs.filter((l) => l.result === 'Granted').length} Granted / {logs.filter((l) => l.result !== 'Granted').length} Denied
+            </span>
           </div>
-          <p className="mt-1 font-mono text-xl font-bold text-emerald-900">{logs.length}</p>
-          <p className="mt-0.5 text-[10px] text-slate-500 font-medium">
-            {logs.filter((l) => l.result === 'Granted').length} Approved / {logs.filter((l) => l.result !== 'Granted').length} Denied
-          </p>
+          <p className="font-mono text-lg font-bold text-emerald-900">{logs.length}</p>
         </div>
       </div>
 
       {/* 4. Main Center Split View: Realistic CR-80 Card Visualizer + Patient Management */}
-      <div className="grid gap-5 lg:grid-cols-12">
+      <div className="grid gap-3 lg:grid-cols-12">
         {/* Left Column (Col 6): Visualizer & Direct Controls */}
-        <div className="lg:col-span-6 space-y-3">
+        <div className="lg:col-span-6 space-y-2">
           {/* Card Dimensions & Spec Label */}
           <div className="flex items-center justify-between text-xs">
             <div className="flex items-center gap-2">
@@ -811,21 +1190,10 @@ export function SmartCardClient() {
                 85.60 mm &times; 53.98 mm (3.37&quot; &times; 2.125&quot;)
               </span>
             </div>
-            {cardTemplate === 'preprinted-overlay' && (
-              <label className="flex items-center gap-1.5 cursor-pointer text-[11px] font-semibold text-indigo-700">
-                <input
-                  type="checkbox"
-                  checked={showPreprintedShell}
-                  onChange={(e) => setShowPreprintedShell(e.target.checked)}
-                  className="rounded border-slate-300 text-indigo-600"
-                />
-                <span>Show Pre-Printed Shell</span>
-              </label>
-            )}
           </div>
 
           {/* Visual Plastic Smart Card Container */}
-          <div className="space-y-4">
+          <div className="space-y-2.5">
             {/* FRONT SIDE (Rendered when side is 'front' or 'both') */}
             {(cardSideView === 'front' || cardSideView === 'both') && (
               <div className="relative group">
@@ -834,243 +1202,15 @@ export function SmartCardClient() {
                   <span className="font-mono text-slate-500">Zebra ZC300 / ZC100 Compatible</span>
                 </div>
 
-                {/* CR-80 CARD CANVAS (Aspect ratio 1.58577) */}
-                <div
-                  className={`relative select-none overflow-hidden rounded-[14px] shadow-xl transition-all duration-300 ${
-                    cardTemplate === 'lifetime-clinical'
-                      ? 'bg-gradient-to-tr from-[#091122] via-[#0d1b38] to-[#11244d] text-white ring-1 ring-amber-400/30'
-                      : cardTemplate === 'preprinted-overlay'
-                      ? showPreprintedShell
-                        ? 'bg-gradient-to-tr from-slate-100 via-white to-slate-100 text-slate-900 border-2 border-slate-300 shadow-md'
-                        : 'bg-white text-slate-900 border border-dashed border-slate-400'
-                      : 'bg-gradient-to-tr from-slate-900 via-indigo-950 to-slate-900 text-white ring-1 ring-cyan-400/30'
-                  }`}
-                  style={{
-                    aspectRatio: '85.6 / 53.98',
-                    minHeight: '260px',
-                  }}
-                >
-                  {/* Hologram / Gloss reflection sheen */}
-                  {cardTemplate !== 'preprinted-overlay' && (
-                    <div className="pointer-events-none absolute -top-16 -right-16 h-56 w-56 rounded-full bg-gradient-to-br from-indigo-400/20 via-purple-300/10 to-transparent blur-2xl group-hover:scale-125 transition-transform duration-700" />
-                  )}
-
-                  {/* LIFETIME PATIENT CARD TEMPLATE (CR-80 ISO Standard, FertiTrace ART Centre) */}
-                  {cardTemplate === 'lifetime-clinical' && (
-                    <div className="flex flex-col justify-between h-full p-4 relative z-10">
-                      {/* 1. Header Banner */}
-                      <div className="flex items-start justify-between border-b border-white/10 pb-2">
-                        <div className="flex items-center gap-2.5">
-                          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-amber-400 via-amber-500 to-yellow-600 text-slate-950 font-black text-sm shadow-md">
-                            FT
-                          </div>
-                          <div>
-                            <h2 className="text-xs font-black tracking-wider uppercase text-white leading-none">
-                              FERTITRACE ART CENTRE
-                            </h2>
-                            <p className="text-[8px] font-mono tracking-widest text-indigo-300 mt-0.5">
-                              ADVANCED IVF & GENETICS • LIFETIME PATIENT CARD
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          <div className="rounded-full bg-amber-400/15 border border-amber-400/40 px-2 py-0.5 text-[8.5px] font-bold text-amber-300 tracking-wider">
-                            LIFETIME ID
-                          </div>
-                          {/* RFID Wave Icon */}
-                          <svg className="h-4 w-4 text-cyan-300/80" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                            <path d="M8.5 16.5a5 5 0 0 1 0-7" />
-                            <path d="M12 19a8.5 8.5 0 0 0 0-14" />
-                            <path d="M15.5 21.5a12 12 0 0 0 0-19" />
-                          </svg>
-                        </div>
-                      </div>
-
-                      {/* Philosophy Tagline */}
-                      <div className="text-[7.5px] tracking-wider uppercase text-indigo-200/80 font-medium italic -mt-1">
-                        Science • Care • Success &nbsp;|&nbsp; One Patient – One Card – Lifetime Identity
-                      </div>
-
-                      {/* 2. Middle Body: Photo + Demographic Details + Witness QR */}
-                      <div className="grid grid-cols-12 gap-2.5 items-center my-auto">
-                        {/* Patient Photo Box */}
-                        <div className="col-span-3 flex flex-col items-center">
-                          <div className="relative h-24 w-20 rounded-lg overflow-hidden border-2 border-amber-400/50 bg-slate-800 shadow-md flex items-center justify-center">
-                            <div className={`h-full w-full bg-gradient-to-tr ${selectedCard.photoGradient} flex flex-col items-center justify-center text-white`}>
-                              <span className="text-xl font-black">{selectedCard.avatarInitials}</span>
-                              <span className="text-[7px] font-mono tracking-tighter opacity-80 mt-1">SECURE PHOTO</span>
-                            </div>
-                            <div className="absolute bottom-0 inset-x-0 bg-slate-950/85 py-0.5 text-center text-[6px] font-bold text-emerald-400 tracking-wider">
-                              VERIFIED ID
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Patient & Couple Info */}
-                        <div className="col-span-6 space-y-1">
-                          <div>
-                            <span className="block text-[8px] uppercase tracking-wider text-amber-300 font-bold">
-                              Cardholder Name
-                            </span>
-                            <h3 className="text-sm font-black text-white tracking-tight leading-tight truncate">
-                              {selectedCard.holderName}
-                            </h3>
-                            {selectedCard.secondaryName && (
-                              <p className="text-[9.5px] text-indigo-200 font-semibold truncate">
-                                Spouse: <span className="text-white">{selectedCard.secondaryName}</span>
-                              </p>
-                            )}
-                          </div>
-
-                          {/* ID Badges */}
-                          <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                            <span className="font-mono text-[9px] font-bold bg-cyan-950/80 text-cyan-300 px-1.5 py-0.2 rounded border border-cyan-800">
-                              UHID: {selectedCard.identifierId}
-                            </span>
-                            <span className="font-mono text-[9px] font-bold bg-amber-950/80 text-amber-300 px-1.5 py-0.2 rounded border border-amber-800">
-                              RFID: {selectedCard.cardUid}
-                            </span>
-                          </div>
-
-                          {/* Demographics row */}
-                          <div className="grid grid-cols-2 gap-x-2 text-[8px] text-slate-300 pt-0.5 font-medium">
-                            <div>DOB: {selectedCard.dob || '14/05/1992'} ({selectedCard.age || '34 Y'})</div>
-                            <div>Gender: {selectedCard.gender || 'Female'}</div>
-                            <div>Reg Date: {selectedCard.registeredDate || selectedCard.issueDate}</div>
-                            <div>Dr: {selectedCard.doctorName || 'Dr. Aarti Sharma'}</div>
-                          </div>
-                        </div>
-
-                        {/* High Density Witness 2D QR Code */}
-                        <div className="col-span-3 flex flex-col items-center justify-center">
-                          <div className="p-1 rounded-lg bg-white shadow-md border border-white/20">
-                            <FertiTraceQRCode value={qrString} size={72} />
-                          </div>
-                          <span className="text-[6.5px] font-mono text-center text-slate-300 tracking-tighter mt-1 block">
-                            WITNESS TOKEN
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* 3. Footer Row: Microchip Graphic + Legal Notice + Status */}
-                      <div className="flex items-center justify-between border-t border-white/10 pt-1.5 text-[8px]">
-                        <div className="flex items-center gap-2">
-                          {/* Metallic Smart Chip */}
-                          <div className="h-5 w-7 rounded bg-gradient-to-tr from-amber-300 via-amber-200 to-yellow-400 border border-amber-500/60 shadow-inner flex items-center justify-center">
-                            <div className="h-3 w-5 border-y border-amber-700/60 flex items-center justify-center">
-                              <div className="h-1.5 w-1.5 rounded-full border border-amber-800/60" />
-                            </div>
-                          </div>
-                          <span className="font-mono text-slate-400 text-[7.5px]">ISO/IEC 7810 ID-1 • CR-80</span>
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          <span className="text-[7.5px] text-indigo-300 font-medium">Cycles Linked Dynamically</span>
-                          <span className="font-mono font-bold text-emerald-400 bg-emerald-950/70 border border-emerald-800/80 px-1.5 py-0.2 rounded text-[7.5px]">
-                            ● ACTIVE & ENCODED
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* PRE-PRINTED BLANK OVERLAY TEMPLATE (Monochrome black thermal printing on pre-printed cards) */}
-                  {cardTemplate === 'preprinted-overlay' && (
-                    <div className="flex flex-col justify-between h-full p-4 relative z-10">
-                      {/* Ghosted preprinted header */}
-                      {showPreprintedShell && (
-                        <div className="flex items-start justify-between border-b border-slate-300 pb-2 opacity-50">
-                          <div>
-                            <h2 className="text-xs font-black uppercase text-slate-700">FERTITRACE ART CENTRE</h2>
-                            <p className="text-[8px] font-mono text-slate-500">[PRE-PRINTED OFFSET ARTWORK]</p>
-                          </div>
-                          <span className="text-[8px] font-bold text-slate-400">CR-80 PRE-PRINTED SHELL</span>
-                        </div>
-                      )}
-
-                      {/* Pure Black Resin Variable Data */}
-                      <div className="grid grid-cols-12 gap-2.5 items-center my-auto">
-                        <div className="col-span-3 flex flex-col items-center">
-                          <div className="h-24 w-20 rounded border border-black bg-slate-200 flex flex-col items-center justify-center p-1">
-                            <span className="text-xs font-bold text-black">{selectedCard.avatarInitials}</span>
-                            <span className="text-[6.5px] font-mono text-black mt-1">PHOTO (K-RESIN)</span>
-                          </div>
-                        </div>
-
-                        <div className="col-span-6 space-y-1 text-black font-sans">
-                          <div>
-                            <span className="block text-[7.5px] uppercase font-bold text-slate-600">PATIENT NAME</span>
-                            <h3 className="text-sm font-black text-black leading-tight truncate">{selectedCard.holderName}</h3>
-                            {selectedCard.secondaryName && (
-                              <p className="text-[9px] font-bold text-slate-800 truncate">Spouse: {selectedCard.secondaryName}</p>
-                            )}
-                          </div>
-
-                          <div className="font-mono text-[9px] font-bold space-y-0.5">
-                            <div>UHID: <span className="font-black">{selectedCard.identifierId}</span></div>
-                            <div>RFID UID: <span className="font-black">{selectedCard.cardUid}</span></div>
-                          </div>
-
-                          <div className="text-[8px] font-medium text-slate-800">
-                            DOB: {selectedCard.dob || '14/05/1992'} &bull; Gender: {selectedCard.gender || 'Female'}
-                          </div>
-                        </div>
-
-                        <div className="col-span-3 flex flex-col items-center justify-center">
-                          <div className="p-1 border border-black bg-white rounded">
-                            <FertiTraceQRCode value={qrString} size={72} />
-                          </div>
-                          <span className="text-[6.5px] font-mono text-black font-bold mt-1">RESIN QR</span>
-                        </div>
-                      </div>
-
-                      {/* Footer */}
-                      <div className="flex items-center justify-between border-t border-slate-300 pt-1 text-[8px] font-mono text-black">
-                        <span>PRINTED: {new Date().toISOString().split('T')[0]}</span>
-                        <span>ZEBRA ZC100 / ZC300 K-RIBBON</span>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* CLEANROOM TECHNICAL TOKEN TEMPLATE */}
-                  {cardTemplate === 'cleanroom-tech' && (
-                    <div className="flex flex-col justify-between h-full p-4 relative z-10">
-                      <div className="flex items-start justify-between border-b border-white/10 pb-2">
-                        <div className="flex items-center gap-2">
-                          <span className="text-base">🔬</span>
-                          <div>
-                            <h2 className="text-xs font-black uppercase text-white">FERTITRACE CLEANROOM TOKEN</h2>
-                            <p className="text-[8px] font-mono text-cyan-300">MIFARE / ISO 14443A SECURE SECTORS</p>
-                          </div>
-                        </div>
-                        <span className="rounded bg-cyan-500/20 border border-cyan-400/30 px-2 py-0.5 text-[8.5px] font-bold text-cyan-300">
-                          {selectedCard.holderType}
-                        </span>
-                      </div>
-
-                      <div className="space-y-1.5 my-auto">
-                        <div className="flex items-center justify-between">
-                          <span className="text-sm font-black text-white">{selectedCard.holderName}</span>
-                          <span className="font-mono text-xs text-cyan-300 font-bold">{selectedCard.identifierId}</span>
-                        </div>
-
-                        {/* Sectors Matrix preview */}
-                        <div className="grid grid-cols-4 gap-1 text-[7.5px] font-mono text-slate-300">
-                          <div className="p-1 rounded bg-slate-800/80 border border-slate-700">Sec 0: UID</div>
-                          <div className="p-1 rounded bg-slate-800/80 border border-slate-700">Sec 1: BioHash</div>
-                          <div className="p-1 rounded bg-slate-800/80 border border-slate-700">Sec 2: Witness</div>
-                          <div className="p-1 rounded bg-slate-800/80 border border-slate-700">Sec 3: OT Keys</div>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between border-t border-white/10 pt-1.5 text-[8px]">
-                        <span className="font-mono text-indigo-300">{selectedCard.cardUid}</span>
-                        <span className="text-emerald-400 font-bold font-mono">ENCODED & VALIDATED</span>
-                      </div>
-                    </div>
-                  )}
-                </div>
+                <Cr80CardRenderer
+                  card={selectedCard}
+                  qrValue={qrString}
+                  side="front"
+                  clinicName={clinicName}
+                  footerText={footerText}
+                  sizing="fluid"
+                  className="shadow-xl"
+                />
               </div>
             )}
 
@@ -1079,92 +1219,59 @@ export function SmartCardClient() {
               <div className="relative group">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1 flex items-center justify-between">
                   <span>Back Side (Reverse)</span>
-                  <span className="font-mono text-slate-500">Legal Compliance & Barcode</span>
+                  <span className="font-mono text-slate-500">Legal Compliance &amp; Code 128 Barcode</span>
                 </div>
 
-                {/* CR-80 CARD CANVAS - BACK */}
-                <div
-                  className="relative select-none overflow-hidden rounded-[14px] bg-gradient-to-tr from-[#0b1325] via-[#0f1d3b] to-[#122346] text-white ring-1 ring-white/10 shadow-xl p-4 flex flex-col justify-between"
-                  style={{
-                    aspectRatio: '85.6 / 53.98',
-                    minHeight: '260px',
-                  }}
-                >
-                  {/* 1. Magnetic Stripe Band */}
-                  <div className="-mx-4 -mt-4 h-9 bg-black border-b border-white/15 flex items-center justify-between px-4 text-[7px] font-mono text-slate-500 tracking-widest">
-                    <span>TRACK 1: BFT-LIFETIME-CARD-ISO7810</span>
-                    <span>HiCo 2750 Oe</span>
-                  </div>
-
-                  {/* 2. Middle Content: Instructions + Legal Compliance ART Act 2022 */}
-                  <div className="space-y-1.5 my-auto">
-                    {/* Legal ART Notice Box */}
-                    <div className="rounded border border-amber-400/20 bg-amber-400/5 p-2 text-[7.5px] text-amber-200/90 leading-tight space-y-1">
-                      <div className="flex items-center gap-1 font-bold text-amber-300 uppercase tracking-wide">
-                        <span>⚖️</span>
-                        <span>ART Regulation Act, 2021/2022 Statutory Compliance</span>
-                      </div>
-                      <p>
-                        This card is the permanent clinical property of <strong>FERTITRACE ART CENTRE</strong>. Mandatory for electronic witnessing, gamete/embryo verification, and custody verification at all workstations. Non-transferable.
-                      </p>
-                    </div>
-
-                    {/* Cardholder Instructions */}
-                    <ul className="text-[7px] text-slate-300 space-y-0.5 pl-3 list-disc">
-                      <li>Present this card at all consultations, ultrasound scans, OPU, and embryo transfer procedures.</li>
-                      <li>Tap at laminar flow hoods, witness gates, and specimen handover counters.</li>
-                      <li>In case of loss, notify the ART Registry Desk immediately: <strong>+91 (0) 22 4900 8800</strong>.</li>
-                    </ul>
-
-                    {/* 1D Code 128 Barcode Simulation */}
-                    <div className="flex flex-col items-center justify-center pt-1">
-                      <div className="h-6 w-52 flex items-center justify-center gap-[1.5px] bg-white p-1 rounded">
-                        {/* Barcode lines */}
-                        {[2, 1, 3, 1, 2, 4, 1, 2, 1, 3, 2, 1, 4, 1, 2, 1, 3, 1, 2, 3, 1, 2, 4, 1, 2, 1, 3, 2, 1, 4, 1, 2].map((w, i) => (
-                          <div
-                            key={i}
-                            className="h-full bg-black"
-                            style={{ width: `${w * 1.5}px` }}
-                          />
-                        ))}
-                      </div>
-                      <span className="font-mono text-[8px] font-bold text-slate-300 mt-0.5">
-                        *{selectedCard.cardUid}*
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* 3. Footer row: Clinic Helpline & Signatory Seal */}
-                  <div className="flex items-end justify-between border-t border-white/10 pt-1 text-[7px] text-slate-400">
-                    <div>
-                      <div className="font-bold text-slate-300">FERTITRACE ART CENTRE</div>
-                      <div>Helpline: +91 (0) 22 4900 8800 &bull; support@fertitrace.com</div>
-                    </div>
-                    <div className="text-right">
-                      <div className="border-b border-slate-500 w-24 mb-0.5" />
-                      <div className="text-[6.5px] uppercase tracking-wider text-slate-400">Medical Director & Embryologist</div>
-                    </div>
-                  </div>
-                </div>
+                <Cr80CardRenderer
+                  card={selectedCard}
+                  qrValue={qrString}
+                  side="back"
+                  clinicName={clinicName}
+                  footerText={footerText}
+                  sizing="fluid"
+                  className="shadow-xl"
+                />
               </div>
             )}
           </div>
 
           {/* Quick Action Control Strip */}
-          <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-xs">
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-xs">
             <button
               type="button"
-              onClick={() => setShowPrintModal(true)}
-              className="flex-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition active:scale-[0.98]"
+              onClick={() => void handleOpenPrintModal()}
+              className={`flex-1 min-w-[160px] rounded-lg px-3.5 py-2 text-xs font-bold text-white shadow-xs transition active:scale-[0.98] ${
+                selectedCard.rfidTapped
+                  ? 'bg-indigo-600 hover:bg-indigo-700'
+                  : 'bg-amber-600 hover:bg-amber-700'
+              }`}
             >
-              🖨️ Print Card (Zebra CR-80)
+              {selectedCard.rfidTapped ? '🖨️ Print Card (CR-80)' : '🔒 Tap RFID First to Print'}
+            </button>
+            <button
+              type="button"
+              disabled={exporting !== null}
+              onClick={() => void handleDownloadPdf()}
+              className="rounded-lg bg-slate-900 hover:bg-slate-800 px-3 py-2 text-xs font-bold text-white shadow-xs transition disabled:opacity-50"
+              title="Download exact 85.60 × 53.98 mm Print PDF"
+            >
+              {exporting === 'pdf' ? 'Building PDF...' : '⬇ Print PDF'}
+            </button>
+            <button
+              type="button"
+              disabled={exporting !== null}
+              onClick={() => void handleDownloadPngs()}
+              className="rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 px-3 py-2 text-xs font-bold text-slate-800 shadow-xs transition disabled:opacity-50"
+              title="Download high-res 600 DPI PNGs (2022 × 1276 px)"
+            >
+              {exporting === 'png' ? 'Exporting...' : '⬇ 600 DPI PNG'}
             </button>
             <button
               type="button"
               onClick={() => handleExecuteTap(selectedCard, AVAILABLE_ZONES[0].name)}
-              className="rounded-lg bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition active:scale-[0.98]"
+              className="rounded-lg bg-emerald-600 hover:bg-emerald-700 px-3 py-2 text-xs font-bold text-white shadow-xs transition active:scale-[0.98]"
             >
-              ⚡ Test RFID Tap
+              ⚡ Test RFID
             </button>
             <button
               type="button"
@@ -1180,242 +1287,294 @@ export function SmartCardClient() {
           </div>
         </div>
 
-        {/* Right Column (Col 6): Directory, Logs, Security Matrix */}
+        {/* Right Column (Col 6): Scan Lookup, White RFID Binding & Card Details */}
         <div className="lg:col-span-6 space-y-3">
-          {/* Tabs Bar */}
-          <div className="flex items-center justify-between border-b border-slate-200 pb-2 flex-wrap gap-2">
-            <div className="flex rounded-xl bg-slate-100 p-1 text-xs font-semibold">
-              <button
-                type="button"
-                onClick={() => setActiveTab('directory')}
-                className={`rounded-lg px-3 py-1.5 transition ${
-                  activeTab === 'directory' ? 'bg-white text-indigo-700 shadow-xs font-bold' : 'text-slate-600 hover:text-slate-900'
+          {/* Step 4: Live RFID / QR / Barcode Scan Patient Lookup */}
+          <form
+            onSubmit={(e) => void handleScanLookup(e)}
+            className="flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/50 p-2.5 text-xs"
+          >
+            <span className="font-bold text-indigo-900 whitespace-nowrap">📡 Catch Card by Scan:</span>
+            <input
+              type="text"
+              value={scanLookupInput}
+              onChange={(e) => setScanLookupInput(e.target.value)}
+              placeholder="Tap printed RFID card or scan Front QR / Back PatID..."
+              className="flex-1 min-w-[180px] rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={scanLookupLoading}
+              className="rounded-lg bg-slate-900 hover:bg-slate-800 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
+            >
+              {scanLookupLoading ? 'Finding...' : 'Find Patient'}
+            </button>
+          </form>
+
+          {/* Pre-Print White Card RFID Binding Station (Not printed on card face) */}
+          <div
+            className={`rounded-xl border p-3.5 shadow-xs space-y-2.5 text-xs transition ${
+              !selectedCard.rfidTapped
+                ? rfidHighlight
+                  ? 'border-rose-400 bg-rose-50/70 ring-2 ring-rose-300'
+                  : 'border-amber-300 bg-amber-50/60'
+                : 'border-emerald-200 bg-emerald-50/40'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="text-sm">{selectedCard.rfidTapped ? '🟢' : '⚠️'}</span>
+                <span className="font-extrabold uppercase tracking-wider text-slate-800 text-[11px]">
+                  Step 1: White Card RFID Check (Required Before Print)
+                </span>
+              </div>
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold border ${
+                  selectedCard.rfidTapped
+                    ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                    : 'bg-rose-100 text-rose-800 border-rose-300'
                 }`}
               >
-                Issued Cards ({cards.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('logs')}
-                className={`rounded-lg px-3 py-1.5 transition ${
-                  activeTab === 'logs' ? 'bg-white text-indigo-700 shadow-xs font-bold' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Live Access Log ({logs.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('matrix')}
-                className={`rounded-lg px-3 py-1.5 transition ${
-                  activeTab === 'matrix' ? 'bg-white text-indigo-700 shadow-xs font-bold' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Security Matrix
-              </button>
+                {selectedCard.rfidTapped
+                  ? `Synced in DB (${selectedCard.cardUid.slice(0, 4)}••••${selectedCard.cardUid.slice(-4)})`
+                  : 'Not Tapped Yet — Print Locked'}
+              </span>
             </div>
 
-            {/* Filter Pills */}
-            {activeTab === 'directory' && (
-              <div className="flex items-center gap-1 text-[11px] font-semibold text-slate-500">
-                {['All', 'Couples', 'Staff', 'Suspended'].map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => setFilterType(t)}
-                    className={`rounded-md px-2 py-0.5 transition ${
-                      filterType === t ? 'bg-indigo-600 text-white font-bold' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                    }`}
-                  >
-                    {t}
-                  </button>
-                ))}
+            <p className="text-[11px] text-slate-600 leading-snug">
+              Tap your blank white PVC card on the USB RFID reader below before putting it in the card printer. The chip UID links silently to <strong>{selectedCard.identifierId}</strong> in SQL database (not printed on card artwork).
+            </p>
+
+            {rfidError && (
+              <div className="rounded-lg border border-rose-300 bg-rose-100/90 px-3 py-2 text-[11px] font-bold text-rose-900">
+                {rfidError}
               </div>
             )}
+
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                ref={rfidInputRef}
+                type="text"
+                value={rfidTapInput}
+                onChange={(e) => {
+                  setRfidTapInput(e.target.value);
+                  if (rfidError) setRfidError(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    void handleBindWhiteCardRfid();
+                  }
+                }}
+                placeholder={
+                  selectedCard.rfidTapped
+                    ? 'Tap another blank white card to replace RFID...'
+                    : 'Click here & tap blank white card on USB RFID reader...'
+                }
+                className="flex-1 min-w-[210px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-mono text-xs font-bold text-slate-900 focus:border-indigo-500 focus:outline-none"
+              />
+              <button
+                type="button"
+                disabled={rfidBinding}
+                onClick={() => void handleBindWhiteCardRfid()}
+                className="rounded-lg bg-indigo-600 hover:bg-indigo-700 px-3 py-1.5 text-xs font-bold text-white shadow-2xs disabled:opacity-50"
+              >
+                {rfidBinding ? 'Saving to DB...' : selectedCard.rfidTapped ? 'Re-Bind RFID' : 'Tap & Bind RFID'}
+              </button>
+              <button
+                type="button"
+                disabled={rfidBinding}
+                onClick={() => {
+                  const demoChip = `WH-${Math.floor(100000 + Math.random() * 900000)}`;
+                  setRfidTapInput(demoChip);
+                  void handleBindWhiteCardRfid(demoChip);
+                }}
+                className="rounded-lg border border-slate-300 bg-white hover:bg-slate-100 px-2.5 py-1.5 text-[11px] font-bold text-slate-700"
+                title="Simulate desk USB RFID card tap when hardware reader is disconnected"
+              >
+                📶 Demo Tap
+              </button>
+            </div>
           </div>
 
-          {activeTab === 'directory' && (
-            <div className="space-y-3">
-              {/* Search Bar */}
-              <div className="relative">
-                <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">🔍</span>
+          {/* Card Details (Names, Contact, Address & Photo) */}
+          <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs space-y-3 text-xs">
+            <span className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+              Card Details (Hindi &amp; English Names, Contact, Address &amp; Photo)
+            </span>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                  Patient Name (English)
+                </label>
                 <input
                   type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search card by holder name, UHID, or RFID UID..."
-                  className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-4 text-xs font-medium text-slate-800 placeholder-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 shadow-2xs"
+                  value={selectedCard.holderName}
+                  onChange={(e) => handleUpdateSelectedField('holderName', e.target.value)}
+                  placeholder="English name"
+                  className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-bold text-slate-900"
                 />
               </div>
 
-              {/* Cards List Table */}
-              <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
-                <div className="max-h-[460px] overflow-y-auto divide-y divide-slate-100">
-                  {filteredCards.map((card) => {
-                    const isSelected = card.id === selectedCardId;
-                    return (
-                      <div
-                        key={card.id}
-                        onClick={() => setSelectedCardId(card.id)}
-                        className={`flex items-center justify-between p-3 cursor-pointer transition ${
-                          isSelected ? 'bg-indigo-50/70 ring-1 ring-inset ring-indigo-500/20' : 'hover:bg-slate-50'
-                        }`}
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div
-                            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr ${card.photoGradient} text-white font-bold text-xs shadow-xs`}
-                          >
-                            {card.avatarInitials}
-                          </div>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <h4 className="text-xs font-bold text-slate-900 truncate">{card.holderName}</h4>
-                              <span
-                                className={`rounded px-1.5 py-0.2 text-[9px] font-semibold ${
-                                  card.holderType === 'Embryologist'
-                                    ? 'bg-blue-100 text-blue-800'
-                                    : card.holderType === 'Patient Couple'
-                                    ? 'bg-purple-100 text-purple-800'
-                                    : 'bg-emerald-100 text-emerald-800'
-                                }`}
-                              >
-                                {card.holderType}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5">
-                              <span className="font-mono font-bold text-slate-700">{card.identifierId}</span>
-                              <span>&bull;</span>
-                              <span className="font-mono text-indigo-600">{card.cardUid}</span>
-                              {card.secondaryName && (
-                                <>
-                                  <span>&bull;</span>
-                                  <span className="truncate text-slate-500">Spouse: {card.secondaryName}</span>
-                                </>
-                              )}
-                            </div>
-                          </div>
-                        </div>
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                  Patient Name (Hindi / हिंदी नाम)
+                </label>
+                <input
+                  type="text"
+                  value={selectedCard.holderNameHindi ?? transliterateToHindi(selectedCard.holderName)}
+                  onChange={(e) => handleUpdateSelectedField('holderNameHindi', e.target.value)}
+                  placeholder="हिंदी नाम"
+                  className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-bold text-slate-900"
+                />
+              </div>
 
-                        <div className="flex items-center gap-3 text-right">
-                          <div>
-                            <span
-                              className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                                card.status === 'Active'
-                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                  : 'bg-amber-50 text-amber-700 border border-amber-200'
-                              }`}
-                            >
-                              {card.status}
-                            </span>
-                            <span className="block text-[10px] text-slate-400 mt-0.5">{card.lastTapTime || 'No taps'}</span>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                  {filteredCards.length === 0 && (
-                    <div className="p-8 text-center text-xs text-slate-400">No smart cards match your search criteria.</div>
+              {selectedCard.holderType === 'Patient Couple' && (
+                <>
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                      Husband Name (English)
+                    </label>
+                    <input
+                      type="text"
+                      value={selectedCard.secondaryName || ''}
+                      onChange={(e) => handleUpdateSelectedField('secondaryName', e.target.value)}
+                      placeholder="Husband English name"
+                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-900"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                      Husband Name (Hindi / पति का नाम)
+                    </label>
+                    <input
+                      type="text"
+                      value={
+                        selectedCard.secondaryNameHindi ??
+                        (selectedCard.secondaryName ? transliterateToHindi(selectedCard.secondaryName) : '')
+                      }
+                      onChange={(e) => handleUpdateSelectedField('secondaryNameHindi', e.target.value)}
+                      placeholder="पति का नाम (हिंदी)"
+                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-900"
+                    />
+                  </div>
+                </>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                  Patient Contact No.
+                </label>
+                <input
+                  type="text"
+                  value={selectedCard.contactNo || ''}
+                  onChange={(e) => handleUpdateSelectedField('contactNo', e.target.value)}
+                  placeholder="+91 98204 51120"
+                  className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-900"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                  Clinic Contact No. (Card Footer)
+                </label>
+                <input
+                  type="text"
+                  value={footerText}
+                  onChange={(e) => setFooterText(e.target.value)}
+                  placeholder="Clinic Contact: +91 22 4900 8800"
+                  className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-900"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                  Clinic Name on Card
+                </label>
+                <input
+                  type="text"
+                  value={clinicName}
+                  onChange={(e) => setClinicName(e.target.value)}
+                  placeholder="SMART"
+                  className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-bold uppercase text-slate-900"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                  Patient Address (Back Side)
+                </label>
+                <input
+                  type="text"
+                  value={selectedCard.address || ''}
+                  onChange={(e) => handleUpdateSelectedField('address', e.target.value)}
+                  placeholder="Patient residential address"
+                  className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-900"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                  Patient Photo
+                </label>
+                <div className="flex items-center gap-1.5">
+                  <label className="flex-1 cursor-pointer rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 px-2.5 py-1.5 text-center text-[11px] font-bold text-slate-700 truncate">
+                    {selectedCard.photoUrl ? 'Change Photo' : 'Upload Photo'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0] || null;
+                        if (file) handleUpdateSelectedPhoto(file);
+                        e.currentTarget.value = '';
+                      }}
+                    />
+                  </label>
+                  {selectedCard.photoUrl && (
+                    <button
+                      type="button"
+                      onClick={() => handleUpdateSelectedPhoto(null)}
+                      className="rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 px-2 py-1.5 text-[11px] font-bold text-rose-700"
+                      title="Remove photo"
+                    >
+                      Clear
+                    </button>
                   )}
                 </div>
               </div>
             </div>
-          )}
-
-          {activeTab === 'logs' && (
-            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
-              <div className="max-h-[460px] overflow-y-auto divide-y divide-slate-100">
-                {logs.map((log) => (
-                  <div key={log.id} className="p-3 flex items-center justify-between text-xs">
-                    <div className="flex items-center gap-3">
-                      <div
-                        className={`flex h-8 w-8 items-center justify-center rounded-lg text-sm ${
-                          log.result === 'Granted' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'
-                        }`}
-                      >
-                        {log.result === 'Granted' ? '✓' : '✕'}
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-slate-900">{log.holderName}</span>
-                          <span className="text-[10px] font-mono text-slate-500">({log.cardUid})</span>
-                        </div>
-                        <p className="text-[11px] text-slate-500 mt-0.5">{log.doorName}</p>
-                      </div>
-                    </div>
-
-                    <div className="text-right">
-                      <span
-                        className={`inline-block rounded px-2 py-0.5 text-[10px] font-bold ${
-                          log.result === 'Granted'
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                            : 'bg-rose-50 text-rose-700 border border-rose-200'
-                        }`}
-                      >
-                        {log.result}
-                      </span>
-                      <span className="block text-[10px] text-slate-400 mt-0.5">{log.timestamp}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'matrix' && (
-            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-xs p-4">
-              <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-2">High-Security Lab Access Matrix</h3>
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="border-b border-slate-200 text-[11px] text-slate-500">
-                    <th className="py-2 font-bold">Zone / Room</th>
-                    <th className="py-2 font-bold text-center">Embryologist</th>
-                    <th className="py-2 font-bold text-center">Doctor</th>
-                    <th className="py-2 font-bold text-center">Technician</th>
-                    <th className="py-2 font-bold text-center">Patient Couple</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-[11px]">
-                  {AVAILABLE_ZONES.map((zone) => (
-                    <tr key={zone.id} className="hover:bg-slate-50">
-                      <td className="py-2.5 font-medium text-slate-800 flex items-center gap-1.5">
-                        <span>{zone.icon}</span>
-                        <span>{zone.name}</span>
-                      </td>
-                      <td className="py-2.5 text-center text-emerald-600 font-bold">✓ Full</td>
-                      <td className="py-2.5 text-center font-semibold text-slate-600">
-                        {zone.id === 'opu_ot' || zone.id === 'patient_gate' ? '✓ Full' : '—'}
-                      </td>
-                      <td className="py-2.5 text-center font-semibold text-slate-600">
-                        {zone.id === 'andrology' || zone.id === 'cryo_vault' ? '✓ Full' : '—'}
-                      </td>
-                      <td className="py-2.5 text-center font-semibold text-purple-700">
-                        {zone.id === 'patient_gate' || zone.id === 'opu_ot' ? '✓ Escorted' : '🔒 Restricted'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+          </div>
         </div>
       </div>
 
       {/* 5. Print to CR-80 ISO Card Modal */}
       {showPrintModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs animate-in fade-in">
-          <div className="w-full max-w-2xl rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl space-y-5 max-h-[95vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-xs animate-in fade-in">
+          <div className="w-full max-w-4xl rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xl space-y-4 max-h-[94vh] overflow-y-auto">
             {/* Header */}
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2.5">
                 <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-100 text-lg">🖨️</span>
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">Print to CR-80 ISO Card</h3>
-                  <p className="text-[11px] text-slate-500">Zebra ZC300 USB Card Printer · CR80 · barcode in the lower band</p>
+                  <p className="text-[11px] text-slate-500">
+                    {printPreset === 'a4'
+                      ? 'Standard A4 Sheet (Front & Back 2-up with trim guides)'
+                      : 'Zebra ZC300 / ZC100 Card Printer · CR-80 (85.60 × 53.98 mm) · Code 128 in reserved lower quiet band'}
+                  </p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setShowPrintModal(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
               >
                 ✕
               </button>
@@ -1428,10 +1587,10 @@ export function SmartCardClient() {
                 <select
                   value={printPreset}
                   onChange={(e) => setPrintPreset(e.target.value as 'zc300' | 'zd611r' | 'a4')}
-                  className="w-full rounded-lg border border-slate-300 p-2 font-medium"
+                  className="w-full rounded-lg border border-slate-300 bg-white p-2 font-medium"
                 >
                   <option value="zc300">Zebra ZC300 USB Card Printer</option>
-                  <option value="zd611r">ZDesigner ZD621R is for labels, not cards</option>
+                  <option value="zd611r">Zebra ZC100 Single-Sided Card Printer</option>
                   <option value="a4">Standard A4 Sheet (2x Cards)</option>
                 </select>
               </div>
@@ -1441,7 +1600,7 @@ export function SmartCardClient() {
                 <select
                   value={printSides}
                   onChange={(e) => setPrintSides(e.target.value as 'both' | 'front' | 'back')}
-                  className="w-full rounded-lg border border-slate-300 p-2 font-medium"
+                  className="w-full rounded-lg border border-slate-300 bg-white p-2 font-medium"
                 >
                   <option value="both">Both Sides (Duplex / 2-Page)</option>
                   <option value="front">Front Side Only</option>
@@ -1454,7 +1613,7 @@ export function SmartCardClient() {
                 <select
                   value={ribbonType}
                   onChange={(e) => setRibbonType(e.target.value as 'ymcko' | 'resin-black')}
-                  className="w-full rounded-lg border border-slate-300 p-2 font-medium"
+                  className="w-full rounded-lg border border-slate-300 bg-white p-2 font-medium"
                 >
                   <option value="ymcko">YMCKO Full Color Ribbon</option>
                   <option value="resin-black">Monochrome Resin Black (KrO)</option>
@@ -1463,56 +1622,126 @@ export function SmartCardClient() {
             </div>
 
             {/* CR-80 Dimension Specification Banner */}
-            <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3.5 text-xs text-indigo-950 space-y-1">
-              <div className="flex items-center justify-between font-bold">
-                <span>Standard: ISO/IEC 7810 ID-1 (CR-80)</span>
-                <span className="font-mono text-indigo-700">85.60 mm &times; 53.98 mm</span>
+            <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 px-3.5 py-2.5 text-xs text-indigo-950 flex flex-wrap items-center justify-between gap-2">
+              <div className="font-bold">
+                ISO/IEC 7810 ID-1 (CR-80) &middot; 30 mil PVC &middot; 0 mm Edge Bleed (300 DPI)
               </div>
-              <p className="text-[11px] text-indigo-800/80">
-                Card stock: 30 mil (0.76 mm) PVC. Print driver will calibrate with 0 mm margins and 300 DPI resolution.
-              </p>
+              <span className="font-mono font-bold text-indigo-700 bg-white px-2 py-0.5 rounded border border-indigo-200">
+                85.60 mm &times; 53.98 mm
+              </span>
             </div>
 
-            {/* Print Preview Card */}
+            {/* Proportional Print Preview Queue */}
             <div className="space-y-2">
-              <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider">Print Preview Queue:</span>
-              <div className="rounded-xl border border-slate-200 bg-slate-100 p-4 flex flex-col items-center gap-3">
-                {(printSides === 'both' || printSides === 'front') && (
-                  <div className="shadow-md">
-                    <Cr80CardFace card={selectedCard} qrValue={qrString} side="front" />
-                  </div>
-                )}
-                {(printSides === 'both' || printSides === 'back') && (
-                  <div className="shadow-md">
-                    <Cr80CardFace card={selectedCard} qrValue={qrString} side="back" />
-                  </div>
-                )}
-                <p className="text-[10px] text-slate-500 text-center max-w-md">
-                  Actual CR80 size. In the print dialog choose <strong>Zebra ZC300 USB Card Printer</strong>, paper size CR80, and margins None. The barcode sits in the lower band so the card edge does not cut it.
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                  Print Preview Queue
+                </span>
+                <span className="text-[11px] font-semibold text-slate-500">
+                  {printSides === 'both' ? '2 Pages (Front + Back)' : '1 Page'} &middot;{' '}
+                  {ribbonType === 'ymcko' ? 'Full Color YMCKO' : 'Resin Monochrome K'}
+                </span>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-slate-100/90 p-4">
+                <div
+                  className={`grid gap-4 items-start justify-items-center ${
+                    printSides === 'both' ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'
+                  }`}
+                >
+                  {(printSides === 'both' || printSides === 'front') && (
+                    <div className="w-full max-w-[390px] space-y-1.5">
+                      <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                        <span>Page 1 &middot; Front Side (Obverse)</span>
+                        <span className="font-mono">85.6 &times; 53.98 mm</span>
+                      </div>
+                      <Cr80CardRenderer
+                        card={selectedCard}
+                        qrValue={qrString}
+                        side="front"
+                        ribbon={ribbonType}
+                        clinicName={clinicName}
+                        footerText={footerText}
+                        sizing="fluid"
+                        className="shadow-lg"
+                      />
+                    </div>
+                  )}
+
+                  {(printSides === 'both' || printSides === 'back') && (
+                    <div className="w-full max-w-[390px] space-y-1.5">
+                      <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                        <span>{printSides === 'both' ? 'Page 2' : 'Page 1'} &middot; Back Side (Reverse)</span>
+                        <span className="font-mono">85.6 &times; 53.98 mm</span>
+                      </div>
+                      <Cr80CardRenderer
+                        card={selectedCard}
+                        qrValue={qrString}
+                        side="back"
+                        ribbon={ribbonType}
+                        clinicName={clinicName}
+                        footerText={footerText}
+                        sizing="fluid"
+                        className="shadow-lg"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                <p className="mt-3 text-[10.5px] text-slate-500 text-center">
+                  Scaled proportionally to exact ISO CR-80 aspect ratio (1.586:1). Enable <strong>Background graphics</strong> &amp; set <strong>Margins: None</strong> in the browser print dialog.
                 </p>
               </div>
             </div>
 
             {/* Modal Actions */}
-            <div className="border-t border-slate-100 pt-3 flex items-center justify-end gap-2.5">
-              <button
-                type="button"
-                onClick={() => setShowPrintModal(false)}
-                className="rounded-lg bg-slate-100 hover:bg-slate-200 px-4 py-2 text-xs font-bold text-slate-700"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowPrintModal(false);
-                  setTimeout(() => handleTriggerPrint(), 300);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 px-5 py-2 text-xs font-bold text-white shadow-xs"
-              >
-                <span>🖨️</span>
-                <span>Send to Zebra Card Printer</span>
-              </button>
+            <div className="border-t border-slate-100 pt-3 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={exporting !== null}
+                  onClick={() => void handleDownloadPdf()}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 px-4 py-2 text-xs font-bold text-white shadow-xs disabled:opacity-50"
+                >
+                  <span>⬇</span>
+                  <span>
+                    {exporting === 'pdf'
+                      ? 'Building Exact PDF...'
+                      : printPreset === 'a4'
+                        ? 'Download A4 Trim PDF'
+                        : 'Download Print PDF (85.6×53.98 mm)'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  disabled={exporting !== null}
+                  onClick={() => void handleDownloadPngs()}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-bold text-slate-800 disabled:opacity-50"
+                >
+                  <span>🖼</span>
+                  <span>{exporting === 'png' ? 'Exporting PNGs...' : 'Download 600 DPI PNG'}</span>
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowPrintModal(false)}
+                  className="rounded-lg bg-slate-100 hover:bg-slate-200 px-4 py-2 text-xs font-bold text-slate-700"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void handleTriggerPrint().then(() => setShowPrintModal(false));
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 px-5 py-2 text-xs font-bold text-white shadow-xs"
+                >
+                  <span>🖨️</span>
+                  <span>{printPreset === 'a4' ? 'Print A4 Sheet' : 'Send to Zebra Card Printer'}</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -1657,39 +1886,131 @@ export function SmartCardClient() {
                 </div>
               </div>
 
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Cardholder Full Name</label>
-                <input
-                  type="text"
-                  value={newHolderName}
-                  onChange={(e) => setNewHolderName(e.target.value)}
-                  placeholder="e.g. Farah Mohammed Khan"
-                  required
-                  className="w-full rounded-lg border border-slate-300 p-2 font-medium"
-                />
-              </div>
-
-              {newHolderType === 'Patient Couple' && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Husband / Partner Name</label>
+                  <label className="block font-bold text-slate-700 mb-1">Cardholder Name (English)</label>
                   <input
                     type="text"
-                    value={newPartnerName}
-                    onChange={(e) => setNewPartnerName(e.target.value)}
-                    placeholder="e.g. Mohammed Shaikh"
+                    value={newHolderName}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setNewHolderName(val);
+                      setNewHolderNameHindi(transliterateToHindi(val));
+                    }}
+                    placeholder="e.g. Farah Mohammed Khan"
+                    required
                     className="w-full rounded-lg border border-slate-300 p-2 font-medium"
                   />
                 </div>
-              )}
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Cardholder Name (Hindi / हिंदी)</label>
+                  <input
+                    type="text"
+                    value={newHolderNameHindi}
+                    onChange={(e) => setNewHolderNameHindi(e.target.value)}
+                    placeholder="e.g. फ़राह मोहम्मद खान"
+                    className="w-full rounded-lg border border-slate-300 p-2 font-medium"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {newHolderType === 'Patient Couple' && (
+                  <>
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">Husband Name (English)</label>
+                      <input
+                        type="text"
+                        value={newPartnerName}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setNewPartnerName(val);
+                          setNewPartnerNameHindi(transliterateToHindi(val));
+                        }}
+                        placeholder="e.g. Mohammed Shaikh"
+                        className="w-full rounded-lg border border-slate-300 p-2 font-medium"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">Husband Name (Hindi)</label>
+                      <input
+                        type="text"
+                        value={newPartnerNameHindi}
+                        onChange={(e) => setNewPartnerNameHindi(e.target.value)}
+                        placeholder="e.g. मोहम्मद शेख"
+                        className="w-full rounded-lg border border-slate-300 p-2 font-medium"
+                      />
+                    </div>
+                  </>
+                )}
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">DOB</label>
+                  <input
+                    type="text"
+                    value={newDob}
+                    onChange={(e) => setNewDob(e.target.value)}
+                    placeholder="DD/MM/YYYY"
+                    className="w-full rounded-lg border border-slate-300 p-2 font-medium"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Patient Contact No.</label>
+                  <input
+                    type="text"
+                    value={newContactNo}
+                    onChange={(e) => setNewContactNo(e.target.value)}
+                    placeholder="+91 98204 51120"
+                    className="w-full rounded-lg border border-slate-300 p-2 font-medium"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Patient Address (Back Side)</label>
+                  <input
+                    type="text"
+                    value={newAddress}
+                    onChange={(e) => setNewAddress(e.target.value)}
+                    placeholder="Residential address"
+                    className="w-full rounded-lg border border-slate-300 p-2 font-medium"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Patient Photo (Optional)</label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) {
+                      setNewPhotoUrl('');
+                      return;
+                    }
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                      if (typeof reader.result === 'string') setNewPhotoUrl(reader.result);
+                    };
+                    reader.readAsDataURL(file);
+                  }}
+                  className="w-full rounded-lg border border-slate-300 p-1.5 text-xs"
+                />
+              </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Assigned RFID / NFC UID</label>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Tap Blank White RFID Card (Optional Now)
+                  </label>
                   <input
                     type="text"
                     value={newCardUid}
                     onChange={(e) => setNewCardUid(e.target.value)}
-                    required
+                    placeholder="Tap USB RFID reader or leave blank to tap before print"
                     className="w-full rounded-lg border border-slate-300 p-2 font-mono text-indigo-700 font-bold"
                   />
                 </div>
@@ -1757,7 +2078,7 @@ export function SmartCardClient() {
 
     </div>
 
-      {/* CR80 sheet for the Zebra ZC300. White stock, barcode in a reserved lower band. */}
+      {/* CR80 Print Output Container (supports direct Zebra CR-80 duplex AND A4 2-up trim sheet) */}
       <div id="cr80-print-container" className="hidden print:block">
         <style dangerouslySetInnerHTML={{
           __html: `
@@ -1765,29 +2086,46 @@ export function SmartCardClient() {
               size: 85.6mm 53.98mm;
               margin: 0;
             }
+            @page fertitrace-card-a4 {
+              size: A4 portrait;
+              margin: 15mm;
+            }
             @media print {
+              * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+              }
+              html, body {
+                margin: 0 !important;
+                padding: 0 !important;
+                height: auto !important;
+                background: #ffffff !important;
+              }
               body * { visibility: hidden !important; }
               #cr80-print-container, #cr80-print-container * { visibility: visible !important; }
               #cr80-print-container {
-                page: fertitrace-card;
-                position: absolute !important;
+                page: ${printPreset === 'a4' ? 'fertitrace-card-a4' : 'fertitrace-card'};
+                position: fixed !important;
                 left: 0 !important;
                 top: 0 !important;
-                width: 85.6mm !important;
+                width: ${printPreset === 'a4' ? '100%' : '85.6mm'} !important;
                 margin: 0 !important;
-                padding: 0 !important;
-                background: #fff !important;
+                padding: ${printPreset === 'a4' ? '10mm' : '0'} !important;
+                background: #ffffff !important;
+                display: ${printPreset === 'a4' ? 'flex' : 'block'} !important;
+                flex-direction: column !important;
+                align-items: center !important;
+                gap: ${printPreset === 'a4' ? '12mm' : '0'} !important;
               }
               .cr80-page {
                 width: 85.6mm !important;
                 height: 53.98mm !important;
                 margin: 0 !important;
                 overflow: hidden !important;
-                page-break-after: always !important;
-                break-after: page !important;
+                page-break-after: ${printPreset === 'a4' ? 'auto' : 'always'} !important;
+                break-after: ${printPreset === 'a4' ? 'auto' : 'page'} !important;
                 box-sizing: border-box !important;
-                background: #fff !important;
-                color: #111 !important;
+                border-radius: ${printPreset === 'a4' ? '3.18mm' : '0'} !important;
               }
               .cr80-page:last-child {
                 page-break-after: auto !important;
@@ -1797,10 +2135,32 @@ export function SmartCardClient() {
           `
         }} />
         {(printSides === 'both' || printSides === 'front') && (
-          <Cr80CardFace card={selectedCard} qrValue={qrString} side="front" />
+          <div className={`cr80-page ${printPreset === 'a4' ? 'border border-dashed border-slate-400 p-[2px]' : ''}`}>
+            <Cr80CardRenderer
+              card={selectedCard}
+              qrValue={qrString}
+              side="front"
+              ribbon={ribbonType}
+              clinicName={clinicName}
+              footerText={footerText}
+              sizing="physical"
+              className="rounded-none border-0 shadow-none"
+            />
+          </div>
         )}
         {(printSides === 'both' || printSides === 'back') && (
-          <Cr80CardFace card={selectedCard} qrValue={qrString} side="back" />
+          <div className={`cr80-page ${printPreset === 'a4' ? 'border border-dashed border-slate-400 p-[2px]' : ''}`}>
+            <Cr80CardRenderer
+              card={selectedCard}
+              qrValue={qrString}
+              side="back"
+              ribbon={ribbonType}
+              clinicName={clinicName}
+              footerText={footerText}
+              sizing="physical"
+              className="rounded-none border-0 shadow-none"
+            />
+          </div>
         )}
       </div>
     </>

@@ -1,4 +1,13 @@
-import { apiFetch } from '@/lib/api';
+import { API_URL, apiFetch } from '@/lib/api';
+import type {
+  IuiAnalysisData,
+  IuiFollicularStudyRow,
+  IuiFullRecord,
+  IuiHsaSourceOption,
+  IuiLookups,
+  OutcomeDrugItem,
+} from '@/lib/types/iui';
+import type { SpermLocationDetails, SpermIdOption } from '@/lib/services-server/sperm-id-location.service';
 
 export interface IuiListRow {
   IUIID: string;
@@ -21,14 +30,28 @@ export async function listIui(token: string, patId: number, satId: number): Prom
   return res.data || [];
 }
 
-export async function loadIuiOutcome(
+export async function getIuiLookups(token: string): Promise<IuiLookups> {
+  const res = await apiFetch<{ success: boolean; data: IuiLookups }>('/iui?action=lookups', {}, token);
+  return res.data;
+}
+
+export async function createBlankIui(token: string, patId: number, satId: number): Promise<IuiFullRecord> {
+  const res = await apiFetch<{ success: boolean; data: IuiFullRecord }>(
+    `/iui?action=blank&patId=${patId}&satId=${satId}`,
+    {},
+    token
+  );
+  return res.data;
+}
+
+export async function loadIuiFull(
   token: string,
   iuiId: string,
   iuiOId: number,
   patId: number,
   satId: number
-) {
-  const res = await apiFetch<{ success: boolean; data: Record<string, unknown> }>(
+): Promise<IuiFullRecord> {
+  const res = await apiFetch<{ success: boolean; data: IuiFullRecord }>(
     `/iui/${encodeURIComponent(iuiId)}?patId=${patId}&satId=${satId}&iuiOId=${iuiOId}`,
     {},
     token
@@ -36,12 +59,149 @@ export async function loadIuiOutcome(
   return res.data;
 }
 
-export async function saveIui(token: string, payload: Record<string, unknown>) {
-  return apiFetch<{ success: boolean; message: string; data: unknown }>(
+export async function getIuiSpermLocations(
+  token: string,
+  params: {
+    spermIdText: string;
+    semenType: string;
+    patId: number;
+    satId: number;
+    currentIuiId?: string;
+    excludeFreezingId?: string;
+  }
+): Promise<SpermIdOption[]> {
+  const qs = new URLSearchParams({
+    action: 'sperm-locations',
+    spermIdText: params.spermIdText,
+    semenType: params.semenType,
+    patId: String(params.patId),
+    satId: String(params.satId),
+    currentIuiId: params.currentIuiId || '',
+    excludeFreezingId: params.excludeFreezingId || '',
+  });
+  const res = await apiFetch<{ success: boolean; data: SpermIdOption[] }>(`/iui?${qs.toString()}`, {}, token);
+  return res.data || [];
+}
+
+export async function getIuiLocationDetails(
+  token: string,
+  id: string,
+  spermType: string
+): Promise<{ details: SpermLocationDetails | null; frozenDate: string }> {
+  const qs = new URLSearchParams({
+    action: 'location-details',
+    id,
+    spermType,
+  });
+  const res = await apiFetch<{
+    success: boolean;
+    data: { details: SpermLocationDetails | null; frozenDate: string };
+  }>(`/iui?${qs.toString()}`, {}, token);
+  return res.data;
+}
+
+export async function getIuiHsaSources(
+  token: string,
+  patId: number,
+  satId: number,
+  excludeIuiId = ''
+): Promise<IuiHsaSourceOption[]> {
+  const qs = new URLSearchParams({
+    action: 'hsa-sources',
+    patId: String(patId),
+    satId: String(satId),
+    excludeIuiId,
+  });
+  const res = await apiFetch<{ success: boolean; data: IuiHsaSourceOption[] }>(`/iui?${qs.toString()}`, {}, token);
+  return res.data || [];
+}
+
+export async function saveIuiFull(
+  token: string,
+  mode: 'insert' | 'update' | 'delete',
+  record: IuiFullRecord
+) {
+  return apiFetch<{ success: boolean; message: string; data: { iuiId: string } }>(
     '/iui',
+    { method: 'POST', body: JSON.stringify({ mode, record }) },
+    token
+  );
+}
+
+export async function saveIuiAnalysisModal(
+  token: string,
+  payload: {
+    iuiId: string;
+    iuiIdOff: string;
+    iuiDate: string;
+    patId: number;
+    satId: number;
+    isSecond: boolean;
+    analysis: IuiAnalysisData;
+  }
+) {
+  return apiFetch<{ success: boolean; message: string }>(
+    '/iui?action=save-analysis',
     { method: 'POST', body: JSON.stringify(payload) },
     token
   );
+}
+
+export async function deleteIuiFollicleRow(
+  token: string,
+  payload: {
+    patId: number;
+    satId: number;
+    iuiId: string;
+    iuiIdOff: string;
+    row: IuiFollicularStudyRow;
+  }
+) {
+  return apiFetch<{ success: boolean; message: string }>(
+    '/iui?action=delete-follicle',
+    { method: 'POST', body: JSON.stringify(payload) },
+    token
+  );
+}
+
+export async function uploadIuiMicroImage(
+  token: string,
+  file: File,
+  meta: { prefix: string; patId: number; iuiId: string }
+): Promise<{ fileName: string; url: string }> {
+  const fd = new FormData();
+  fd.append('file', file);
+  fd.append('prefix', meta.prefix);
+  fd.append('patId', String(meta.patId));
+  fd.append('iuiId', meta.iuiId || 'new');
+  const res = await fetch(`${API_URL}/iui?action=upload-micro`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    body: fd,
+  });
+  const json = await res.json();
+  if (!res.ok || !json.success) {
+    throw new Error(json.message || 'Image upload failed.');
+  }
+  return json.data;
+}
+
+export async function listOutcomeDrugs(token: string): Promise<OutcomeDrugItem[]> {
+  const res = await apiFetch<{ success: boolean; data: OutcomeDrugItem[] }>('/iui?action=drugs', {}, token);
+  return res.data || [];
+}
+
+export async function saveOutcomeDrug(
+  token: string,
+  drugAction: 'insert' | 'update' | 'delete',
+  item: Partial<OutcomeDrugItem>
+): Promise<OutcomeDrugItem[]> {
+  const res = await apiFetch<{ success: boolean; data: OutcomeDrugItem[] }>(
+    '/iui?action=save-drug',
+    { method: 'POST', body: JSON.stringify({ drugAction, item }) },
+    token
+  );
+  return res.data || [];
 }
 
 export async function unlockIui(
@@ -50,6 +210,17 @@ export async function unlockIui(
 ) {
   return apiFetch<{ success: boolean; message: string }>(
     '/iui?action=unlock',
+    { method: 'POST', body: JSON.stringify(payload) },
+    token
+  );
+}
+
+export async function lockIui(
+  token: string,
+  payload: { patId: number; cycleId: string; patName?: string }
+) {
+  return apiFetch<{ success: boolean; message: string }>(
+    '/iui?action=lock',
     { method: 'POST', body: JSON.stringify(payload) },
     token
   );
@@ -127,6 +298,7 @@ export const PROTOCOL_OPTIONS = [
 export interface EmbryoRow {
   etEdId?: number;
   btBdId?: number;
+  donPatId?: number;
   source?: string;
   celler?: number;
   grade?: number;

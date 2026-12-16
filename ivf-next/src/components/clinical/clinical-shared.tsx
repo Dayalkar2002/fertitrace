@@ -34,8 +34,8 @@ export function PatientRequired({ children }: { children: ReactNode }) {
 
 export function ModuleCard({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="module-card rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-      <h1 className="mb-4 text-2xl font-bold text-slate-800">{title}</h1>
+    <div className="module-card rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4 shadow-sm">
+      <h1 className="mb-2.5 text-lg font-bold text-slate-800">{title}</h1>
       {children}
     </div>
   );

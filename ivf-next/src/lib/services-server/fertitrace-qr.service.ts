@@ -41,79 +41,52 @@ FERTITRACE_CONSUMABLES.forEach((c) => {
   });
 });
 
-// Seed sample QR records to match test cases
-const sampleQr1 = encodeFertiTraceQR({
-  clinicId: 'CL001',
-  caseId: 'CASE26001234',
-  cycleId: 'CY2600456',
-  specimenId: 'SP000789',
-  specimenType: 'OOCYTE',
-  containerType: 'DISH',
-  unitNo: '01',
-  createdAt: '20260908T0835',
-  signature: 'SIG12345',
-});
-MEMORY_QR_STORE.set('SP000789', {
-  qrId: 'FT-QR-1001',
-  qrString: sampleQr1,
-  systemCode: 'FT',
-  qrVersion: 'V1',
-  clinicId: 'CL001',
-  patientId: 101,
-  patientName: 'Farah Mohammed Khan',
-  patientUhid: 'UHID-2026-904',
-  caseId: 'CASE26001234',
-  cycleId: 'CY2600456',
-  specimenId: 'SP000789',
-  specimenType: 'OOCYTE',
-  containerType: '07',
-  containerUnitNo: '01',
-  procedureName: 'IVF CYCLE',
-  compactCode: '56106030820IVF',
-  labelSize: 'B',
-  checksum: 'SIG12345',
-  status: 'IN_PROCESS',
-  isPreassigned: false,
-  createdBy: 'Dr. Sachin Kadam',
-  createdAt: new Date().toISOString(),
-});
-
-const sampleStrawCode = '56101041220BA52C9GOBLVERDVIBLSTBR';
-MEMORY_QR_STORE.set('SP000790', {
-  qrId: 'FT-QR-1002',
-  qrString: encodeFertiTraceQR({
-    clinicId: 'CL001',
-    caseId: 'CASE26001234',
-    cycleId: 'CY2600456',
-    specimenId: 'SP000790',
-    specimenType: 'EMBRYO',
-    containerType: '12',
-    unitNo: '01',
-    createdAt: '20261204T1446',
-    signature: 'SIG12345',
-  }),
-  systemCode: 'FT',
-  qrVersion: 'V1',
-  clinicId: 'CL001',
-  patientId: 101,
-  patientName: 'Farah Mohammed Khan',
-  patientUhid: 'UHID-2026-904',
-  caseId: 'CASE26001234',
-  cycleId: 'CY2600456',
-  specimenId: 'SP000790',
-  specimenType: 'EMBRYO',
-  containerType: '12',
-  containerUnitNo: '01',
-  procedureName: 'EMBRYO FREEZING',
-  compactCode: sampleStrawCode,
-  labelSize: 'C',
-  storageLocation: 'CC-BA52 / C-9 / GO-BLUE / VE-RED / VI-BLACK / ST-BROWN',
-  checksum: 'SIG12345',
-  status: 'CRYOPRESERVED',
-  isPreassigned: false,
-  createdBy: 'Dr. Sachin Kadam',
-  createdAt: new Date().toISOString(),
-});
+// Seed nothing statically — all QR records come dynamically from SQL Server / user generation.
+let qrRecordsTableEnsured = false;
+async function ensureQrRecordsTable(): Promise<void> {
+  if (!isDbConfigured() || qrRecordsTableEnsured) return;
+  try {
+    const pool = await getPool();
+    await pool.request().query(`
+      IF OBJECT_ID(N'dbo.FertiTrace_QR_Records', N'U') IS NULL
+      BEGIN
+        CREATE TABLE dbo.FertiTrace_QR_Records (
+          QrId NVARCHAR(60) NOT NULL PRIMARY KEY,
+          QrString NVARCHAR(500) NOT NULL,
+          SystemCode NVARCHAR(16) NOT NULL DEFAULT 'FT',
+          QrVersion NVARCHAR(16) NOT NULL DEFAULT 'V1',
+          ClinicId NVARCHAR(40) NOT NULL DEFAULT 'CL001',
+          PatientId INT NULL,
+          PatientName NVARCHAR(160) NULL,
+          PatientUhid NVARCHAR(80) NULL,
+          CaseId NVARCHAR(80) NOT NULL,
+          CycleId NVARCHAR(80) NOT NULL,
+          SpecimenId NVARCHAR(80) NOT NULL,
+          SpecimenType NVARCHAR(40) NOT NULL,
+          ContainerType NVARCHAR(60) NOT NULL,
+          ContainerName NVARCHAR(120) NULL,
+          ContainerUnitNo NVARCHAR(20) NOT NULL DEFAULT '01',
+          ProcedureName NVARCHAR(120) NULL,
+          CompactCode NVARCHAR(120) NOT NULL,
+          LabelSize NVARCHAR(16) NOT NULL DEFAULT 'B',
+          StorageLocation NVARCHAR(240) NULL,
+          Checksum NVARCHAR(60) NOT NULL,
+          Status NVARCHAR(40) NOT NULL DEFAULT 'ACTIVE',
+          IsPreassigned BIT NOT NULL DEFAULT 0,
+          PreassignedVendorCode NVARCHAR(120) NULL,
+          Copies INT NOT NULL DEFAULT 1,
+          CreatedBy NVARCHAR(120) NULL,
+          Notes NVARCHAR(500) NULL,
+          CreatedAt DATETIME NOT NULL DEFAULT GETDATE(),
+          UpdatedAt DATETIME NOT NULL DEFAULT GETDATE()
+        );
+      END
+    `);
+    qrRecordsTableEnsured = true;
+  } catch (err) {
+    console.warn('Could not auto-ensure FertiTrace_QR_Records:', err);
+  }
+}
 
 /**
  * Generate a unique Specimen ID: SP + 6 digits (e.g. SP000842)
@@ -213,21 +186,26 @@ export async function createAndRegisterQR(params: {
   // Persist to database if configured
   if (isDbConfigured()) {
     try {
+      await ensureQrRecordsTable();
       const pool = await getPool();
       const containerDef = FERTITRACE_CONSUMABLES.find((c) => c.code === itemCode);
       const containerName = containerDef ? containerDef.name : params.containerType;
 
-      // 1. Deduct Stock in Real-time from DB
-      await pool.request()
-        .input('Code', itemCode)
-        .input('Copies', copiesCount)
-        .query(`
-          UPDATE FertiTrace_Consumable_Stock
-          SET StockOnHand = CASE WHEN StockOnHand >= @Copies THEN StockOnHand - @Copies ELSE 0 END,
-              AllocatedCount = AllocatedCount + @Copies,
-              UpdatedAt = GETDATE()
-          WHERE Code = @Code
-        `);
+      // 1. Deduct Stock in Real-time from DB if table exists (non-blocking)
+      try {
+        await pool.request()
+          .input('Code', itemCode)
+          .input('Copies', copiesCount)
+          .query(`
+            UPDATE FertiTrace_Consumable_Stock
+            SET StockOnHand = CASE WHEN StockOnHand >= @Copies THEN StockOnHand - @Copies ELSE 0 END,
+                AllocatedCount = AllocatedCount + @Copies,
+                UpdatedAt = GETDATE()
+            WHERE Code = @Code
+          `);
+      } catch {
+        // Consumable stock table is optional
+      }
 
       // 2. Insert Record into FertiTrace_QR_Records in DB
       await pool.request()
@@ -542,21 +520,26 @@ export async function allotPreassignedLabel(params: {
   // Persist to database if configured
   if (isDbConfigured()) {
     try {
+      await ensureQrRecordsTable();
       const pool = await getPool();
       const containerDef = FERTITRACE_CONSUMABLES.find((c) => c.code === itemCode);
       const containerName = containerDef ? containerDef.name : params.containerType;
 
-      // 1. Deduct Stock in DB
-      await pool.request()
-        .input('Code', itemCode)
-        .input('Copies', 1)
-        .query(`
-          UPDATE FertiTrace_Consumable_Stock
-          SET StockOnHand = CASE WHEN StockOnHand >= @Copies THEN StockOnHand - @Copies ELSE 0 END,
-              AllocatedCount = AllocatedCount + @Copies,
-              UpdatedAt = GETDATE()
-          WHERE Code = @Code
-        `);
+      // 1. Deduct Stock in DB if table exists (non-blocking)
+      try {
+        await pool.request()
+          .input('Code', itemCode)
+          .input('Copies', 1)
+          .query(`
+            UPDATE FertiTrace_Consumable_Stock
+            SET StockOnHand = CASE WHEN StockOnHand >= @Copies THEN StockOnHand - @Copies ELSE 0 END,
+                AllocatedCount = AllocatedCount + @Copies,
+                UpdatedAt = GETDATE()
+            WHERE Code = @Code
+          `);
+      } catch {
+        // Consumable stock table is optional
+      }
 
       // 2. Insert into FertiTrace_QR_Records
       await pool.request()
@@ -755,6 +738,7 @@ export async function listTraceabilityAuditLogs(specimenId?: string): Promise<Fe
 export async function listQRHistory(limit: number = 50): Promise<FertiTraceQRRecord[]> {
   if (isDbConfigured()) {
     try {
+      await ensureQrRecordsTable();
       const pool = await getPool();
       const res = await pool.request()
         .input('Limit', limit)
@@ -788,7 +772,7 @@ export async function listQRHistory(limit: number = 50): Promise<FertiTraceQRRec
           FROM FertiTrace_QR_Records
           ORDER BY CreatedAt DESC
         `);
-      if (res.recordset && res.recordset.length > 0) {
+      if (res.recordset) {
         return res.recordset.map((r: Record<string, unknown>) => ({
           qrId: String(r.qrId),
           qrString: String(r.qrString),
