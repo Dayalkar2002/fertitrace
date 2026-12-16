@@ -1,4 +1,22 @@
+import fs from 'fs';
+import path from 'path';
 import type { ConsentClinicProfile } from '@/lib/services-server/consent.service';
+
+/**
+ * Resolves the root folder containing consent form templates (IVF/ and IUI/).
+ * Prefers CONSENT_FORMS_ROOT env override, then bundled data/ConsentForms, then legacy D:\smart\ConsentForms.
+ */
+export function consentFormsRoot(): string {
+  const envRoot = process.env.CONSENT_FORMS_ROOT?.trim();
+  if (envRoot) return envRoot;
+
+  const candidates = [
+    path.join(process.cwd(), 'data', 'ConsentForms'),
+    path.join(process.cwd(), 'ivf-next', 'data', 'ConsentForms'),
+    'D:\\smart\\ConsentForms',
+  ];
+  return candidates.find((candidate) => fs.existsSync(candidate)) || candidates[0];
+}
 
 export interface ConsentFillFields {
   patientName: string;

@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { consentFormsRoot } from '@/lib/consent/xml-helpers';
 import { isDbConfigured } from '@/lib/db/pool';
 import { executeDRL, executeText, buildParams } from '@/lib/db/spExecutor';
 import * as patientService from './patient.service';
@@ -431,12 +432,8 @@ function inferIvfPresetId(cat: string): string {
   return '1';
 }
 
-function consentRoot(): string {
-  return process.env.CONSENT_FORMS_ROOT || 'D:\\smart\\ConsentForms';
-}
-
 function addIfExists(list: string[], relPath: string) {
-  const full = path.join(consentRoot(), relPath.replace(/\//g, path.sep));
+  const full = path.join(consentFormsRoot(), relPath.replace(/\//g, path.sep));
   if (fs.existsSync(full) && !list.includes(relPath)) list.push(relPath);
 }
 
