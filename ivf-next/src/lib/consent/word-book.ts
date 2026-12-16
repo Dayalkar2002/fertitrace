@@ -5,7 +5,7 @@ import path from 'path';
 import JSZip from 'jszip';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { clinicProfile, type ConsentClinicProfile } from '@/lib/services-server/consent.service';
-import { type ConsentFillFields, escapeXml } from './xml-helpers';
+import { type ConsentFillFields, consentFormsRoot, escapeXml } from './xml-helpers';
 import { applyEllipsisAndBlankFills } from './ellipsis-fill';
 import {
   applyForm6Fills,
@@ -69,9 +69,7 @@ const PRESETS = [
   { id: '11', title: 'Donor Oocyte Thaw + Husband Sample + ET Recipient', art: '6,8', icmr: 'I', pcpndt: 'D', misc: 'Thaw Sheet' },
 ];
 
-export function consentFormsRoot() {
-  return process.env.CONSENT_FORMS_ROOT || 'D:\\smart\\ConsentForms';
-}
+export { consentFormsRoot };
 
 function isConsentFile(filePath: string) {
   const base = path.basename(filePath);
