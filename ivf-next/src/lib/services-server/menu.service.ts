@@ -5,8 +5,13 @@ export type { LeftMenuSubItem, LeftMenuItem, TopMenuItem } from '@/lib/nav-confi
 import { DEFAULT_LEFT_MENUS, DEFAULT_TOP_MENUS, LeftMenuItem, TopMenuItem } from '@/lib/nav-config';
 export { DEFAULT_LEFT_MENUS, DEFAULT_TOP_MENUS };
 
+let menuTablesUnavailable = false;
+let cachedLeftMenus: LeftMenuItem[] | null = null;
+const cachedTopMenus = new Map<boolean, TopMenuItem[]>();
+
 export async function getLeftMenuItems(): Promise<LeftMenuItem[]> {
-  if (isDbConfigured()) {
+  if (cachedLeftMenus) return cachedLeftMenus;
+  if (isDbConfigured() && !menuTablesUnavailable) {
     try {
       const rows = await executeText<Record<string, unknown>>(`
         SELECT NodeId, NodeName, Label, Route, Icon, ParentNodeId, OrderIndex, IsActive, BadgeText
@@ -61,13 +66,15 @@ export async function getLeftMenuItems(): Promise<LeftMenuItem[]> {
             const fallback = DEFAULT_LEFT_MENUS.find((row) => row.nodeName === 'communication');
             return fallback?.subModules ? { ...item, subModules: fallback.subModules } : item;
           });
-        return hideConsentMenu(ensureMediaMenu(ensureCycleCreationMenu(patched)));
+        cachedLeftMenus = orderWorkflowMenus(ensureMediaMenu(ensureIuiMenu(ensureCycleCreationMenu(patched))));
+        return cachedLeftMenus;
       }
-    } catch (err) {
-      console.warn('[MenuService] DB fetch failed for Left Menu, using fallback:', err);
+    } catch {
+      menuTablesUnavailable = true;
     }
   }
-  return hideConsentMenu(ensureMediaMenu(DEFAULT_LEFT_MENUS));
+  cachedLeftMenus = orderWorkflowMenus(ensureMediaMenu(DEFAULT_LEFT_MENUS));
+  return cachedLeftMenus;
 }
 
 function ensureMediaMenu(items: LeftMenuItem[]): LeftMenuItem[] {
@@ -83,6 +90,19 @@ function ensureMediaMenu(items: LeftMenuItem[]): LeftMenuItem[] {
   return [...items.slice(0, oocyteIndex + 1), mediaItem, ...items.slice(oocyteIndex + 1)];
 }
 
+function ensureIuiMenu(items: LeftMenuItem[]): LeftMenuItem[] {
+  if (items.some((item) => item.nodeName === 'iui_module' || item.route === '/iui')) {
+    return items;
+  }
+  const iuiItem = DEFAULT_LEFT_MENUS.find((item) => item.nodeName === 'iui_module');
+  if (!iuiItem) return items;
+  const retrievalIndex = items.findIndex(
+    (item) => item.nodeName === 'cycle_management' || item.route === '/cycle/entry'
+  );
+  if (retrievalIndex < 0) return [...items, iuiItem];
+  return [...items.slice(0, retrievalIndex + 1), iuiItem, ...items.slice(retrievalIndex + 1)];
+}
+
 function ensureCycleCreationMenu(items: LeftMenuItem[]): LeftMenuItem[] {
   if (items.some((item) => item.nodeName === 'cycle_creation' || item.route === '/cycle/creation')) {
     return items;
@@ -96,12 +116,36 @@ function ensureCycleCreationMenu(items: LeftMenuItem[]): LeftMenuItem[] {
   return [...items.slice(0, retrievalIndex), creation, ...items.slice(retrievalIndex)];
 }
 
-function hideConsentMenu(items: LeftMenuItem[]): LeftMenuItem[] {
-  return items.filter((item) => item.nodeName !== 'consent_forms' && item.route !== '/consent');
+function orderWorkflowMenus(items: LeftMenuItem[]): LeftMenuItem[] {
+  const getDefault = (nodeName: string) => DEFAULT_LEFT_MENUS.find((d) => d.nodeName === nodeName);
+
+  const byKey = new Map<string, LeftMenuItem>();
+  for (const item of items) {
+    byKey.set(item.route, item);
+  }
+
+  const etItem = byKey.get('/et') || getDefault('et_module');
+  const btItem = byKey.get('/bt') || getDefault('bt_module');
+  const consentItem = byKey.get('/consent') || getDefault('consent_forms');
+  const reportItem = byKey.get('/reports') || getDefault('reports_analytics');
+  const commItem = byKey.get('/communication') || getDefault('communication');
+
+  const managedRoutes = new Set(['/et', '/bt', '/consent', '/reports', '/communication']);
+  const rest = items.filter((item) => !managedRoutes.has(item.route));
+  const oocyteIdx = rest.findIndex(
+    (item) => item.nodeName === 'oocyte_management' || item.route === '/oocyte-embryo'
+  );
+  const tailSequence = [etItem, btItem, consentItem, reportItem, commItem].filter(
+    (x): x is LeftMenuItem => Boolean(x)
+  );
+  if (oocyteIdx < 0) return [...rest, ...tailSequence];
+  return [...rest.slice(0, oocyteIdx + 1), ...tailSequence, ...rest.slice(oocyteIdx + 1)];
 }
 
 export async function getTopMenuItems(onlyActive = true): Promise<TopMenuItem[]> {
-  if (isDbConfigured()) {
+  const cached = cachedTopMenus.get(onlyActive);
+  if (cached) return cached;
+  if (isDbConfigured() && !menuTablesUnavailable) {
     try {
       const sqlQuery = onlyActive
         ? `SELECT TopMenuId, NodeName, Label, Route, Icon, OrderIndex, IsActive, RequiresBarcode FROM AppMenuTop WHERE IsActive = 1 ORDER BY OrderIndex ASC`
@@ -110,26 +154,28 @@ export async function getTopMenuItems(onlyActive = true): Promise<TopMenuItem[]>
       const rows = await executeText<Record<string, unknown>>(sqlQuery);
 
       if (rows.recordset && rows.recordset.length > 0) {
-        return rows.recordset
-          .map((r) => {
-            const nodeName = String(r.NodeName);
-            return {
-              topMenuId: Number(r.TopMenuId),
-              nodeName,
-              label: String(r.Label),
-              route: nodeName === 'cycle_barcode' ? '/cycle/creation' : String(r.Route),
-              icon: r.Icon ? String(r.Icon) : undefined,
-              orderIndex: Number(r.OrderIndex || 0),
-              isActive: Boolean(r.IsActive),
-              requiresBarcode: Boolean(r.RequiresBarcode),
-            };
-          })
-          .filter((item) => item.nodeName !== 'consent_forms' && item.route !== '/consent');
+        const res = rows.recordset.map((r) => {
+          const nodeName = String(r.NodeName);
+          return {
+            topMenuId: Number(r.TopMenuId),
+            nodeName,
+            label: String(r.Label),
+            route: nodeName === 'cycle_barcode' ? '/cycle/creation' : String(r.Route),
+            icon: r.Icon ? String(r.Icon) : undefined,
+            orderIndex: Number(r.OrderIndex || 0),
+            isActive: Boolean(r.IsActive),
+            requiresBarcode: Boolean(r.RequiresBarcode),
+          };
+        });
+        cachedTopMenus.set(onlyActive, res);
+        return res;
       }
-    } catch (err) {
-      console.warn('[MenuService] DB fetch failed for Top Menu, using fallback:', err);
+    } catch {
+      menuTablesUnavailable = true;
     }
   }
 
-  return onlyActive ? DEFAULT_TOP_MENUS.filter((m) => m.isActive) : DEFAULT_TOP_MENUS;
+  const fallback = onlyActive ? DEFAULT_TOP_MENUS.filter((m) => m.isActive) : DEFAULT_TOP_MENUS;
+  cachedTopMenus.set(onlyActive, fallback);
+  return fallback;
 }

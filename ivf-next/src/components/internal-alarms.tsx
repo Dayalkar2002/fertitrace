@@ -85,124 +85,121 @@ export function InternalAlarms() {
   }
 
   return (
-    <div className="space-y-5 text-slate-800">
+    <div className="space-y-2.5 text-slate-800">
       {toast && (
-        <div className="fixed top-20 right-6 z-50 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs font-semibold text-slate-800 shadow-xl">
+        <div className="fixed top-20 right-6 z-50 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 shadow-xl">
           {toast}
         </div>
       )}
 
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-lg font-bold tracking-tight text-slate-900 uppercase">Internal Alarms</h1>
-          <p className="mt-1 max-w-2xl text-xs text-slate-500">
-            Fertitrace raises the event. SMART IVF applies SMS / WhatsApp / Email rules from the alarm master.
-            External messages go only to the duty number, not the patient.
-          </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-baseline gap-2">
+          <h1 className="text-sm font-bold tracking-tight text-slate-900 uppercase">Internal Alarms</h1>
+          <span className="text-[11px] text-slate-500">
+            Events routed via SMART IVF rules to duty number.
+          </span>
         </div>
         <button
           type="button"
           onClick={() => setShowMaster((v) => !v)}
-          className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
         >
           {showMaster ? 'Hide master' : 'View 50-event master'}
         </button>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="rounded-2xl border border-rose-200 bg-white p-4">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Open critical</div>
-          <div className="mt-1 text-2xl font-bold text-rose-600">{openCritical}</div>
+      <div className="grid grid-cols-3 gap-2.5">
+        <div className="flex items-center justify-between rounded-xl border border-rose-200 bg-white px-3 py-2">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Open critical</span>
+          <span className="text-lg font-bold text-rose-600">{openCritical}</span>
         </div>
-        <div className="rounded-2xl border border-amber-200 bg-white p-4">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Open warnings</div>
-          <div className="mt-1 text-2xl font-bold text-amber-600">{openWarnings}</div>
+        <div className="flex items-center justify-between rounded-xl border border-amber-200 bg-white px-3 py-2">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Open warnings</span>
+          <span className="text-lg font-bold text-amber-600">{openWarnings}</span>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">SMART retry queue</div>
-          <div className="mt-1 text-2xl font-bold text-slate-900">{queued}</div>
+        <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">SMART retry queue</span>
+          <span className="text-lg font-bold text-slate-900">{queued}</span>
         </div>
       </div>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-4">
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="text-xs font-medium text-slate-600">
-            Test raise
-            <select
-              value={testEventId}
-              onChange={(e) => setTestEventId(e.target.value)}
-              className="mt-1 block h-10 min-w-[280px] rounded-xl border border-slate-200 px-3 text-xs"
-            >
-              {ALARM_MASTER.map((row) => (
-                <option key={row.eventId} value={row.eventId}>
-                  {row.eventId} — {row.title}
-                </option>
-              ))}
-            </select>
-          </label>
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-medium text-slate-600">Test raise:</span>
+          <select
+            value={testEventId}
+            onChange={(e) => setTestEventId(e.target.value)}
+            className="h-8 min-w-[240px] rounded-lg border border-slate-200 px-2.5 text-xs"
+          >
+            {ALARM_MASTER.map((row) => (
+              <option key={row.eventId} value={row.eventId}>
+                {row.eventId} — {row.title}
+              </option>
+            ))}
+          </select>
           <button
             type="button"
             disabled={raising}
             onClick={() => void handleRaiseTest()}
-            className="h-10 rounded-xl bg-[#e11d48] px-4 text-xs font-bold uppercase text-white disabled:opacity-60"
+            className="h-8 rounded-lg bg-[#e11d48] px-3 text-[11px] font-bold uppercase text-white disabled:opacity-60"
           >
             {raising ? 'Raising…' : 'Raise event'}
           </button>
         </div>
+
+        <div className="flex flex-wrap gap-1.5">
+          {(['All', 'Critical', 'Warning', 'Informational'] as const).map((item) => (
+            <button
+              key={item}
+              type="button"
+              onClick={() => setFilter(item)}
+              className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                filter === item ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-600'
+              }`}
+            >
+              {item}
+            </button>
+          ))}
+        </div>
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        {(['All', 'Critical', 'Warning', 'Informational'] as const).map((item) => (
-          <button
-            key={item}
-            type="button"
-            onClick={() => setFilter(item)}
-            className={`rounded-full border px-3 py-1 text-xs font-semibold ${
-              filter === item ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-600'
-            }`}
-          >
-            {item}
-          </button>
-        ))}
-      </div>
-
-      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
-        <table className="w-full min-w-[980px] text-left text-xs">
-          <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+        <table className="w-full text-left text-xs">
+          <thead className="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500">
             <tr>
-              <th className="px-4 py-3">Time</th>
-              <th className="px-4 py-3">Event</th>
-              <th className="px-4 py-3">Severity</th>
-              <th className="px-4 py-3">Source / Sample</th>
-              <th className="px-4 py-3">SMART</th>
-              <th className="px-4 py-3">SMS / WA / Email</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3">Action</th>
+              <th className="px-2.5 py-2">Time</th>
+              <th className="px-2.5 py-2">Event</th>
+              <th className="px-2.5 py-2">Severity</th>
+              <th className="px-2.5 py-2">Source / Sample</th>
+              <th className="px-2.5 py-2">SMART</th>
+              <th className="px-2.5 py-2">SMS / WA / Email</th>
+              <th className="px-2.5 py-2">Status</th>
+              <th className="px-2.5 py-2">Action</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {visible.map((row) => (
               <tr key={row.id} className="hover:bg-slate-50/70">
-                <td className="px-4 py-3 text-slate-600">{row.dateTime}</td>
-                <td className="px-4 py-3">
+                <td className="px-2.5 py-1.5 text-slate-600">{row.dateTime}</td>
+                <td className="px-2.5 py-1.5">
                   <div className="font-bold text-slate-900">{row.eventId}</div>
-                  <div className="text-slate-500">{row.title}</div>
+                  <div className="text-[11px] text-slate-500">{row.title}</div>
                 </td>
-                <td className="px-4 py-3">
-                  <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-bold ${severityClass(row.severity)}`}>
+                <td className="px-2.5 py-1.5">
+                  <span className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-bold ${severityClass(row.severity)}`}>
                     {row.severity}
                   </span>
                 </td>
-                <td className="px-4 py-3 text-slate-600">
+                <td className="px-2.5 py-1.5 text-slate-600">
                   <div>{row.source}</div>
-                  <div className="font-mono text-[11px]">{row.sampleId || row.patientId || '—'}</div>
+                  <div className="font-mono text-[10px]">{row.sampleId || row.patientId || '—'}</div>
                 </td>
-                <td className="px-4 py-3 capitalize text-slate-700">{row.smartForwardStatus}</td>
-                <td className="px-4 py-3 text-slate-600">
+                <td className="px-2.5 py-1.5 capitalize text-slate-700">{row.smartForwardStatus}</td>
+                <td className="px-2.5 py-1.5 text-slate-600">
                   {row.externalSms ? 'SMS' : '—'} / {row.externalWhatsApp ? 'WA' : '—'} / {row.emailAudit ? 'Audit' : '—'}
                 </td>
-                <td className="px-4 py-3 font-semibold text-slate-800">{row.status}</td>
-                <td className="px-4 py-3">
+                <td className="px-2.5 py-1.5 font-semibold text-slate-800">{row.status}</td>
+                <td className="px-2.5 py-1.5">
                   <div className="flex gap-2">
                     <button type="button" onClick={() => setSelected(row)} className="font-semibold text-[#6345A6]">
                       Details

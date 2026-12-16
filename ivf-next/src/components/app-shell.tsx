@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useSearchParams } from 'next/navigation';
-import { Suspense, ReactNode, useEffect, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, ReactNode, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/contexts/auth-context';
 import { usePatient } from '@/contexts/patient-context';
 import { PatientContextBar } from '@/components/patient-context-bar';
@@ -23,7 +23,20 @@ import {
 import { LeftMenuItem, DEFAULT_LEFT_MENUS, TOP_NAV_MENUS } from '@/lib/nav-config';
 
 function withScanValidate(items: LeftMenuItem[]): LeftMenuItem[] {
-  if (items.some((item) => item.route === '/scan-validate')) return items;
+  const next = [...items];
+  const getDef = (route: string) => DEFAULT_LEFT_MENUS.find((d) => d.route === route);
+  const managedRoutes = ['/et', '/bt', '/consent', '/reports', '/communication'];
+  const presentManaged = managedRoutes
+    .map((r) => next.find((item) => item.route === r) || getDef(r))
+    .filter((x): x is LeftMenuItem => Boolean(x));
+  const cleaned = next.filter((item) => !managedRoutes.includes(item.route));
+  const oocyteIdx = cleaned.findIndex((item) => item.route === '/oocyte-embryo');
+  if (oocyteIdx >= 0) {
+    cleaned.splice(oocyteIdx + 1, 0, ...presentManaged);
+  } else {
+    cleaned.push(...presentManaged);
+  }
+  if (cleaned.some((item) => item.route === '/scan-validate')) return cleaned;
   const scan: LeftMenuItem = {
     nodeId: 19,
     nodeName: 'scan_validate',
@@ -33,15 +46,53 @@ function withScanValidate(items: LeftMenuItem[]): LeftMenuItem[] {
     orderIndex: 16,
     isActive: true,
   };
-  const index = items.findIndex((item) => item.route === '/label-printing' || item.route === '/smartcard');
-  if (index < 0) return [...items, scan];
-  const next = [...items];
-  next.splice(index + 1, 0, scan);
-  return next;
+  const index = cleaned.findIndex((item) => item.route === '/label-printing' || item.route === '/smartcard');
+  if (index < 0) return [...cleaned, scan];
+  cleaned.splice(index + 1, 0, scan);
+  return cleaned;
+}
+
+const NAV_HISTORY_STORAGE_KEY = 'fertitrace_nav_history';
+
+function formatRouteLabel(url: string): string {
+  const [path, qs] = url.split('?');
+  const params = new URLSearchParams(qs || '');
+  const tab = params.get('tab');
+  const mod = params.get('module');
+  const map: Record<string, string> = {
+    '/dashboard': 'Dashboard',
+    '/masters/patient': 'Patient Management',
+    '/cycle/creation': 'Cycle Creation',
+    '/cycle/entry': 'Cycle Retrieval',
+    '/iui': 'IUI Module',
+    '/sperm': 'Sperm Management',
+    '/oocyte-embryo': 'Oocyte & Embryo',
+    '/et': 'ET Module',
+    '/bt': 'BT Module',
+    '/insemination': mod ? `${mod.toUpperCase()} Entry` : 'IVF / ICSI Entry',
+    '/consent': 'Consent Form',
+    '/reports': 'Reports',
+    '/communication': 'Communication',
+    '/media': 'Media',
+    '/witness': 'Witness System',
+    '/inventory': 'Lab Inventory',
+    '/audit': 'Audit Trails',
+    '/masters': 'Master',
+    '/smartcard': 'Smart Card',
+    '/label-printing': 'Label Printing',
+    '/scan-validate': 'Scan & Validate',
+  };
+  const base = map[path] || path.replace(/^\//, '').replace(/[/-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) || 'Dashboard';
+  if (tab) {
+    const tabLabel = tab.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+    return `${base} · ${tabLabel}`;
+  }
+  return base;
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const dispatch = useAppDispatch();
   const { sidebarOpen, showPatientModal, showLogoutModal } = useAppSelector((state) => state.ui);
@@ -49,15 +100,64 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { selectedPatient } = usePatient();
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [leftMenus, setLeftMenus] = useState<LeftMenuItem[]>(
-    withScanValidate(
-      DEFAULT_LEFT_MENUS.filter((item) => item.nodeName !== 'consent_forms' && item.route !== '/consent')
-    )
+    withScanValidate(DEFAULT_LEFT_MENUS)
   );
   const [expandedNodes, setExpandedNodes] = useState<Record<string, boolean>>({
     patient_management: true,
     communication: true,
   });
   const [isNavigating, setIsNavigating] = useState(false);
+  const [previousUrl, setPreviousUrl] = useState<string | null>(null);
+  const poppingBackRef = useRef(false);
+
+  const queryStr = searchParams?.toString() || '';
+  const currentFullUrl = queryStr ? `${pathname}?${queryStr}` : pathname;
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !currentFullUrl) return;
+    try {
+      const raw = sessionStorage.getItem(NAV_HISTORY_STORAGE_KEY);
+      let stack: string[] = raw ? (JSON.parse(raw) as string[]) : [];
+      if (!Array.isArray(stack)) stack = [];
+
+      if (poppingBackRef.current) {
+        poppingBackRef.current = false;
+      } else if (stack[stack.length - 1] !== currentFullUrl) {
+        stack.push(currentFullUrl);
+        if (stack.length > 30) stack = stack.slice(-30);
+        sessionStorage.setItem(NAV_HISTORY_STORAGE_KEY, JSON.stringify(stack));
+      }
+
+      setPreviousUrl(stack.length > 1 ? stack[stack.length - 2] : null);
+    } catch {
+      setPreviousUrl(null);
+    }
+  }, [currentFullUrl]);
+
+  const handleGoPrevious = () => {
+    if (typeof window !== 'undefined') {
+      try {
+        const raw = sessionStorage.getItem(NAV_HISTORY_STORAGE_KEY);
+        const stack: string[] = raw ? (JSON.parse(raw) as string[]) : [];
+        if (Array.isArray(stack) && stack.length > 1) {
+          stack.pop();
+          const target = stack[stack.length - 1];
+          sessionStorage.setItem(NAV_HISTORY_STORAGE_KEY, JSON.stringify(stack));
+          setPreviousUrl(stack.length > 1 ? stack[stack.length - 2] : null);
+          poppingBackRef.current = true;
+          router.push(target);
+          return;
+        }
+      } catch {
+        // fallback below
+      }
+      if (window.history.length > 1) {
+        router.back();
+        return;
+      }
+    }
+    router.push('/dashboard');
+  };
 
   // Close mobile sidebar on route change or when navigation finishes
   useEffect(() => {
@@ -103,22 +203,37 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [dispatch]);
 
   useEffect(() => {
+    const MENU_CACHE_KEY = 'fertitrace_left_menus_v3';
+    try {
+      const cached = sessionStorage.getItem(MENU_CACHE_KEY);
+      if (cached) {
+        const parsed = JSON.parse(cached) as LeftMenuItem[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setLeftMenus(withScanValidate(parsed));
+        }
+      }
+    } catch {
+      // ignore cache errors
+    }
+
     async function loadMenus() {
       try {
         const res = await fetch('/api/menus');
         const json = await res.json();
         if (json.success && json.leftMenu && json.leftMenu.length > 0) {
-          setLeftMenus(
-            withScanValidate(
-              json.leftMenu.filter(
-                (item: LeftMenuItem) =>
-                  item.nodeName !== 'cryopreservation' &&
-                  item.label !== 'Cryopreservation' &&
-                  item.nodeName !== 'consent_forms' &&
-                  item.route !== '/consent'
-              )
+          const normalized = withScanValidate(
+            json.leftMenu.filter(
+              (item: LeftMenuItem) =>
+                item.nodeName !== 'cryopreservation' &&
+                item.label !== 'Cryopreservation'
             )
           );
+          setLeftMenus(normalized);
+          try {
+            sessionStorage.setItem(MENU_CACHE_KEY, JSON.stringify(normalized));
+          } catch {
+            // ignore storage quota
+          }
         }
       } catch {
         // use default fallback
@@ -377,7 +492,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 className="flex items-center gap-3 px-3 py-2 text-sm font-medium text-slate-300 hover:bg-white/10 hover:text-white rounded-lg transition"
               >
                 <NavIcon name="reports" className="h-4 w-4 shrink-0 opacity-90" />
-                <span className="truncate">IUI / HSA Report</span>
+                <span className="truncate">IUI Report</span>
               </Link>
             </div>
           </div>
@@ -448,6 +563,20 @@ export function AppShell({ children }: { children: ReactNode }) {
                     <line x1="3" y1="18" x2="21" y2="18" />
                   </svg>
                 </button>
+
+                {(previousUrl || pathname !== '/dashboard') && (
+                  <button
+                    type="button"
+                    onClick={handleGoPrevious}
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 transition active:scale-95"
+                    aria-label={previousUrl ? `Go back to ${formatRouteLabel(previousUrl)}` : 'Previous page'}
+                    title={previousUrl ? `Previous: ${formatRouteLabel(previousUrl)}` : 'Previous page'}
+                  >
+                    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+                    </svg>
+                  </button>
+                )}
 
                 {/* Logo Brand */}
                 <Link href="/dashboard" className="flex items-center gap-2">

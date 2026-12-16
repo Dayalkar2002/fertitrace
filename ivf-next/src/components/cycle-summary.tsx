@@ -306,12 +306,18 @@ export function CycleSummary() {
                 To Date
                 <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className={`${inputCls} mt-1`} />
               </label>
-              <div className="flex items-end">
+              <div className="flex items-end gap-2">
                 <Link
                   href="/cycle/creation"
                   className="flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-700"
                 >
                   + New Cycle
+                </Link>
+                <Link
+                  href="/iui"
+                  className="flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#123E73] px-4 text-sm font-semibold text-white hover:bg-[#0d2e56]"
+                >
+                  IUI Module
                 </Link>
               </div>
             </div>

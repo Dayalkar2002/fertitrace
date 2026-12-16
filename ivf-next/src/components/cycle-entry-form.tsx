@@ -517,10 +517,10 @@ export function CycleEntryForm() {
     : '—';
 
   return (
-    <div className="mx-auto max-w-[1240px] space-y-4 font-sans text-slate-800 selection:bg-purple-500 selection:text-white">
+    <div className="mx-auto max-w-[1240px] space-y-2.5 pb-4 font-sans text-slate-800 selection:bg-purple-500 selection:text-white">
       
       {/* 1. Header Bar - Sleek & Compact */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl bg-white px-4 py-2 shadow-2xs border border-slate-200/80">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-1.5 shadow-2xs border border-slate-200/80">
         {/* Module Title Badge */}
         <div className="flex items-center gap-2">
           <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-[#1d4ed8]">
@@ -621,74 +621,66 @@ export function CycleEntryForm() {
         </div>
       )}
 
-      {/* SMART Cryo Stock Summary Bar (Matching SMART legacy header) */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-2.5 text-xs shadow-2xs">
-        <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-emerald-950 text-[11px] font-semibold">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="text-slate-600">ET Frozen :</span>
-            <strong className="rounded bg-white px-2 py-0.5 border border-emerald-300 text-emerald-900">{cryoStock.etFrozen}</strong>
+      {/* SMART Cryo Stock Summary Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-1.5 text-xs shadow-2xs">
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 text-emerald-950 text-[11px] font-semibold">
+          <span className="inline-flex items-center gap-1">
+            <span className="text-slate-600">ET Frozen:</span>
+            <strong className="rounded bg-white px-1.5 py-0.5 border border-emerald-300 text-emerald-900">{cryoStock.etFrozen}</strong>
           </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="text-slate-600">BT Frozen :</span>
-            <strong className="rounded bg-white px-2 py-0.5 border border-emerald-300 text-emerald-900">{cryoStock.btFrozen}</strong>
+          <span className="inline-flex items-center gap-1">
+            <span className="text-slate-600">BT Frozen:</span>
+            <strong className="rounded bg-white px-1.5 py-0.5 border border-emerald-300 text-emerald-900">{cryoStock.btFrozen}</strong>
           </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="text-slate-600">Total Frozen Oocytes :</span>
-            <strong className="rounded bg-white px-2 py-0.5 border border-emerald-300 text-emerald-900">{cryoStock.totalFrozenOocytes}</strong>
+          <span className="inline-flex items-center gap-1">
+            <span className="text-slate-600">Frozen Oocytes:</span>
+            <strong className="rounded bg-white px-1.5 py-0.5 border border-emerald-300 text-emerald-900">{cryoStock.totalFrozenOocytes}</strong>
           </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="text-slate-600">MII Frozen :</span>
-            <strong className="rounded bg-white px-2 py-0.5 border border-emerald-300 text-emerald-900">{cryoStock.miiFrozen}</strong>
+          <span className="inline-flex items-center gap-1">
+            <span className="text-slate-600">MII:</span>
+            <strong className="rounded bg-white px-1.5 py-0.5 border border-emerald-300 text-emerald-900">{cryoStock.miiFrozen}</strong>
           </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="text-slate-600">MI Frozen :</span>
-            <strong className="rounded bg-white px-2 py-0.5 border border-emerald-300 text-emerald-900">{cryoStock.miFrozen}</strong>
+          <span className="inline-flex items-center gap-1">
+            <span className="text-slate-600">MI:</span>
+            <strong className="rounded bg-white px-1.5 py-0.5 border border-emerald-300 text-emerald-900">{cryoStock.miFrozen}</strong>
           </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="text-slate-600">GV Frozen :</span>
-            <strong className="rounded bg-white px-2 py-0.5 border border-emerald-300 text-emerald-900">{cryoStock.gvFrozen}</strong>
+          <span className="inline-flex items-center gap-1">
+            <span className="text-slate-600">GV:</span>
+            <strong className="rounded bg-white px-1.5 py-0.5 border border-emerald-300 text-emerald-900">{cryoStock.gvFrozen}</strong>
           </span>
         </div>
         <button
           type="button"
           onClick={() => setForm(emptyForm)}
-          className="rounded-lg bg-emerald-700 hover:bg-emerald-800 px-3 py-1 text-xs font-bold text-white shadow-xs transition"
+          className="rounded-lg bg-emerald-700 hover:bg-emerald-800 px-2.5 py-1 text-[11px] font-bold text-white shadow-2xs transition"
         >
           + Add New
         </button>
       </div>
 
-      {/* 3. Light Yellow Help Alert Banner */}
-      <div className="flex items-center justify-center gap-2 rounded-xl border border-[#fef08a] bg-[#fffbeb] px-4 py-2.5 text-center text-xs font-medium text-slate-700 shadow-2xs">
-        <span className="text-base">💡</span>
-        <span>
-          Select the semen source. Cycle type is carried from Cycle Creation and locked so retrieval matches that selection.
-        </span>
-      </div>
-
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-2.5">
         
         {/* 4. Main 2-Column Selection Panel */}
-        <div className="grid gap-5 lg:grid-cols-2">
+        <div className="grid gap-3 lg:grid-cols-2">
           
           {/* CYCLE TYPE / OOCYTE SOURCE */}
-          <div className="flex flex-col rounded-2xl border border-purple-200/80 bg-[#fdfaff] shadow-xs overflow-hidden">
-            <div className="flex items-center gap-2.5 bg-[#8b5cf6] px-4 py-2.5 text-white">
-              <div className="flex h-6 w-6 items-center justify-center rounded-full bg-white text-[13px] font-bold text-[#8b5cf6]">
+          <div className="flex flex-col rounded-xl border border-purple-200/80 bg-[#fdfaff] shadow-xs overflow-hidden">
+            <div className="flex items-center gap-2 bg-[#8b5cf6] px-3 py-1.5 text-white">
+              <div className="flex h-5 w-5 items-center justify-center rounded-full bg-white text-[11px] font-bold text-[#8b5cf6]">
                 1
               </div>
-              <h2 className="text-sm font-bold tracking-wide">
-                CYCLE TYPE / OOCYTE SOURCE &nbsp; ( Select One )
+              <h2 className="text-xs font-bold tracking-wide">
+                CYCLE TYPE / OOCYTE SOURCE
               </h2>
             </div>
             
-            <div className="flex-1 p-4 space-y-2.5">
+            <div className="flex-1 p-2.5 space-y-1.5">
               {visibleOocyteSources.map((opt) => {
                 const selected = form.oocyteSource === opt.id;
                 return (
                   <label
                     key={opt.id}
-                    className="flex items-start gap-3 rounded-xl border border-purple-400 bg-white p-3 shadow-xs ring-1 ring-purple-300"
+                    className="flex items-center gap-2.5 rounded-lg border border-purple-400 bg-white p-2 shadow-2xs ring-1 ring-purple-300"
                   >
                     <input
                       type="radio"
@@ -696,41 +688,41 @@ export function CycleEntryForm() {
                       value={opt.id}
                       checked={selected}
                       readOnly
-                      className="mt-1 h-4 w-4 text-purple-600 focus:ring-purple-500"
+                      className="h-3.5 w-3.5 text-purple-600 focus:ring-purple-500"
                     />
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-purple-50 text-purple-600">
+                    <div className="flex items-center gap-2">
+                      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-purple-50 text-purple-600">
                         {getOocyteIcon(opt.id)}
                       </div>
                       <div>
-                        <div className="text-sm font-bold text-slate-800">{opt.label}</div>
-                        <div className="text-xs text-slate-500 font-normal">{opt.description}</div>
+                        <div className="text-xs font-bold text-slate-800">{opt.label}</div>
+                        <div className="text-[10px] text-slate-500 font-normal">{opt.description}</div>
                       </div>
                     </div>
                   </label>
                 );
               })}
 
-              <div className="pt-2 text-center text-xs font-semibold text-purple-600">
-                {`Locked from Cycle Creation : ${getCycleTypeLabel(form.oocyteSource)}`}
+              <div className="pt-1 text-center text-[11px] font-semibold text-purple-600">
+                {`Locked from Cycle Creation: ${getCycleTypeLabel(form.oocyteSource)}`}
               </div>
             </div>
           </div>
 
           {/* SEMEN SOURCE */}
-          <div className="flex flex-col rounded-2xl border border-emerald-200/80 bg-[#f7fcf9] shadow-xs overflow-hidden">
-            <div className="flex items-center gap-2.5 bg-[#16a34a] px-4 py-2.5 text-white">
-              <div className="flex h-6 w-6 items-center justify-center rounded-full bg-white text-[13px] font-bold text-[#16a34a]">
+          <div className="flex flex-col rounded-xl border border-emerald-200/80 bg-[#f7fcf9] shadow-xs overflow-hidden">
+            <div className="flex items-center gap-2 bg-[#16a34a] px-3 py-1.5 text-white">
+              <div className="flex h-5 w-5 items-center justify-center rounded-full bg-white text-[11px] font-bold text-[#16a34a]">
                 2
               </div>
-              <h2 className="text-sm font-bold tracking-wide">
-                HUSBAND / SEMEN SOURCE &nbsp; ( Select One )
+              <h2 className="text-xs font-bold tracking-wide">
+                HUSBAND / SEMEN SOURCE (Select One)
               </h2>
             </div>
             
-            <div className="flex-1 p-4 space-y-2.5">
+            <div className="flex-1 p-2.5 space-y-1.5">
               {visibleSemenSources.length === 0 ? (
-                <div className="rounded-xl border border-emerald-200 bg-white px-4 py-6 text-sm text-slate-600">
+                <div className="rounded-lg border border-emerald-200 bg-white px-3 py-3 text-xs text-slate-600">
                   Semen source is not captured on an oocyte-donor cycle. Retrieval uses Donor To Recipient.
                 </div>
               ) : (
@@ -739,9 +731,9 @@ export function CycleEntryForm() {
                 return (
                   <label
                     key={opt.id}
-                    className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition ${
+                    className={`flex cursor-pointer items-center gap-2.5 rounded-lg border p-2 transition ${
                       selected
-                        ? 'border-emerald-400 bg-white shadow-xs ring-1 ring-emerald-300'
+                        ? 'border-emerald-400 bg-white shadow-2xs ring-1 ring-emerald-300'
                         : 'border-slate-200/70 bg-white/70 hover:bg-white hover:border-emerald-200'
                     }`}
                   >
@@ -751,83 +743,77 @@ export function CycleEntryForm() {
                       value={opt.id}
                       checked={selected}
                       onChange={() => updateField('semenSource', opt.id)}
-                      className="mt-1 h-4 w-4 text-emerald-600 focus:ring-emerald-500"
+                      className="h-3.5 w-3.5 text-emerald-600 focus:ring-emerald-500"
                     />
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+                    <div className="flex items-center gap-2">
+                      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
                         {getSemenIcon(opt.id)}
                       </div>
                       <div>
-                        <div className="text-sm font-bold text-slate-800">{opt.label}</div>
-                        <div className="text-xs text-slate-500 font-normal">{opt.description}</div>
+                        <div className="text-xs font-bold text-slate-800">{opt.label}</div>
+                        <div className="text-[10px] text-slate-500 font-normal">{opt.description}</div>
                       </div>
                     </div>
                   </label>
                 );
               }))}
 
-              {/* SMART Legacy Semen Summary Box (mirrors SMART Cycle.aspx "Semen" box) */}
-              <div className="mt-2 rounded-xl border border-emerald-300 bg-white p-3 shadow-2xs">
-                <div className="flex items-center justify-between border-b border-emerald-100 pb-2 mb-2.5">
+              {/* SMART Legacy Semen Summary Box */}
+              <div className="mt-1.5 rounded-lg border border-emerald-300 bg-white p-2 shadow-2xs">
+                <div className="flex items-center justify-between border-b border-emerald-100 pb-1.5 mb-1.5">
                   <div className="flex items-center gap-1.5">
-                    <span className="text-emerald-700 font-bold">🧪</span>
-                    <h3 className="text-xs font-bold text-slate-800">
+                    <span className="text-emerald-700 font-bold text-xs">🧪</span>
+                    <h3 className="text-[11px] font-bold text-slate-800">
                       Semen Analysis & Preparation
                     </h3>
                   </div>
                   <button
                     type="button"
                     onClick={() => setIsAnalysisModalOpen(true)}
-                    className="inline-flex items-center gap-1 rounded bg-[#6345A6] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#553890] transition shadow-2xs"
+                    className="inline-flex items-center gap-1 rounded bg-[#6345A6] px-2 py-0.5 text-[10px] font-bold text-white hover:bg-[#553890] transition shadow-2xs"
                   >
                     Analysis... ↗
                   </button>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
-                  <div className="rounded bg-slate-50 p-2 border border-slate-100">
-                    <span className="block text-[10px] text-slate-500 font-semibold">Conc :</span>
+                <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-[11px]">
+                  <div className="rounded bg-slate-50 p-1.5 border border-slate-100">
+                    <span className="block text-[9px] text-slate-500 font-semibold">Conc:</span>
                     <strong className="text-slate-800 font-mono">
-                      {semenAnalysis ? `${semenAnalysis.beforeSperms.toFixed(2)} M/ml` : '—'}
+                      {semenAnalysis ? `${semenAnalysis.beforeSperms.toFixed(2)}` : '—'}
                     </strong>
                   </div>
-                  <div className="rounded bg-slate-50 p-2 border border-slate-100">
-                    <span className="block text-[10px] text-slate-500 font-semibold">Motility :</span>
+                  <div className="rounded bg-slate-50 p-1.5 border border-slate-100">
+                    <span className="block text-[9px] text-slate-500 font-semibold">Motility:</span>
                     <strong className="text-slate-800 font-mono">
-                      {semenAnalysis ? `${semenAnalysis.beforeProgMotility.toFixed(2)} %` : '—'}
+                      {semenAnalysis ? `${semenAnalysis.beforeProgMotility.toFixed(1)}%` : '—'}
                     </strong>
                   </div>
-                  <div className="rounded bg-slate-50 p-2 border border-slate-100">
-                    <span className="block text-[10px] text-slate-500 font-semibold">Morphology :</span>
+                  <div className="rounded bg-slate-50 p-1.5 border border-slate-100">
+                    <span className="block text-[9px] text-slate-500 font-semibold">Morph:</span>
                     <strong className="text-slate-800 font-mono">
-                      {semenAnalysis ? `${semenAnalysis.normomorphs1} / ${semenAnalysis.normomorphs2}` : '0 / 0'}
+                      {semenAnalysis ? `${semenAnalysis.normomorphs1}/${semenAnalysis.normomorphs2}` : '0/0'}
                     </strong>
                   </div>
-                  <div className="rounded bg-slate-50 p-2 border border-slate-100">
-                    <span className="block text-[10px] text-slate-500 font-semibold">Date :</span>
-                    <strong className="text-slate-800">
+                  <div className="rounded bg-slate-50 p-1.5 border border-slate-100">
+                    <span className="block text-[9px] text-slate-500 font-semibold">Date:</span>
+                    <strong className="text-slate-800 truncate block">
                       {semenAnalysis?.date || '—'}
                     </strong>
                   </div>
-                  <div className="rounded bg-slate-50 p-2 border border-slate-100">
-                    <span className="block text-[10px] text-slate-500 font-semibold">Trial Swim Up :</span>
-                    <strong className="text-emerald-700 font-bold">
+                  <div className="rounded bg-slate-50 p-1.5 border border-slate-100">
+                    <span className="block text-[9px] text-slate-500 font-semibold">Swim Up:</span>
+                    <strong className="text-emerald-700 font-bold truncate block">
                       {semenAnalysis?.trialSwimUp || '—'}
                     </strong>
                   </div>
-                  <div className="rounded bg-slate-50 p-2 border border-slate-100">
-                    <span className="block text-[10px] text-slate-500 font-semibold">Antibodies :</span>
-                    <strong className="text-slate-800 font-medium">
+                  <div className="rounded bg-slate-50 p-1.5 border border-slate-100">
+                    <span className="block text-[9px] text-slate-500 font-semibold">Antibodies:</span>
+                    <strong className="text-slate-800 font-medium truncate block">
                       {semenAnalysis?.antibodies || 'nil'}
                     </strong>
                   </div>
                 </div>
-              </div>
-
-              <div className="pt-2 text-center text-xs font-semibold text-emerald-600">
-                {creationDraft?.treatmentType
-                  ? `Defaulted from Treatment Type : ${creationDraft.treatmentType}`
-                  : 'Note : Select only one option'}
               </div>
             </div>
           </div>
@@ -1033,52 +1019,30 @@ export function CycleEntryForm() {
         />
 
         {/* 6. CYCLE SUMMARY Card */}
-        <div className="rounded-2xl border border-blue-200 bg-[#f8fafc] p-4 shadow-xs">
-          <div className="mb-3 flex items-center justify-center gap-2 text-center">
-            <svg className="h-5 w-5 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
-              <rect x="8" y="2" width="8" height="4" rx="1" ry="1" />
-            </svg>
-            <h3 className="text-sm font-black uppercase tracking-wider text-[#1e3a8a]">
-              CYCLE SUMMARY &nbsp; ( AUTO GENERATED )
-            </h3>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-6 px-4">
+        <div className="rounded-xl border border-blue-200 bg-[#f8fafc] p-2.5 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-2">
             {/* Left Source Badges */}
-            <div className="space-y-2">
-              <div className="flex items-center gap-3 text-sm">
-                <span className="text-base">🥚</span>
-                <span className="font-bold text-slate-600">Oocyte Source :</span>
+            <div className="flex flex-wrap items-center gap-4 text-xs">
+              <div className="flex items-center gap-1.5">
+                <span>🥚</span>
+                <span className="font-bold text-slate-600">Oocyte Source:</span>
                 <span className="font-bold text-[#8b5cf6]">
                   {getOptionLabel(oocyteSources, form.oocyteSource)}
                 </span>
               </div>
-              <div className="flex items-center gap-3 text-sm">
-                <span className="text-base">🧪</span>
-                <span className="font-bold text-slate-600">Semen Source :</span>
+              <div className="flex items-center gap-1.5">
+                <span>🧪</span>
+                <span className="font-bold text-slate-600">Semen Source:</span>
                 <span className="font-bold text-[#16a34a]">
                   {getOptionLabel(semenSources, form.semenSource)}
                 </span>
               </div>
             </div>
 
-            {/* Middle Blue Arrow */}
-            <div className="hidden sm:flex items-center text-[#3b82f6]">
-              <svg className="h-8 w-12" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M4 11h12v-3l6 4-6 4v-3H4v-2z" />
-              </svg>
-            </div>
-
             {/* Right Computed Cycle Type */}
-            <div className="text-left sm:text-right">
-              <div className="flex items-baseline gap-2">
-                <span className="text-sm font-bold text-slate-700">Cycle Type :</span>
-                <span className="text-base font-extrabold text-[#1d4ed8]">{cycleType}</span>
-              </div>
-              <div className="text-xs text-slate-500 font-normal mt-0.5">
-                This will be used for reports, billing and statutory records.
-              </div>
+            <div className="flex items-baseline gap-2">
+              <span className="text-xs font-bold text-slate-700">Cycle Type:</span>
+              <span className="text-sm font-extrabold text-[#1d4ed8]">{cycleType}</span>
             </div>
           </div>
         </div>
@@ -1087,22 +1051,22 @@ export function CycleEntryForm() {
         {success && <Alert type="success" message={success} />}
 
         {/* 7. Action Footer Buttons */}
-        <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
+        <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
           {/* SAVE */}
           <button
             type="button"
             disabled={saving}
             onClick={() => void save()}
             title="Press Ctrl+S / ⌘S to Save"
-            className="flex items-center gap-2 rounded-xl bg-[#16a34a] hover:bg-[#15803d] px-6 py-2.5 text-sm font-bold text-white shadow-md transition active:scale-[0.99] disabled:opacity-60"
+            className="flex items-center gap-1.5 rounded-lg bg-[#16a34a] hover:bg-[#15803d] px-4 py-1.5 text-xs font-bold text-white shadow-sm transition active:scale-[0.99] disabled:opacity-60"
           >
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
               <polyline points="17 21 17 13 7 13 7 21" />
               <polyline points="7 3 7 8 15 8" />
             </svg>
             <span>{saving ? 'SAVING…' : 'SAVE'}</span>
-            <kbd className="hidden sm:inline-block rounded bg-emerald-700/60 px-1.5 py-0.5 text-[10px] font-mono text-emerald-100">
+            <kbd className="hidden sm:inline-block rounded bg-emerald-700/60 px-1 py-0.5 text-[9px] font-mono text-emerald-100">
               Ctrl+S
             </kbd>
           </button>
@@ -1113,10 +1077,10 @@ export function CycleEntryForm() {
               type="button"
               disabled
               title="Development is not ready for Next"
-              className="flex items-center gap-2 rounded-xl bg-slate-300 dark:bg-slate-700 px-6 py-2.5 text-sm font-bold text-slate-500 dark:text-slate-400 shadow-xs cursor-not-allowed select-none"
+              className="flex items-center gap-1.5 rounded-lg bg-slate-300 dark:bg-slate-700 px-4 py-1.5 text-xs font-bold text-slate-500 dark:text-slate-400 shadow-xs cursor-not-allowed select-none"
             >
               <span>NEXT</span>
-              <svg className="h-4 w-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg className="h-3.5 w-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M5 12h14" />
                 <path d="M12 5l7 7-7 7" />
               </svg>
@@ -1130,9 +1094,9 @@ export function CycleEntryForm() {
           <button
             type="button"
             onClick={() => router.push('/dashboard')}
-            className="flex items-center gap-2 rounded-xl bg-[#dc2626] hover:bg-[#b91c1c] px-6 py-2.5 text-sm font-bold text-white shadow-md transition active:scale-[0.99]"
+            className="flex items-center gap-1.5 rounded-lg bg-[#dc2626] hover:bg-[#b91c1c] px-4 py-1.5 text-xs font-bold text-white shadow-sm transition active:scale-[0.99]"
           >
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <circle cx="12" cy="12" r="10" />
               <line x1="15" y1="9" x2="9" y2="15" />
               <line x1="9" y1="9" x2="15" y2="15" />

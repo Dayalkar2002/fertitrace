@@ -270,38 +270,50 @@ function getEmailTransporter(): Transporter | null {
   return emailTransporter;
 }
 
-async function dispatchEmail(payload: SendMessagePayload): Promise<void> {
+export interface TransactionalEmailOptions {
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+}
+
+export async function sendTransactionalEmail(options: TransactionalEmailOptions): Promise<boolean> {
   const host = process.env.SMTP_HOST?.trim() || 'smtp.gmail.com';
   await ensureDnsResolved(host);
   const transporter = getEmailTransporter();
-  if (transporter) {
-    const fromAddress = process.env.SMTP_FROM || `"IVF CRAAFT" <${process.env.SMTP_USER || 'ivfcraaftindia@gmail.com'}>`;
-    const subject = payload.messageType ? `${payload.messageType} - IVF CRAAFT` : 'Patient Communication - IVF CRAAFT';
-    const escapedText = payload.messageText.replace(/\n/g, '<br/>');
-    const html = `
-      <div style="font-family: Arial, sans-serif; font-size: 14px; color: #333; line-height: 1.6; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
-        <div style="border-bottom: 2px solid #0284c7; padding-bottom: 12px; margin-bottom: 16px;">
-          <h2 style="margin: 0; color: #0284c7; font-size: 20px;">IVF CRAAFT India</h2>
-          <p style="margin: 4px 0 0 0; color: #64748b; font-size: 12px;">Patient Care &amp; Clinical Communication</p>
-        </div>
-        <p style="margin: 0 0 16px 0;"><strong>Dear ${payload.patientName || 'Patient'},</strong></p>
-        <div style="background-color: #f8fafc; padding: 16px; border-radius: 6px; border-left: 4px solid #0284c7; margin-bottom: 20px;">
-          ${escapedText}
-        </div>
-        <div style="font-size: 12px; color: #94a3b8; border-top: 1px solid #e2e8f0; padding-top: 12px; margin-top: 24px;">
-          <p style="margin: 0 0 4px 0;">This is an automated clinical notification from IVF CRAAFT India Pvt. Ltd.</p>
-          <p style="margin: 0;">Please do not reply directly to this email.</p>
-        </div>
-      </div>
-    `;
+  if (!transporter) return false;
+  const fromAddress = process.env.SMTP_FROM || `"IVF CRAAFT" <${process.env.SMTP_USER || 'ivfcraaftindia@gmail.com'}>`;
+  await transporter.sendMail({
+    from: fromAddress,
+    to: options.to,
+    subject: options.subject,
+    text: options.text,
+    html: options.html,
+  });
+  return true;
+}
 
-    await transporter.sendMail({
-      from: fromAddress,
-      to: payload.recipient,
-      subject,
-      text: payload.messageText,
-      html,
-    });
+async function dispatchEmail(payload: SendMessagePayload): Promise<void> {
+  const subject = payload.messageType ? `${payload.messageType} - IVF CRAAFT` : 'Patient Communication - IVF CRAAFT';
+  const escapedText = payload.messageText.replace(/\n/g, '<br/>');
+  const html = `
+    <div style="font-family: Arial, sans-serif; font-size: 14px; color: #333; line-height: 1.6; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
+      <div style="border-bottom: 2px solid #0284c7; padding-bottom: 12px; margin-bottom: 16px;">
+        <h2 style="margin: 0; color: #0284c7; font-size: 20px;">IVF CRAAFT India</h2>
+        <p style="margin: 4px 0 0 0; color: #64748b; font-size: 12px;">Patient Care &amp; Clinical Communication</p>
+      </div>
+      <p style="margin: 0 0 16px 0;"><strong>Dear ${payload.patientName || 'Patient'},</strong></p>
+      <div style="background-color: #f8fafc; padding: 16px; border-radius: 6px; border-left: 4px solid #0284c7; margin-bottom: 20px;">
+        ${escapedText}
+      </div>
+      <div style="font-size: 12px; color: #94a3b8; border-top: 1px solid #e2e8f0; padding-top: 12px; margin-top: 24px;">
+        <p style="margin: 0 0 4px 0;">This is an automated clinical notification from IVF CRAAFT India Pvt. Ltd.</p>
+        <p style="margin: 0;">Please do not reply directly to this email.</p>
+      </div>
+    </div>
+  `;
+
+  if (await sendTransactionalEmail({ to: payload.recipient, subject, text: payload.messageText, html })) {
     return;
   }
 

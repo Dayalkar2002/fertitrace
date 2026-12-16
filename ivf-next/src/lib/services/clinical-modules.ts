@@ -22,10 +22,20 @@ export function toDateInput(value: unknown): string {
   return Number.isNaN(date.getTime()) ? new Date().toISOString().slice(0, 10) : date.toISOString().slice(0, 10);
 }
 
+export interface TransferAllottedCounts {
+  ivf: number;
+  icsi: number;
+  sourceLabel?: string;
+}
+
 export function createCycleClinicalApi(basePath: string) {
   return {
-    async getLookups<T = Record<string, LookupItem[]>>(token: string): Promise<T> {
-      const res = await apiFetch<{ success: boolean; data: T }>(`${basePath}?action=lookups`, {}, token);
+    async getLookups<T = Record<string, LookupItem[]>>(token: string, satId = 0): Promise<T> {
+      const res = await apiFetch<{ success: boolean; data: T }>(
+        `${basePath}?action=lookups&satId=${satId}`,
+        {},
+        token
+      );
       return res.data;
     },
     async getCycleDates(token: string, patId: number, satId: number): Promise<CycleDateOption[]> {
@@ -35,6 +45,43 @@ export function createCycleClinicalApi(basePath: string) {
         token
       );
       return res.data;
+    },
+    async getDonorCycles(token: string, donorPatId: number, satId: number): Promise<CycleDateOption[]> {
+      const res = await apiFetch<{ success: boolean; data: CycleDateOption[] }>(
+        `${basePath}?action=donor-cycles&donorPatId=${donorPatId}&satId=${satId}`,
+        {},
+        token
+      );
+      return res.data || [];
+    },
+    async getAllotted(
+      token: string,
+      patId: number,
+      satId: number,
+      cycId: string,
+      cycleDate: string
+    ): Promise<TransferAllottedCounts> {
+      const qs = new URLSearchParams({
+        action: 'allotted',
+        patId: String(patId),
+        satId: String(satId),
+        cycId,
+        cycleDate,
+      });
+      const res = await apiFetch<{ success: boolean; data: TransferAllottedCounts }>(
+        `${basePath}?${qs.toString()}`,
+        {},
+        token
+      );
+      return res.data || { ivf: 0, icsi: 0 };
+    },
+    async getRecipientCycles(token: string, recipientId: number): Promise<string[]> {
+      const res = await apiFetch<{ success: boolean; data: string[] }>(
+        `${basePath}?action=recipient-cycles&recipientId=${recipientId}`,
+        {},
+        token
+      );
+      return res.data || [];
     },
     async getMonitoring(token: string, patId: number, satId: number, cycId: string, cycleDate: string) {
       const qs = new URLSearchParams({ action: 'monitoring', patId: String(patId), satId: String(satId), cycId, cycleDate });
@@ -47,7 +94,12 @@ export function createCycleClinicalApi(basePath: string) {
     },
     async loadRecord(token: string, patId: number, satId: number, cycId: string, cycleDate: string) {
       const qs = new URLSearchParams({ action: 'load', patId: String(patId), satId: String(satId), cycId, cycleDate });
-      const res = await apiFetch<{ success: boolean; data: Record<string, unknown> | null; exists: boolean }>(
+      const res = await apiFetch<{
+        success: boolean;
+        data: Record<string, unknown> | null;
+        exists: boolean;
+        allotted?: TransferAllottedCounts;
+      }>(
         `${basePath}?${qs.toString()}`,
         {},
         token

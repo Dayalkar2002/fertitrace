@@ -476,12 +476,12 @@ export function SpermWitnessingClient() {
   }
 
   return (
-    <div className="mx-auto w-full space-y-4 font-sans text-slate-800 pb-12">
+    <div className="mx-auto w-full space-y-2.5 font-sans text-slate-800 pb-4">
       {/* Toast Notification */}
       {toast && (
-        <div className="fixed top-20 right-6 z-50 flex items-center gap-3 rounded-2xl border border-emerald-300 bg-white p-4 shadow-2xl ring-1 ring-emerald-500/20 animate-in fade-in slide-in-from-top-4">
-          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
-            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+        <div className="fixed top-20 right-6 z-50 flex items-center gap-2.5 rounded-xl border border-emerald-300 bg-white px-3.5 py-2.5 shadow-2xl ring-1 ring-emerald-500/20 animate-in fade-in slide-in-from-top-4">
+          <div className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
               <polyline points="20 6 9 17 4 12" />
             </svg>
           </div>
@@ -489,61 +489,23 @@ export function SpermWitnessingClient() {
         </div>
       )}
 
-      {/* TOP PATIENT / CYCLE HEADER BAR (Matches Screenshot 2 top bar) */}
-      <div className="rounded-xl border border-slate-200 bg-white px-5 py-3 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-y-3 text-xs">
-          <div>
-            <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Female Patient ID</span>
-            <span className="font-bold text-blue-600 font-mono text-sm">{patientId}</span>
-          </div>
-
-          <div>
-            <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Patient Name</span>
-            <span className={`text-sm ${hasPatient ? 'font-bold text-slate-800' : 'font-medium text-slate-400'}`}>
-              {hasPatient ? patientName : 'Select a patient'}
-            </span>
-          </div>
-
-          <div>
-            <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Age / Sex</span>
-            <span className="font-semibold text-slate-700">{ageSex}</span>
-          </div>
-
-          <div>
-            <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Cycle / Visit ID</span>
-            <span className="font-bold text-blue-600 font-mono">{cycleVisitId}</span>
-          </div>
-
-          <div>
-            <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Procedure</span>
-            <span className="font-bold text-blue-700">{procedureLabel}</span>
-          </div>
-
-          <div>
-            <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">LMP</span>
-            <span className="font-semibold text-slate-700">{lmpDate}</span>
-          </div>
-
-          <div>
-            <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Cycle Day</span>
-            <span className="font-bold text-slate-800">{cycleDay}</span>
-          </div>
-
-          <div>
-            <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Date</span>
-            <span className="font-semibold text-slate-700">{displayDate}</span>
-          </div>
-
-          <div>
-            <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Operator</span>
-            <span className="font-semibold text-slate-700">{operator}</span>
-          </div>
+      {/* TOP CYCLE / PROCEDURE INFO STRIP (Compact single-line) */}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-[11px] shadow-2xs">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span><span className="text-slate-400 font-semibold">Cycle/Visit:</span> <strong className="font-mono text-blue-600">{cycleVisitId}</strong></span>
+          <span><span className="text-slate-400 font-semibold">Procedure:</span> <strong className="text-blue-700">{procedureLabel}</strong></span>
+          <span><span className="text-slate-400 font-semibold">LMP:</span> <strong className="text-slate-700">{lmpDate}</strong></span>
+          <span><span className="text-slate-400 font-semibold">Day:</span> <strong className="text-slate-800">{cycleDay}</strong></span>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-600">
+          <span><span className="text-slate-400 font-semibold">Date:</span> <strong>{displayDate}</strong></span>
+          <span><span className="text-slate-400 font-semibold">Operator:</span> <strong>{operator}</strong></span>
         </div>
       </div>
 
       {/* SPERM MANAGEMENT NAVIGATION TABS */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-2">
-        <div className="inline-flex rounded-xl bg-slate-100 p-1 shadow-inner gap-1">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+        <div className="inline-flex rounded-lg bg-slate-100 p-0.5 shadow-inner gap-0.5">
           <button
             type="button"
             onClick={() => {
@@ -554,7 +516,7 @@ export function SpermWitnessingClient() {
                 window.history.replaceState({}, '', url.toString());
               }
             }}
-            className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+            className={`flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-bold transition cursor-pointer ${
               currentView === 'registration' || currentView === 'workflow'
                 ? 'bg-white text-purple-700 shadow-xs ring-1 ring-slate-200/60'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
@@ -574,7 +536,7 @@ export function SpermWitnessingClient() {
                 window.history.replaceState({}, '', url.toString());
               }
             }}
-            className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+            className={`flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-bold transition cursor-pointer ${
               currentView === 'semen-donor'
                 ? 'bg-white text-purple-700 shadow-xs ring-1 ring-slate-200/60'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
@@ -594,7 +556,7 @@ export function SpermWitnessingClient() {
                 window.history.replaceState({}, '', url.toString());
               }
             }}
-            className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+            className={`flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-bold transition cursor-pointer ${
               currentView === 'semen-self'
                 ? 'bg-white text-purple-700 shadow-xs ring-1 ring-slate-200/60'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
@@ -625,281 +587,273 @@ export function SpermWitnessingClient() {
       ) : currentView === 'semen-self' ? (
         <SemenSelfForm cryoType={flowSel.cryoType} onBack={() => setCurrentView('registration')} />
       ) : currentView === 'registration' ? (
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div className="space-y-2.5">
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
             {/* 1. SPERM SAMPLE REGISTRATION (COL 8) */}
             <div className="lg:col-span-8 rounded-xl border border-slate-300/80 bg-white shadow-xs overflow-hidden">
               {/* Header */}
-              <div className="bg-[#0b4a8b] px-4 py-2 text-white flex items-center justify-between">
-                <h2 className="text-xs font-bold uppercase tracking-wider">
+              <div className="bg-[#0b4a8b] px-3 py-1.5 text-white flex items-center justify-between">
+                <h2 className="text-[11px] font-bold uppercase tracking-wider">
                   1. SPERM SAMPLE REGISTRATION
                 </h2>
-                <span className="text-[11px] bg-white/20 px-2 py-0.5 rounded font-medium">
+                <span className="text-[10px] bg-white/20 px-2 py-0.5 rounded font-medium">
                   {flow.summaryTitle || intendedUse}
                 </span>
               </div>
 
-              <div className="p-4 space-y-4 text-xs">
-                {/* Outcome-first: module + SMART indication, then derived source/type */}
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-4 border-b border-slate-200 pb-4">
-                  <div className="md:col-span-9 space-y-3">
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-                      <div>
-                        <div className="flex items-center justify-between mb-2">
-                          <label className="block text-[11px] font-bold text-slate-700">1. SPERM SOURCE</label>
-                          <button
-                            type="button"
-                            onClick={() => setCurrentView('semen-donor')}
-                            className="text-[10px] font-bold text-blue-600 hover:text-blue-800 hover:underline cursor-pointer"
-                            title="Open Donor Semen Master Bank"
+              <div className="p-3 space-y-2.5 text-xs">
+                {/* Radios Row: Source, Sample State, Intended Use */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 border-b border-slate-200 pb-2.5">
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block text-[10px] font-bold uppercase tracking-wide text-slate-600">1. Sperm Source</label>
+                      <button
+                        type="button"
+                        onClick={() => setCurrentView('semen-donor')}
+                        className="text-[10px] font-bold text-blue-600 hover:text-blue-800 hover:underline cursor-pointer"
+                        title="Open Donor Semen Master Bank"
+                      >
+                        Donor List ➔
+                      </button>
+                    </div>
+                    <div className="space-y-1">
+                      {(['Husband / Partner', 'Donor'] as SpermSource[]).map((src) => {
+                        const donorBlocked = intendedUse === 'Semen Analysis' && src === 'Donor';
+                        return (
+                          <label
+                            key={src}
+                            className={`flex items-center gap-1.5 text-[11px] font-medium ${
+                              donorBlocked ? 'cursor-not-allowed text-slate-400' : 'cursor-pointer text-slate-700'
+                            }`}
                           >
-                            Donor List ➔
-                          </button>
-                        </div>
-                        <div className="space-y-2">
-                          {(['Husband / Partner', 'Donor'] as SpermSource[]).map((src) => {
-                            const donorBlocked = intendedUse === 'Semen Analysis' && src === 'Donor';
-                            return (
-                              <label
-                                key={src}
-                                className={`flex items-center gap-2 text-[11px] font-medium ${
-                                  donorBlocked ? 'cursor-not-allowed text-slate-400' : 'cursor-pointer text-slate-700'
-                                }`}
-                              >
-                                <input
-                                  type="radio"
-                                  name="spermSource"
-                                  checked={spermSource === src}
-                                  disabled={donorBlocked}
-                                  onChange={() =>
-                                    applyRadios({
-                                      source: src,
-                                      state:
-                                        src === 'Donor' && intendedUse !== 'Cryopreservation' && sampleState === 'Fresh'
-                                          ? 'Frozen'
-                                          : sampleState,
-                                    })
-                                  }
-                                  className="h-4 w-4 text-blue-600 border-slate-300"
-                                />
-                                <span>{src}</span>
-                              </label>
-                            );
-                          })}
-                        </div>
-                      </div>
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-700 mb-2">2. SAMPLE STATE</label>
-                        <div className="space-y-2">
-                          {(['Fresh', 'Frozen', 'Thawed / Prepared'] as SampleState[]).map((state) => {
-                            const donorFreshBlocked =
-                              spermSource === 'Donor' &&
-                              state === 'Fresh' &&
-                              intendedUse !== 'Cryopreservation';
-                            const analysisFrozenBlocked = intendedUse === 'Semen Analysis' && state !== 'Fresh';
-                            const cryoThawBlocked = intendedUse === 'Cryopreservation' && state === 'Thawed / Prepared';
-                            const blocked = donorFreshBlocked || analysisFrozenBlocked || cryoThawBlocked;
-                            return (
-                              <label
-                                key={state}
-                                className={`flex items-center gap-2 text-[11px] font-medium ${
-                                  blocked ? 'cursor-not-allowed text-slate-400' : 'cursor-pointer text-slate-700'
-                                }`}
-                              >
-                                <input
-                                  type="radio"
-                                  name="sampleState"
-                                  checked={sampleState === state}
-                                  disabled={blocked}
-                                  onChange={() => applyRadios({ state })}
-                                  className="h-4 w-4 text-blue-600 border-slate-300"
-                                />
-                                <span>{state}</span>
-                              </label>
-                            );
-                          })}
-                        </div>
-                      </div>
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-700 mb-2">3. INTENDED USE</label>
-                        <div className="space-y-2">
-                          {(['Semen Analysis', 'IUI', 'IVF / ICSI', 'Cryopreservation'] as IntendedUse[]).map((use) => {
-                            const hsaDonorDisabled = spermSource === 'Donor' && use === 'Semen Analysis';
-                            return (
-                              <label
-                                key={use}
-                                className={`flex items-center gap-2 text-[11px] font-medium ${
-                                  hsaDonorDisabled ? 'cursor-not-allowed text-slate-400' : 'cursor-pointer text-slate-700'
-                                }`}
-                              >
-                                <input
-                                  type="radio"
-                                  name="intendedUse"
-                                  checked={intendedUse === use}
-                                  disabled={hsaDonorDisabled}
-                                  onChange={() => applyRadios({ use })}
-                                  className="h-4 w-4 text-blue-600 border-slate-300"
-                                />
-                                <span>{use}</span>
-                              </label>
-                            );
-                          })}
-                        </div>
-                        {intendedUse === 'Semen Analysis' && (
-                          <div className="mt-3">
-                            <select
-                              value={`${semenAnalysisType}|${flowSel.analysisEntryPath}`}
-                              onChange={(e) => {
-                                const [type, path] = e.target.value.split('|') as [SemenAnalysisType, AnalysisEntryPath];
-                                patchFlow({ analysisType: type, iuiIndication: type, analysisEntryPath: path });
-                              }}
-                              className="h-7 w-full rounded border border-slate-300 bg-white px-2 text-[11px] font-bold text-slate-800"
-                            >
-                              <option value="HSA|iui">HSA — Via IUI</option>
-                              <option value="HSA|cycle">HSA — Via Cycle</option>
-                              <option value="SQA|iui">SQA — Via IUI</option>
-                              <option value="SQA|cycle">SQA — Via Cycle</option>
-                            </select>
-                          </div>
-                        )}
-                        {intendedUse === 'Cryopreservation' && (
-                          <div className="mt-3">
-                            <button
-                              type="button"
-                              onClick={() => setCurrentView(spermSource === 'Donor' ? 'semen-donor' : 'semen-self')}
-                              className="w-full flex items-center justify-center gap-1.5 rounded-lg border border-purple-200 bg-purple-50 hover:bg-purple-100 py-1.5 text-[11px] font-bold text-purple-700 transition cursor-pointer"
-                            >
-                              <span>❄️ Open {spermSource === 'Donor' ? 'Semen Donor Master ➔' : 'Semen Self Cryo ➔'}</span>
-                            </button>
-                          </div>
-                        )}
-                        {intendedUse === 'IUI' && (
-                          <div className="mt-3 flex items-center gap-4">
-                            {(['SINGLE', 'DOUBLE'] as const).map((n) => (
-                              <label key={n} className="flex items-center gap-1.5 cursor-pointer text-[11px] font-bold">
-                                <input
-                                  type="radio"
-                                  name="iuiInscription"
-                                  checked={(flow.iuiInscription || 'SINGLE') === n}
-                                  onChange={() => {
-                                    patchFlow({
-                                      iuiIndication: iuiIndicationForRadios(spermSource, sampleState, n === 'DOUBLE'),
-                                    });
-                                  }}
-                                  className="h-3.5 w-3.5 text-blue-600"
-                                />
-                                {n}
-                              </label>
-                            ))}
-                          </div>
-                        )}
-                        {intendedUse === 'IVF / ICSI' && (
-                          <div className="mt-3 flex items-center gap-4">
-                            {(['IVF', 'ICSI'] as CycleIndication[]).map((c) => (
-                              <label key={c} className="flex items-center gap-1.5 cursor-pointer text-[11px] font-bold">
-                                <input type="radio" name="cycleIndication" checked={flowSel.cycleIndication === c} onChange={() => patchFlow({ cycleIndication: c })} className="h-3.5 w-3.5 text-blue-600" />
-                                {c}
-                              </label>
-                            ))}
-                          </div>
-                        )}
-                      </div>
+                            <input
+                              type="radio"
+                              name="spermSource"
+                              checked={spermSource === src}
+                              disabled={donorBlocked}
+                              onChange={() =>
+                                applyRadios({
+                                  source: src,
+                                  state:
+                                    src === 'Donor' && intendedUse !== 'Cryopreservation' && sampleState === 'Fresh'
+                                      ? 'Frozen'
+                                      : sampleState,
+                                })
+                              }
+                              className="h-3.5 w-3.5 text-blue-600 border-slate-300"
+                            />
+                            <span>{src}</span>
+                          </label>
+                        );
+                      })}
                     </div>
                   </div>
 
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase tracking-wide text-slate-600 mb-1">2. Sample State</label>
+                    <div className="space-y-1">
+                      {(['Fresh', 'Frozen', 'Thawed / Prepared'] as SampleState[]).map((state) => {
+                        const donorFreshBlocked =
+                          spermSource === 'Donor' &&
+                          state === 'Fresh' &&
+                          intendedUse !== 'Cryopreservation';
+                        const analysisFrozenBlocked = intendedUse === 'Semen Analysis' && state !== 'Fresh';
+                        const cryoThawBlocked = intendedUse === 'Cryopreservation' && state === 'Thawed / Prepared';
+                        const blocked = donorFreshBlocked || analysisFrozenBlocked || cryoThawBlocked;
+                        return (
+                          <label
+                            key={state}
+                            className={`flex items-center gap-1.5 text-[11px] font-medium ${
+                              blocked ? 'cursor-not-allowed text-slate-400' : 'cursor-pointer text-slate-700'
+                            }`}
+                          >
+                            <input
+                              type="radio"
+                              name="sampleState"
+                              checked={sampleState === state}
+                              disabled={blocked}
+                              onChange={() => applyRadios({ state })}
+                              className="h-3.5 w-3.5 text-blue-600 border-slate-300"
+                            />
+                            <span>{state}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
 
-                  {/* Collection Parameters — shown when SMART requires a fresh collection */}
-                  <div className={`md:col-span-3 space-y-2.5 ${flow.collectionRequired ? '' : 'opacity-40 pointer-events-none'}`}>
-                    {!flow.collectionRequired && (
-                      <p className="text-[9px] font-bold uppercase tracking-wide text-slate-500">
-                        Collection N/A for this outcome (frozen bank / TIC)
-                      </p>
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase tracking-wide text-slate-600 mb-1">3. Intended Use</label>
+                    <div className="grid grid-cols-2 gap-x-2 gap-y-1">
+                      {(['Semen Analysis', 'IUI', 'IVF / ICSI', 'Cryopreservation'] as IntendedUse[]).map((use) => {
+                        const hsaDonorDisabled = spermSource === 'Donor' && use === 'Semen Analysis';
+                        return (
+                          <label
+                            key={use}
+                            className={`flex items-center gap-1.5 text-[11px] font-medium truncate ${
+                              hsaDonorDisabled ? 'cursor-not-allowed text-slate-400' : 'cursor-pointer text-slate-700'
+                            }`}
+                          >
+                            <input
+                              type="radio"
+                              name="intendedUse"
+                              checked={intendedUse === use}
+                              disabled={hsaDonorDisabled}
+                              onChange={() => applyRadios({ use })}
+                              className="h-3.5 w-3.5 text-blue-600 border-slate-300 shrink-0"
+                            />
+                            <span className="truncate">{use}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                    {intendedUse === 'Semen Analysis' && (
+                      <div className="mt-1.5">
+                        <select
+                          value={`${semenAnalysisType}|${flowSel.analysisEntryPath}`}
+                          onChange={(e) => {
+                            const [type, path] = e.target.value.split('|') as [SemenAnalysisType, AnalysisEntryPath];
+                            patchFlow({ analysisType: type, iuiIndication: type, analysisEntryPath: path });
+                          }}
+                          className="h-7 w-full rounded border border-slate-300 bg-white px-2 text-[11px] font-bold text-slate-800"
+                        >
+                          <option value="HSA|iui">HSA — Via IUI</option>
+                          <option value="HSA|cycle">HSA — Via Cycle</option>
+                          <option value="SQA|iui">SQA — Via IUI</option>
+                          <option value="SQA|cycle">SQA — Via Cycle</option>
+                        </select>
+                      </div>
                     )}
-                    <div>
-                      <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Collection Date / Time</label>
-                      <input
-                        type="datetime-local"
-                        value={collectionDateTime}
-                        onChange={(e) => setCollectionDateTime(e.target.value)}
-                        className="h-7 w-full rounded border border-slate-300 px-2 text-[11px] outline-none focus:border-blue-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Collection Method</label>
-                      <select
-                        value={collectionMethod}
-                        onChange={(e) => setCollectionMethod(e.target.value)}
-                        className="h-7 w-full rounded border border-slate-300 px-2 text-[11px] outline-none focus:border-blue-500"
-                      >
-                        <option>Masturbation</option>
-                        <option>PESA</option>
-                        <option>TESA / TESE</option>
-                        <option>Micro-TESE</option>
-                        <option>Surgical Retrieval</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Abstinence (Days)</label>
-                      <input
-                        type="number"
-                        value={abstinenceDays}
-                        onChange={(e) => setAbstinenceDays(Number(e.target.value))}
-                        className="h-7 w-full rounded border border-slate-300 px-2 text-[11px] outline-none focus:border-blue-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Collected By</label>
-                      <select
-                        value={collectedBy}
-                        onChange={(e) => setCollectedBy(e.target.value)}
-                        className="h-7 w-full rounded border border-slate-300 px-2 text-[11px] outline-none focus:border-blue-500"
-                      >
-                        <option value="">Select</option>
-                        <option>EMB-01 - Dr. Satish</option>
-                        <option>EMB-02 - Dr. Amit Verma</option>
-                        <option>EMB-03 - Dr. Neha Kapoor</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Received By</label>
-                      <select
-                        value={receivedBy}
-                        onChange={(e) => setReceivedBy(e.target.value)}
-                        className="h-7 w-full rounded border border-slate-300 px-2 text-[11px] outline-none focus:border-blue-500"
-                      >
-                        <option value="">Select</option>
-                        <option>EMB-01 - Dr. Satish</option>
-                        <option>EMB-02 - Dr. Amit Verma</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Notes</label>
-                      <input
-                        type="text"
-                        value={notes}
-                        onChange={(e) => setNotes(e.target.value)}
-                        placeholder="Enter notes if any..."
-                        className="h-7 w-full rounded border border-slate-300 px-2 text-[11px] outline-none focus:border-blue-500"
-                      />
-                    </div>
+                    {intendedUse === 'Cryopreservation' && (
+                      <div className="mt-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setCurrentView(spermSource === 'Donor' ? 'semen-donor' : 'semen-self')}
+                          className="w-full flex items-center justify-center gap-1 rounded border border-purple-200 bg-purple-50 hover:bg-purple-100 py-1 text-[10px] font-bold text-purple-700 transition cursor-pointer"
+                        >
+                          <span>❄️ Open {spermSource === 'Donor' ? 'Semen Donor Master ➔' : 'Semen Self Cryo ➔'}</span>
+                        </button>
+                      </div>
+                    )}
+                    {intendedUse === 'IUI' && (
+                      <div className="mt-1.5 flex items-center gap-3">
+                        {(['SINGLE', 'DOUBLE'] as const).map((n) => (
+                          <label key={n} className="flex items-center gap-1 cursor-pointer text-[10px] font-bold">
+                            <input
+                              type="radio"
+                              name="iuiInscription"
+                              checked={(flow.iuiInscription || 'SINGLE') === n}
+                              onChange={() => {
+                                patchFlow({
+                                  iuiIndication: iuiIndicationForRadios(spermSource, sampleState, n === 'DOUBLE'),
+                                });
+                              }}
+                              className="h-3 w-3 text-blue-600"
+                            />
+                            {n}
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                    {intendedUse === 'IVF / ICSI' && (
+                      <div className="mt-1.5 flex items-center gap-3">
+                        {(['IVF', 'ICSI'] as CycleIndication[]).map((c) => (
+                          <label key={c} className="flex items-center gap-1 cursor-pointer text-[10px] font-bold">
+                            <input type="radio" name="cycleIndication" checked={flowSel.cycleIndication === c} onChange={() => patchFlow({ cycleIndication: c })} className="h-3 w-3 text-blue-600" />
+                            {c}
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Collection Parameters — Horizontal 6-col / 3x2 grid */}
+                <div className={`grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 border-b border-slate-200 pb-2.5 ${flow.collectionRequired ? '' : 'opacity-40 pointer-events-none'}`}>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Collection Date/Time</label>
+                    <input
+                      type="datetime-local"
+                      value={collectionDateTime}
+                      onChange={(e) => setCollectionDateTime(e.target.value)}
+                      className="h-7 w-full rounded border border-slate-300 px-1.5 text-[10px] outline-none focus:border-blue-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Method</label>
+                    <select
+                      value={collectionMethod}
+                      onChange={(e) => setCollectionMethod(e.target.value)}
+                      className="h-7 w-full rounded border border-slate-300 px-1.5 text-[11px] outline-none focus:border-blue-500"
+                    >
+                      <option>Masturbation</option>
+                      <option>PESA</option>
+                      <option>TESA / TESE</option>
+                      <option>Micro-TESE</option>
+                      <option>Surgical Retrieval</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Abstinence (Days)</label>
+                    <input
+                      type="number"
+                      value={abstinenceDays}
+                      onChange={(e) => setAbstinenceDays(Number(e.target.value))}
+                      className="h-7 w-full rounded border border-slate-300 px-2 text-[11px] outline-none focus:border-blue-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Collected By</label>
+                    <select
+                      value={collectedBy}
+                      onChange={(e) => setCollectedBy(e.target.value)}
+                      className="h-7 w-full rounded border border-slate-300 px-1.5 text-[11px] outline-none focus:border-blue-500"
+                    >
+                      <option value="">Select</option>
+                      <option>EMB-01 - Dr. Satish</option>
+                      <option>EMB-02 - Dr. Amit Verma</option>
+                      <option>EMB-03 - Dr. Neha Kapoor</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Received By</label>
+                    <select
+                      value={receivedBy}
+                      onChange={(e) => setReceivedBy(e.target.value)}
+                      className="h-7 w-full rounded border border-slate-300 px-1.5 text-[11px] outline-none focus:border-blue-500"
+                    >
+                      <option value="">Select</option>
+                      <option>EMB-01 - Dr. Satish</option>
+                      <option>EMB-02 - Dr. Amit Verma</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Notes</label>
+                    <input
+                      type="text"
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      placeholder="Notes..."
+                      className="h-7 w-full rounded border border-slate-300 px-2 text-[11px] outline-none focus:border-blue-500"
+                    />
                   </div>
                 </div>
 
                 {/* Middle Section: Sample ID, RFID Barcode & Status */}
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center border-b border-slate-200 pb-4">
-                  <div className="md:col-span-6">
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Original Sample ID</label>
-                    <div className="flex items-center gap-1.5">
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end border-b border-slate-200 pb-2.5">
+                  <div className="md:col-span-5">
+                    <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Original Sample ID</label>
+                    <div className="flex items-center gap-1">
                       <input
                         type="text"
                         value={sampleId}
                         onChange={(e) => setSampleId(e.target.value)}
-                        className="h-8 w-full rounded border border-slate-300 px-2 font-mono font-bold text-xs text-slate-800"
+                        className="h-7 w-full rounded border border-slate-300 px-2 font-mono font-bold text-xs text-slate-800"
                       />
                       <button
                         type="button"
                         onClick={handleGenerateSampleId}
-                        className="h-8 rounded bg-[#0b4a8b] hover:bg-blue-800 px-2.5 text-[10px] font-bold text-white whitespace-nowrap"
+                        className="h-7 rounded bg-[#0b4a8b] hover:bg-blue-800 px-2 text-[10px] font-bold text-white whitespace-nowrap"
                       >
                         Generate ID
                       </button>
@@ -907,43 +861,42 @@ export function SpermWitnessingClient() {
                   </div>
 
                   {/* RFID / Barcode */}
-                  <div className="md:col-span-6">
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">RFID / Barcode</label>
-                    <div className="flex items-center gap-1.5">
+                  <div className="md:col-span-7">
+                    <div className="flex items-center justify-between mb-0.5">
+                      <label className="block text-[10px] font-bold text-slate-600">RFID / Barcode</label>
+                      {isValidated ? (
+                        <span className="rounded bg-emerald-100 border border-emerald-300 px-1.5 py-0.2 text-[9px] font-bold text-emerald-800">
+                          VALIDATED ✓
+                        </span>
+                      ) : (
+                        <span className="rounded bg-rose-100 border border-rose-300 px-1.5 py-0.2 text-[9px] font-bold text-rose-700">
+                          NOT YET VALIDATED
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1">
                       <input
                         type="text"
                         value={rfidBarcode}
                         onChange={(e) => setRfidBarcode(e.target.value)}
                         placeholder="Scan / Enter Barcode or RFID"
-                        className="h-8 w-full rounded border border-slate-300 px-2 text-xs font-mono"
+                        className="h-7 w-full rounded border border-slate-300 px-2 text-xs font-mono"
                       />
                       <button
                         type="button"
                         onClick={handleBarcodeScan}
-                        className="h-8 rounded bg-[#0b4a8b] hover:bg-blue-800 px-4 text-xs font-bold text-white whitespace-nowrap"
+                        className="h-7 rounded bg-[#0b4a8b] hover:bg-blue-800 px-3 text-[11px] font-bold text-white whitespace-nowrap"
                       >
                         Scan
                       </button>
-                    </div>
-                    <div className="mt-2 flex items-center gap-2">
-                      <span className="text-[10px] text-slate-500 font-bold uppercase">Status</span>
-                      {isValidated ? (
-                        <span className="rounded bg-emerald-100 border border-emerald-300 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800">
-                          VALIDATED ✓
-                        </span>
-                      ) : (
-                        <span className="rounded bg-rose-100 border border-rose-300 px-2.5 py-0.5 text-[10px] font-bold text-rose-700">
-                          NOT YET VALIDATED
-                        </span>
-                      )}
                     </div>
                   </div>
                 </div>
 
                 {/* SOURCE DETAILS */}
                 <div>
-                  <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-2">SOURCE DETAILS</h4>
-                  <div className="grid grid-cols-2 sm:grid-cols-7 gap-3 items-end">
+                  <h4 className="text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">Source Details</h4>
+                  <div className="grid grid-cols-2 sm:grid-cols-7 gap-2 items-end">
                     <div>
                       <label className="block text-[10px] text-slate-500 mb-0.5">
                         {spermSource === 'Donor' ? 'Donor ID' : 'Husband / Partner ID'}
@@ -1075,13 +1028,13 @@ export function SpermWitnessingClient() {
             {/* 2. VALIDATION SUMMARY (COL 4) */}
             <div className="lg:col-span-4 rounded-xl border border-slate-300/80 bg-white shadow-xs overflow-hidden flex flex-col justify-between">
               <div>
-                <div className="bg-[#0b4a8b] px-4 py-2 text-white flex items-center justify-between">
-                  <h2 className="text-xs font-bold uppercase tracking-wider">
+                <div className="bg-[#0b4a8b] px-3 py-1.5 text-white flex items-center justify-between">
+                  <h2 className="text-[11px] font-bold uppercase tracking-wider">
                     2. VALIDATION SUMMARY
                   </h2>
                 </div>
 
-                <div className="p-4 space-y-2 text-xs">
+                <div className="p-2.5 space-y-1 text-xs">
                   {[
                     { key: 'patientCoupleMatch', label: 'Patient / Couple Match', ok: hasPatient },
                     { key: 'cycleVisitMatch', label: 'Cycle / Visit Match', ok: hasPatient },
@@ -1092,7 +1045,7 @@ export function SpermWitnessingClient() {
                     { key: 'processSequenceValid', label: 'Process Sequence Valid', ok: hasPatient && isValidated },
                     { key: 'operatorAuthorized', label: 'Operator Authorized', ok: Boolean(user) },
                   ].map(({ key, label, ok }) => (
-                    <div key={key} className="flex items-center justify-between border-b border-slate-100 pb-1">
+                    <div key={key} className="flex items-center justify-between border-b border-slate-100 pb-0.5">
                       <span className="text-slate-600 text-[11px]">{label}</span>
                       <span className={`font-bold text-xs ${ok ? 'text-emerald-600' : 'text-slate-300'}`}>{ok ? '✓' : '—'}</span>
                     </div>
@@ -1100,28 +1053,28 @@ export function SpermWitnessingClient() {
 
                   {/* Status Banner */}
                   {hasPatient ? (
-                    <div className="mt-4 rounded-xl border border-emerald-300 bg-emerald-50 p-3 flex items-center gap-3">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white shadow-xs">
-                        <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                    <div className="mt-2 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-2 flex items-center gap-2.5">
+                      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white shadow-2xs">
+                        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                           <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
                           <polyline points="9 12 11 14 15 10" />
                         </svg>
                       </div>
                       <div>
-                        <div className="font-black text-emerald-900 text-xs tracking-wide">PATIENT SELECTED</div>
-                        <div className="text-[11px] text-emerald-800">Complete sample details, then continue.</div>
+                        <div className="font-black text-emerald-900 text-[11px] tracking-wide leading-tight">PATIENT SELECTED</div>
+                        <div className="text-[10px] text-emerald-800">Complete sample details, then continue.</div>
                       </div>
                     </div>
                   ) : (
-                    <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-3">
-                      <div className="font-black text-amber-900 text-xs tracking-wide">NO PATIENT SELECTED</div>
-                      <div className="text-[11px] text-amber-800">Use Select Patient in the top bar. No sample data is shown until then.</div>
+                    <div className="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-2">
+                      <div className="font-black text-amber-900 text-[11px] tracking-wide">NO PATIENT SELECTED</div>
+                      <div className="text-[10px] text-amber-800">Use Select Patient in the top bar.</div>
                     </div>
                   )}
                 </div>
               </div>
 
-              <div className="p-4 pt-0 flex items-center gap-2">
+              <div className="p-2.5 pt-0 flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => {
@@ -1132,14 +1085,14 @@ export function SpermWitnessingClient() {
                     setCurrentView('workflow');
                     showToast(flow.summaryTitle || intendedUse);
                   }}
-                  className="flex-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 py-2.5 text-xs font-bold text-white shadow-xs transition"
+                  className="flex-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 py-1.5 text-xs font-bold text-white shadow-xs transition"
                 >
                   Accept &amp; Continue →
                 </button>
                 <button
                   type="button"
                   onClick={() => showToast('Sample placed on Clinical Hold / Rejected')}
-                  className="rounded-lg bg-rose-600 hover:bg-rose-700 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition"
+                  className="rounded-lg bg-rose-600 hover:bg-rose-700 px-3 py-1.5 text-xs font-bold text-white shadow-xs transition"
                 >
                   Hold / Reject ✕
                 </button>
@@ -1149,102 +1102,102 @@ export function SpermWitnessingClient() {
 
           {/* 3. SAVED SEMEN ANALYSIS RECORDS (SMART DATABASE) */}
           <div className="rounded-xl border border-slate-300/80 bg-white shadow-xs overflow-hidden">
-            <div className="bg-[#0b4a8b] px-4 py-2.5 text-white flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="text-base">🔬</span>
-                <h2 className="text-xs font-bold uppercase tracking-wider">
-                  3. Saved Semen Analysis Records (SMART Database)
+            <div className="bg-[#0b4a8b] px-3 py-1.5 text-white flex items-center justify-between">
+              <div className="flex items-center gap-1.5">
+                <span className="text-sm">🔬</span>
+                <h2 className="text-[11px] font-bold uppercase tracking-wider">
+                  3. Saved Semen Analysis Records
                 </h2>
               </div>
               <div className="flex items-center gap-2">
                 {semenAnalysisList.length > 0 && (
-                  <span className="rounded bg-white/20 px-2 py-0.5 text-[11px] font-semibold text-white">
-                    {semenAnalysisList.length} {semenAnalysisList.length === 1 ? 'Record' : 'Records'} Found
+                  <span className="rounded bg-white/20 px-2 py-0.5 text-[10px] font-semibold text-white">
+                    {semenAnalysisList.length} {semenAnalysisList.length === 1 ? 'Record' : 'Records'}
                   </span>
                 )}
                 {loadingAnalysisList && (
-                  <span className="text-[11px] text-white/80 animate-pulse">Loading...</span>
+                  <span className="text-[10px] text-white/80 animate-pulse">Loading...</span>
                 )}
               </div>
             </div>
 
-            <div className="p-4">
+            <div className="p-2.5">
               {!hasPatient ? (
-                <div className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500">
+                <div className="rounded-lg border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500">
                   Select a patient to view saved semen analysis records.
                 </div>
               ) : loadingAnalysisList ? (
-                <div className="flex items-center justify-center p-8 text-xs text-slate-500">
-                  <span className="mr-2">⏳</span> Loading analysis records from SMART database...
+                <div className="flex items-center justify-center p-4 text-xs text-slate-500">
+                  <span className="mr-2">⏳</span> Loading analysis records...
                 </div>
               ) : semenAnalysisList.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 p-6 text-center text-xs text-slate-500">
-                  No semen analysis records found in SMART database for {patientName}.
+                <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 p-4 text-center text-xs text-slate-500">
+                  No semen analysis records found for {patientName}.
                 </div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs border-collapse">
                     <thead>
-                      <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
-                        <th className="py-2.5 px-3">Date</th>
-                        <th className="py-2.5 px-3">Cycle ID</th>
-                        <th className="py-2.5 px-3">Sample Type</th>
-                        <th className="py-2.5 px-3">Indication</th>
-                        <th className="py-2.5 px-3 text-center bg-blue-50/50">Before Conc</th>
-                        <th className="py-2.5 px-3 text-center bg-blue-50/50">Before Motility</th>
-                        <th className="py-2.5 px-3 text-center bg-emerald-50/50">After Conc</th>
-                        <th className="py-2.5 px-3 text-center bg-emerald-50/50">After Motility</th>
-                        <th className="py-2.5 px-3">Swim Up</th>
-                        <th className="py-2.5 px-3 text-right">Actions</th>
+                      <tr className="border-b border-slate-200 bg-slate-50 text-[10px] font-bold text-slate-600 uppercase tracking-wider">
+                        <th className="py-1.5 px-2.5">Date</th>
+                        <th className="py-1.5 px-2.5">Cycle ID</th>
+                        <th className="py-1.5 px-2.5">Type</th>
+                        <th className="py-1.5 px-2.5">Indication</th>
+                        <th className="py-1.5 px-2.5 text-center bg-blue-50/50">Before Conc</th>
+                        <th className="py-1.5 px-2.5 text-center bg-blue-50/50">Before Mot</th>
+                        <th className="py-1.5 px-2.5 text-center bg-emerald-50/50">After Conc</th>
+                        <th className="py-1.5 px-2.5 text-center bg-emerald-50/50">After Mot</th>
+                        <th className="py-1.5 px-2.5">Swim Up</th>
+                        <th className="py-1.5 px-2.5 text-right">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 text-slate-700">
                       {semenAnalysisList.map((rec) => (
                         <tr key={rec.analysisId} className="hover:bg-slate-50/80 transition-colors">
-                          <td className="py-2.5 px-3 font-semibold text-slate-900">{rec.date || '—'}</td>
-                          <td className="py-2.5 px-3">
-                            <span className="inline-block rounded bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700 border border-slate-200">
+                          <td className="py-1.5 px-2.5 font-semibold text-slate-900">{rec.date || '—'}</td>
+                          <td className="py-1.5 px-2.5">
+                            <span className="inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-700 border border-slate-200">
                               {rec.cycleId || '—'}
                             </span>
                           </td>
-                          <td className="py-2.5 px-3 font-medium">{rec.spermType || 'Husband'}</td>
-                          <td className="py-2.5 px-3">
-                            <span className="rounded bg-blue-100/70 text-blue-800 px-2 py-0.5 text-[10px] font-bold">
+                          <td className="py-1.5 px-2.5 font-medium">{rec.spermType || 'Husband'}</td>
+                          <td className="py-1.5 px-2.5">
+                            <span className="rounded bg-blue-100/70 text-blue-800 px-1.5 py-0.5 text-[10px] font-bold">
                               {rec.indication || 'ICSI'}
                             </span>
                           </td>
-                          <td className="py-2.5 px-3 text-center font-bold text-blue-900 bg-blue-50/30">
+                          <td className="py-1.5 px-2.5 text-center font-bold text-blue-900 bg-blue-50/30">
                             {rec.beforeSperms != null ? `${rec.beforeSperms} M/ml` : '—'}
                           </td>
-                          <td className="py-2.5 px-3 text-center bg-blue-50/30">
+                          <td className="py-1.5 px-2.5 text-center bg-blue-50/30">
                             <span className="font-semibold text-slate-800">{rec.beforeMotility ?? '—'}%</span>
                             {rec.beforeProgMotility != null && (
-                              <span className="text-[10px] text-slate-500 block">Prog: {rec.beforeProgMotility}%</span>
+                              <span className="text-[10px] text-slate-500 ml-1">({rec.beforeProgMotility}%)</span>
                             )}
                           </td>
-                          <td className="py-2.5 px-3 text-center font-bold text-emerald-900 bg-emerald-50/30">
+                          <td className="py-1.5 px-2.5 text-center font-bold text-emerald-900 bg-emerald-50/30">
                             {rec.afterSperms != null ? `${rec.afterSperms} M/ml` : '—'}
                           </td>
-                          <td className="py-2.5 px-3 text-center bg-emerald-50/30">
+                          <td className="py-1.5 px-2.5 text-center bg-emerald-50/30">
                             <span className="font-semibold text-slate-800">{rec.afterMotility ?? '—'}%</span>
                             {rec.afterProgMotility != null && (
-                              <span className="text-[10px] text-slate-500 block">Prog: {rec.afterProgMotility}%</span>
+                              <span className="text-[10px] text-slate-500 ml-1">({rec.afterProgMotility}%)</span>
                             )}
                           </td>
-                          <td className="py-2.5 px-3">
+                          <td className="py-1.5 px-2.5">
                             <span className="font-medium text-slate-700">{rec.trialSwimUp || '—'}</span>
                           </td>
-                          <td className="py-2.5 px-3 text-right">
+                          <td className="py-1.5 px-2.5 text-right">
                             <button
                               type="button"
                               onClick={() => {
                                 setSelectedAnalysisModal(rec);
                                 setIsAnalysisModalOpen(true);
                               }}
-                              className="inline-flex items-center gap-1 rounded bg-[#0b4a8b] hover:bg-[#083564] px-2.5 py-1 text-[11px] font-bold text-white shadow-xs transition"
+                              className="inline-flex items-center gap-1 rounded bg-[#0b4a8b] hover:bg-[#083564] px-2 py-1 text-[10px] font-bold text-white shadow-2xs transition"
                             >
-                              <span>View Full Analysis</span>
-                              <span className="text-xs">↗</span>
+                              <span>View</span>
+                              <span>↗</span>
                             </button>
                           </td>
                         </tr>

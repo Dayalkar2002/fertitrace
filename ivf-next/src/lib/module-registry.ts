@@ -109,7 +109,6 @@ export const MODULE_REGISTRY: ModuleDefinition[] = [
     hubLinks: [
       { label: 'Fresh Cycles Statistics', href: '/reports/statistics/fresh-cycles', description: 'Fresh cycle stats report' },
       { label: 'Frozen Cycles Statistics', href: '/reports/statistics/frozen-cycles', description: 'Frozen cycle stats report' },
-      { label: 'IVF Summary', href: '/reports/ivf-summary' },
       { label: 'Dashboard', href: '/dashboard' },
     ],
   },
@@ -208,13 +207,6 @@ export const MODULE_REGISTRY: ModuleDefinition[] = [
     description: 'Report viewer — rptARTCYCLESUMMARY.aspx.',
     kind: 'report',
     report: patientReport('spRptARTCycleSummary', REPORT_PARAMS, 1, { requiresDateRange: true }),
-  },
-  {
-    path: 'reports/qrcode-list',
-    title: 'QR Code List',
-    description: 'Report viewer — QRCodeList.aspx.',
-    kind: 'report',
-    report: patientReport('spRptQRCodeList', REPORT_PARAMS_NO_DATE, 1, { requiresPatient: false }),
   },
   {
     path: 'reports/ivf-summary',

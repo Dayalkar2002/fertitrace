@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/auth-context';
 import type { AuthUser } from '@/lib/types/auth';
@@ -161,13 +162,16 @@ export function LoginForm() {
             />
             <span className="text-xs text-slate-600 font-medium">Remember Me</span>
           </label>
-          <a
-            href="#"
-            onClick={(e) => e.preventDefault()}
+          <Link
+            href={
+              username.includes('@')
+                ? `/forgot-password?email=${encodeURIComponent(username.trim())}`
+                : '/forgot-password'
+            }
             className="text-xs font-semibold text-[#6345A6] hover:text-[#543993] hover:underline transition-colors"
           >
             Forgot Password?
-          </a>
+          </Link>
         </div>
 
         {/* Primary Gradient Purple Login Button */}

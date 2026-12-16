@@ -1,7 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUser, authUnauthorizedResponse } from '@/lib/auth/verify-auth';
-import { getClinicalCycleDates, getClinicalDoctors } from '@/lib/services-server/clinical-cycle.service';
-import { loadClinicalTransferRecord, saveClinicalTransferRecord, updateSingleEmbryoLocation } from '@/lib/services-server/clinical-transfer.service';
+import { getClinicalCycleDates } from '@/lib/services-server/clinical-cycle.service';
+import {
+  getDonorAllottedCounts,
+  getDonorCyclesList,
+  getRecipientCyclesList,
+  getTransferLookups,
+  loadClinicalTransferRecord,
+  saveClinicalTransferRecord,
+  updateSingleEmbryoLocation,
+} from '@/lib/services-server/clinical-transfer.service';
 
 export async function GET(req: NextRequest) {
   const user = getAuthenticatedUser(req);
@@ -13,12 +21,31 @@ export async function GET(req: NextRequest) {
   const satId = Number(searchParams.get('satId') || 0);
 
   if (action === 'lookups') {
-    const doctors = await getClinicalDoctors();
-    return NextResponse.json({ success: true, data: { doctors } });
+    const data = await getTransferLookups(satId);
+    return NextResponse.json({ success: true, data });
   }
 
   if (action === 'cycle-dates') {
     const data = await getClinicalCycleDates(patId, satId);
+    return NextResponse.json({ success: true, data });
+  }
+
+  if (action === 'donor-cycles') {
+    const donorPatId = Number(searchParams.get('donorPatId') || patId);
+    const data = await getDonorCyclesList(donorPatId, satId);
+    return NextResponse.json({ success: true, data });
+  }
+
+  if (action === 'allotted') {
+    const cycId = searchParams.get('cycId') || '';
+    const cycleDate = searchParams.get('cycleDate') || '';
+    const data = await getDonorAllottedCounts('bt', patId, satId, cycId, cycleDate);
+    return NextResponse.json({ success: true, data });
+  }
+
+  if (action === 'recipient-cycles') {
+    const recipientId = Number(searchParams.get('recipientId') || 0);
+    const data = await getRecipientCyclesList(recipientId);
     return NextResponse.json({ success: true, data });
   }
 
@@ -38,7 +65,7 @@ export async function POST(req: NextRequest) {
 
   const payload = await req.json();
   const res = await saveClinicalTransferRecord('bt', payload);
-  return NextResponse.json(res, { status: res.success ? 200 : 500 });
+  return NextResponse.json(res, { status: res.success ? 200 : 400 });
 }
 
 export async function PATCH(req: NextRequest) {
@@ -47,5 +74,5 @@ export async function PATCH(req: NextRequest) {
 
   const { rowId, location, action, patId, satId } = await req.json();
   const res = await updateSingleEmbryoLocation('bt', Number(rowId), location, action, patId, satId);
-  return NextResponse.json(res, { status: res.success ? 200 : 500 });
+  return NextResponse.json(res, { status: res.success ? 200 : 400 });
 }

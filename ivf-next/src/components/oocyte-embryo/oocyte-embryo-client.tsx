@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { usePatient } from '@/contexts/patient-context';
 import { useAuth } from '@/contexts/auth-context';
 import { usePatientIds } from '@/components/clinical/clinical-shared';
@@ -29,154 +29,6 @@ export type OocyteEmbryoTab =
   | 'cryopreservation'
   | 'thaw'
   | 'embryo-disposition';
-
-const INITIAL_OOCYTES: OocyteItem[] = [
-  {
-    id: '1',
-    oocyteId: 'OO-26-001201',
-    collectionDateTime: '18-Aug-2026 09:20',
-    maturity: 'MII',
-    morphologyGrade: 'A',
-    status: 'Fertilized',
-    fertilizationResult: '2PN',
-    embryoId: 'EMB-26-01',
-    day3Grade: '8-Cell Grade A',
-    day5Grade: '4AA',
-    transferStatus: 'Transferred',
-  },
-  {
-    id: '2',
-    oocyteId: 'OO-26-001202',
-    collectionDateTime: '18-Aug-2026 09:21',
-    maturity: 'MII',
-    morphologyGrade: 'A',
-    status: 'Fertilized',
-    fertilizationResult: '2PN',
-    embryoId: 'EMB-26-02',
-    day3Grade: '8-Cell Grade A',
-    day5Grade: '4AA',
-    transferStatus: 'Transferred',
-  },
-  {
-    id: '3',
-    oocyteId: 'OO-26-001203',
-    collectionDateTime: '18-Aug-2026 09:22',
-    maturity: 'MII',
-    morphologyGrade: 'B',
-    status: 'Fertilized',
-    fertilizationResult: '2PN',
-    embryoId: 'EMB-26-03',
-    day3Grade: '6-Cell Grade B',
-    day5Grade: '3AB',
-    cryoStrawNo: 'STR-26-001',
-    transferStatus: 'Cryopreserved',
-  },
-  {
-    id: '4',
-    oocyteId: 'OO-26-001204',
-    collectionDateTime: '18-Aug-2026 09:22',
-    maturity: 'MI',
-    morphologyGrade: '-',
-    status: 'Immature',
-    fertilizationResult: '0PN',
-    transferStatus: 'Culturing',
-  },
-  {
-    id: '5',
-    oocyteId: 'OO-26-001205',
-    collectionDateTime: '18-Aug-2026 09:23',
-    maturity: 'GV',
-    morphologyGrade: '-',
-    status: 'Immature',
-    fertilizationResult: '0PN',
-    transferStatus: 'Culturing',
-  },
-  {
-    id: '6',
-    oocyteId: 'OO-26-001206',
-    collectionDateTime: '18-Aug-2026 09:24',
-    maturity: 'MII',
-    morphologyGrade: 'A',
-    status: 'Fertilized',
-    fertilizationResult: '2PN',
-    embryoId: 'EMB-26-04',
-    day3Grade: '8-Cell Grade A',
-    day5Grade: '3BA',
-    cryoStrawNo: 'STR-26-002',
-    transferStatus: 'Cryopreserved',
-  },
-  {
-    id: '7',
-    oocyteId: 'OO-26-001207',
-    collectionDateTime: '18-Aug-2026 09:25',
-    maturity: 'MII',
-    morphologyGrade: 'B',
-    status: 'Fertilized',
-    fertilizationResult: '2PN',
-    embryoId: 'EMB-26-05',
-    day3Grade: '7-Cell Grade B',
-    day5Grade: '3BB',
-    cryoStrawNo: 'STR-26-003',
-    transferStatus: 'Cryopreserved',
-  },
-  {
-    id: '8',
-    oocyteId: 'OO-26-001208',
-    collectionDateTime: '18-Aug-2026 09:26',
-    maturity: 'MII',
-    morphologyGrade: 'A',
-    status: 'Fertilized',
-    fertilizationResult: '2PN',
-    embryoId: 'EMB-26-06',
-    day3Grade: '8-Cell Grade A',
-    day5Grade: '4BB',
-    transferStatus: 'Culturing',
-  },
-  {
-    id: '9',
-    oocyteId: 'OO-26-001209',
-    collectionDateTime: '18-Aug-2026 09:27',
-    maturity: 'MII',
-    morphologyGrade: 'B',
-    status: 'Fertilized',
-    fertilizationResult: '2PN',
-    embryoId: 'EMB-26-07',
-    day3Grade: '6-Cell Grade B',
-    day5Grade: 'Early Blast',
-    transferStatus: 'Culturing',
-  },
-  {
-    id: '10',
-    oocyteId: 'OO-26-001210',
-    collectionDateTime: '18-Aug-2026 09:28',
-    maturity: 'MII',
-    morphologyGrade: 'A',
-    status: 'Fertilized',
-    fertilizationResult: '2PN',
-    embryoId: 'EMB-26-08',
-    day3Grade: '8-Cell Grade A',
-    day5Grade: 'Morula',
-    transferStatus: 'Culturing',
-  },
-  {
-    id: '11',
-    oocyteId: 'OO-26-001211',
-    collectionDateTime: '18-Aug-2026 09:29',
-    maturity: 'MII',
-    morphologyGrade: 'B',
-    status: 'Retrieved',
-    transferStatus: 'Culturing',
-  },
-  {
-    id: '12',
-    oocyteId: 'OO-26-001212',
-    collectionDateTime: '18-Aug-2026 09:30',
-    maturity: 'MII',
-    morphologyGrade: 'B',
-    status: 'Retrieved',
-    transferStatus: 'Culturing',
-  },
-];
 
 const EMPTY_SUMMARY: SourceSummary = {
   source: 'IVF',
@@ -325,7 +177,7 @@ export function OocyteEmbryoClient() {
   const [frozenOocytes, setFrozenOocytes] = useState<SelfFrozenOocyte[]>([]);
   const [loadingFrozenOocytes, setLoadingFrozenOocytes] = useState(false);
   const [sourceTab, setSourceTab] = useState<LabSource>('IVF');
-  const [oocytes, setOocytes] = useState<OocyteItem[]>(INITIAL_OOCYTES);
+  const [oocytes, setOocytes] = useState<OocyteItem[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [selectedOocyte, setSelectedOocyte] = useState<OocyteItem | null>(null);
@@ -463,8 +315,20 @@ export function OocyteEmbryoClient() {
   }
 
   // Handle URL query parameter for tab & cryo type reactively
+  const router = useRouter();
   const tabParam = searchParams?.get('tab');
   const typeParam = searchParams?.get('type');
+
+  const handleTabSelect = useCallback(
+    (nextTab: OocyteEmbryoTab) => {
+      setActiveTab(nextTab);
+      const nextParams = new URLSearchParams(searchParams?.toString() || '');
+      nextParams.set('tab', nextTab);
+      if (nextTab !== 'cryopreservation') nextParams.delete('type');
+      router.push(`/oocyte-embryo?${nextParams.toString()}`, { scroll: false });
+    },
+    [router, searchParams]
+  );
 
   useEffect(() => {
     if (
@@ -547,7 +411,7 @@ export function OocyteEmbryoClient() {
   const cycleId = selectedCycleId || summary.cycleId || retrieval?.cycleId || '';
   const cycleType = bothLabs ? 'IVF + ICSI' : sourceTab;
   const cycleDay = 16;
-  const operator = user?.userName || 'Dr. Satish Sharma (EMB-01)';
+  const operator = user?.userName || user?.userLoginName || 'Clinician';
   const sourceEmbryos = useMemo(
     () => embryos.filter((row) => row.source === sourceTab),
     [embryos, sourceTab]
@@ -573,10 +437,7 @@ export function OocyteEmbryoClient() {
         'ICSI',
         ivfList.length
       );
-      const combined = [...ivfList, ...icsiList];
-      if (combined.length > 0) {
-        setOocytes(combined);
-      }
+      setOocytes([...ivfList, ...icsiList]);
     } else {
       const activeSummary = sourceTab === 'ICSI' ? icsiSummary : ivfSummary;
       if (activeSummary && (activeSummary.retrieved > 0 || activeSummary.hasRecord)) {
@@ -587,9 +448,9 @@ export function OocyteEmbryoClient() {
           sourceEmbryos,
           sourceTab
         );
-        if (generated.length > 0) {
-          setOocytes(generated);
-        }
+        setOocytes(generated);
+      } else {
+        setOocytes([]);
       }
     }
   }, [labView, sourceTab, ivfSummary, icsiSummary, selectedCycleId, sourceEmbryos, embryos]);
@@ -927,7 +788,7 @@ export function OocyteEmbryoClient() {
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setActiveTab(tab.id as OocyteEmbryoTab)}
+                onClick={() => handleTabSelect(tab.id as OocyteEmbryoTab)}
                 className={`shrink-0 rounded-xl px-3.5 sm:px-4 py-2 text-xs font-bold transition-all whitespace-nowrap ${
                   active
                     ? 'bg-[#181d38] text-white shadow-sm scale-[1.01]'
@@ -1691,7 +1552,7 @@ export function OocyteEmbryoClient() {
                       <div className="mt-4 flex items-center justify-center gap-3">
                         <button
                           type="button"
-                          onClick={() => setActiveTab('embryo-transfer')}
+                          onClick={() => handleTabSelect('embryo-transfer')}
                           className="inline-flex items-center gap-1.5 rounded-xl border border-purple-300 bg-white px-4 py-2 text-xs font-bold text-purple-800 shadow-2xs hover:bg-purple-50 transition"
                         >
                           <span>🧫 Go to Embryo Transfer (ET)</span>
@@ -1699,7 +1560,7 @@ export function OocyteEmbryoClient() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => setActiveTab('blastocyst-transfer')}
+                          onClick={() => handleTabSelect('blastocyst-transfer')}
                           className="inline-flex items-center gap-1.5 rounded-xl border border-purple-300 bg-white px-4 py-2 text-xs font-bold text-purple-800 shadow-2xs hover:bg-purple-50 transition"
                         >
                           <span>🧬 Go to Blastocyst Transfer (BT)</span>

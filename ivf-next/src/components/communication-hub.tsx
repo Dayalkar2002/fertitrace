@@ -14,12 +14,12 @@ export function CommunicationHub() {
   }
 
   return (
-    <div className="mx-auto max-w-[1280px] space-y-5 pb-10">
-      <div className="flex flex-wrap gap-2">
+    <div className="mx-auto max-w-[1280px] space-y-2.5 pb-4">
+      <div className="flex flex-wrap gap-1.5">
         <button
           type="button"
           onClick={() => setTab('messages')}
-          className={`rounded-full px-4 py-2 text-xs font-bold uppercase tracking-wide ${
+          className={`rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wide ${
             tab === 'messages' ? 'bg-slate-900 text-white' : 'border border-slate-200 bg-white text-slate-600'
           }`}
         >
@@ -28,7 +28,7 @@ export function CommunicationHub() {
         <button
           type="button"
           onClick={() => setTab('alarms')}
-          className={`rounded-full px-4 py-2 text-xs font-bold uppercase tracking-wide ${
+          className={`rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wide ${
             tab === 'alarms' ? 'bg-slate-900 text-white' : 'border border-slate-200 bg-white text-slate-600'
           }`}
         >

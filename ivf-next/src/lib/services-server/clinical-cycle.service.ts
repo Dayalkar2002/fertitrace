@@ -53,6 +53,21 @@ export async function getClinicalDoctors(): Promise<LookupItem[]> {
   }
 
   try {
+    const spRes = await executeDRL<Record<string, unknown>>(
+      'spDoctorMasterExtDRL',
+      buildParams('@DocID,@QueryIndex', [0, 1])
+    );
+    if (spRes.recordset && spRes.recordset.length > 0) {
+      return spRes.recordset.map((r) => ({
+        id: Number(r.ID ?? r.DocID),
+        name: String(r.Name ?? r.DocName ?? '').trim(),
+      }));
+    }
+  } catch {
+    // fallback below
+  }
+
+  try {
     const result = await executeText<Record<string, unknown>>(
       `SELECT DocID AS ID, DocName AS Name FROM DoctorMaster ORDER BY DocName`
     );

@@ -189,7 +189,7 @@ export function SemenSelfForm({ onBack, cryoType = 'Fresh' }: { onBack?: () => v
   }
 
   return (
-    <div className="space-y-4 font-sans text-slate-800 text-xs">
+    <div className="space-y-2.5 font-sans text-slate-800 text-xs">
       {/* Toast Notification */}
       {toast && (
         <div className="fixed top-20 right-6 z-50 flex items-center gap-3 rounded-xl border border-emerald-300 bg-white p-3.5 shadow-xl ring-1 ring-emerald-500/20 animate-in fade-in">
@@ -201,28 +201,24 @@ export function SemenSelfForm({ onBack, cryoType = 'Fresh' }: { onBack?: () => v
       )}
 
       {/* Header bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-2xs">
+        <div className="flex items-center gap-2.5">
           {onBack && (
             <button
               type="button"
               onClick={onBack}
-              className="flex items-center gap-1 rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-100 transition"
+              className="flex items-center gap-1 rounded-lg border border-slate-300 bg-slate-50 px-2 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-100 transition"
             >
-              ← Back to Registration
+              ← Back
             </button>
           )}
-          <div>
-            <h2 className="text-sm font-black text-slate-800 uppercase tracking-tight flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-xs sm:text-sm font-black text-slate-800 uppercase tracking-tight flex items-center gap-1.5">
               <span>❄️ Semen Cryopreservation (Self)</span>
-              <span className="rounded bg-blue-100 text-blue-800 px-2 py-0.5 text-[10px] font-bold">
+              <span className="rounded bg-blue-100 text-blue-800 px-1.5 py-0.5 text-[10px] font-bold">
                 Husband / Partner • {cryoType}
               </span>
             </h2>
-            <p className="text-[11px] text-slate-500">
-              Patient: <strong className="text-slate-700">{patientName}</strong> ({uhid}) • Partner:{' '}
-              <strong className="text-slate-700">{partnerName}</strong> • Operator: {operatorName}
-            </p>
           </div>
         </div>
 
@@ -245,8 +241,8 @@ export function SemenSelfForm({ onBack, cryoType = 'Fresh' }: { onBack?: () => v
 
       {/* MAIN FORM: PRE-FREEZING DETAILS (Image 2) */}
       <form onSubmit={handleSubmit} className="rounded-xl border border-slate-300/80 bg-white shadow-xs overflow-hidden">
-        <div className={`${cryoType === 'Frozen' ? 'bg-slate-600' : 'bg-[#1f5f38]'} px-4 py-2 text-white flex items-center justify-between`}>
-          <h3 className="text-xs font-bold uppercase tracking-wider">
+        <div className={`${cryoType === 'Frozen' ? 'bg-slate-600' : 'bg-[#1f5f38]'} px-3 py-1.5 text-white flex items-center justify-between`}>
+          <h3 className="text-[11px] font-bold uppercase tracking-wider">
             {cryoType === 'Frozen' ? 'Pre Freezing Details (Read-only snapshot)' : 'Pre Freezing Details'}
           </h3>
           <span className="text-[10px] bg-white/20 px-2 py-0.5 rounded font-medium">
@@ -254,9 +250,9 @@ export function SemenSelfForm({ onBack, cryoType = 'Fresh' }: { onBack?: () => v
           </span>
         </div>
 
-        <div className={`p-4 space-y-4 ${cryoType === 'Frozen' ? 'pointer-events-none opacity-70' : ''}`}>
+        <div className={`p-3 space-y-2.5 ${cryoType === 'Frozen' ? 'pointer-events-none opacity-70' : ''}`}>
           {/* Row 1: Volume, Count, Motility, Grades, Cytology, Thaw & Dates */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3 border-b border-slate-200 pb-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2 border-b border-slate-200 pb-2">
             <div>
               <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Volume (ml)</label>
               <input

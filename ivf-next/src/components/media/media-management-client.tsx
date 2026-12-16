@@ -435,46 +435,35 @@ export function MediaManagementClient() {
       <PatientSelectModal open={patientModalOpen} onClose={() => setPatientModalOpen(false)} />
 
       {/* Main Container */}
-      <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 pt-4 sm:pt-5 space-y-5 sm:space-y-6">
+      <div className="mx-auto max-w-7xl px-2 sm:px-4 pt-2 space-y-2.5 pb-4">
         {/* Top Header & Patient Bar */}
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-purple-600">
-                <span className="flex h-2 w-2 rounded-full bg-purple-600 animate-pulse" />
-                Clinical Lab Modules
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-tr from-purple-600 to-indigo-600 text-white shadow-xs">
+                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                  <circle cx="8.5" cy="8.5" r="1.5" />
+                  <polyline points="21 15 16 10 5 21" />
+                </svg>
               </div>
-              <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 flex items-center gap-2.5 mt-0.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-purple-600 to-indigo-600 text-white shadow-md shadow-purple-500/25">
-                  <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-                    <circle cx="8.5" cy="8.5" r="1.5" />
-                    <polyline points="21 15 16 10 5 21" />
-                  </svg>
-                </div>
+              <h1 className="text-base sm:text-lg font-bold tracking-tight text-slate-900">
                 Media Module
               </h1>
-              <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                Capture, categorize, and report clinical cycle images, embryology pictures, and lab documentation.
-              </p>
             </div>
 
             {/* Quick Actions */}
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={handleOpenLibrary}
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-xs hover:border-purple-300 hover:bg-purple-50/50 hover:text-purple-700 transition"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 shadow-2xs hover:border-purple-300 hover:bg-purple-50/50 hover:text-purple-700 transition"
               >
-                <svg className="h-4 w-4 text-purple-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                <svg className="h-3.5 w-3.5 text-purple-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
                   <rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18" />
                   <line x1="7" y1="2" x2="7" y2="22" />
                   <line x1="17" y1="2" x2="17" y2="22" />
                   <line x1="2" y1="12" x2="22" y2="12" />
-                  <line x1="2" y1="7" x2="7" y2="7" />
-                  <line x1="2" y1="17" x2="7" y2="17" />
-                  <line x1="17" y1="17" x2="22" y2="17" />
-                  <line x1="17" y1="7" x2="22" y2="7" />
                 </svg>
                 Shared Media Library
               </button>
@@ -522,29 +511,24 @@ export function MediaManagementClient() {
             </button>
           </div>
         ) : (
-          <div className="space-y-6">
+          <div className="space-y-3">
             {/* Cycle Selection & Upload Form Card */}
-            <div className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4 mb-5">
-                <div>
-                  <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                    <span className="flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
-                    Cycle Media Entry
-                  </h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Select a cycle and upload or associate microscopy and procedure images.
-                  </p>
-                </div>
+            <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2 mb-2.5">
+                <h2 className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <span className="flex h-2 w-2 rounded-full bg-emerald-500" />
+                  Cycle Media Entry
+                </h2>
 
                 {/* Cycle Selector */}
-                <div className="flex items-center gap-2.5">
-                  <label htmlFor="cycleSelect" className="text-xs font-bold text-slate-600">
+                <div className="flex items-center gap-2">
+                  <label htmlFor="cycleSelect" className="text-[11px] font-bold text-slate-600">
                     Cycle ID:
                   </label>
                   {loadingCycles ? (
-                    <div className="h-9 w-44 animate-pulse rounded-xl bg-slate-100" />
+                    <div className="h-7 w-40 animate-pulse rounded-lg bg-slate-100" />
                   ) : cycles.length === 0 ? (
-                    <span className="rounded-xl bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-700 border border-amber-200">
+                    <span className="rounded-lg bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700 border border-amber-200">
                       No cycles found
                     </span>
                   ) : (
@@ -555,7 +539,7 @@ export function MediaManagementClient() {
                         setSelectedCycleId(e.target.value);
                         resetForm();
                       }}
-                      className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-xs focus:border-purple-600 focus:outline-none focus:ring-2 focus:ring-purple-600/20"
+                      className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-bold text-slate-800 shadow-2xs focus:border-purple-600 focus:outline-none focus:ring-2 focus:ring-purple-600/20"
                     >
                       {cycles.map((c) => (
                         <option key={c.cycId} value={c.cycId}>
@@ -569,13 +553,13 @@ export function MediaManagementClient() {
 
               {/* Upload Form (only active if a cycle is selected) */}
               {!selectedCycleId ? (
-                <div className="p-6 text-center text-xs font-medium text-slate-500 bg-slate-50 rounded-2xl">
+                <div className="p-4 text-center text-xs font-medium text-slate-500 bg-slate-50 rounded-xl">
                   Please select a cycle above to upload and manage media.
                 </div>
               ) : (
-                <form onSubmit={handleSaveMedia} className="space-y-4">
+                <form onSubmit={handleSaveMedia} className="space-y-2.5">
                   {editingMediaId && (
-                    <div className="flex items-center justify-between rounded-xl bg-purple-50 px-3.5 py-2 text-xs text-purple-900 border border-purple-200">
+                    <div className="flex items-center justify-between rounded-lg bg-purple-50 px-3 py-1.5 text-xs text-purple-900 border border-purple-200">
                       <span className="font-semibold">
                         Editing media record #{editingMediaId}
                       </span>
@@ -589,10 +573,10 @@ export function MediaManagementClient() {
                     </div>
                   )}
 
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
                     {/* File Name */}
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                      <label className="block text-[11px] font-bold text-slate-700 mb-0.5">
                         File / Title Name <span className="text-rose-500">*</span>
                       </label>
                       <input
@@ -601,19 +585,19 @@ export function MediaManagementClient() {
                         onChange={(e) => setFormFileName(e.target.value)}
                         placeholder="e.g. Oocyte_Day1_GoodQuality"
                         required
-                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-medium text-slate-800 focus:border-purple-600 focus:outline-none focus:ring-2 focus:ring-purple-600/20 transition"
+                        className="h-8 w-full rounded-lg border border-slate-300 px-2.5 text-xs font-medium text-slate-800 focus:border-purple-600 focus:outline-none focus:ring-2 focus:ring-purple-600/20 transition"
                       />
                     </div>
 
                     {/* Category Dropdown */}
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                      <label className="block text-[11px] font-bold text-slate-700 mb-0.5">
                         Category <span className="text-rose-500">*</span>
                       </label>
                       <select
                         value={formCatId}
                         onChange={(e) => setFormCatId(Number(e.target.value))}
-                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold text-slate-800 focus:border-purple-600 focus:outline-none focus:ring-2 focus:ring-purple-600/20 transition"
+                        className="h-8 w-full rounded-lg border border-slate-300 px-2.5 text-xs font-bold text-slate-800 focus:border-purple-600 focus:outline-none focus:ring-2 focus:ring-purple-600/20 transition"
                       >
                         {MEDIA_CATEGORIES.map((cat) => (
                           <option key={cat.id} value={cat.id}>
@@ -625,7 +609,7 @@ export function MediaManagementClient() {
 
                     {/* Date */}
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                      <label className="block text-[11px] font-bold text-slate-700 mb-0.5">
                         Date of Creation <span className="text-rose-500">*</span>
                       </label>
                       <input
@@ -633,156 +617,132 @@ export function MediaManagementClient() {
                         value={formDate}
                         onChange={(e) => setFormDate(e.target.value)}
                         required
-                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-medium text-slate-800 focus:border-purple-600 focus:outline-none focus:ring-2 focus:ring-purple-600/20 transition"
+                        className="h-8 w-full rounded-lg border border-slate-300 px-2.5 text-xs font-medium text-slate-800 focus:border-purple-600 focus:outline-none focus:ring-2 focus:ring-purple-600/20 transition"
                       />
                     </div>
                   </div>
 
-                  {/* File Source Box */}
-                  <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-                      <div>
-                        <div className="text-xs font-bold text-slate-800">Image Source</div>
-                        <div className="text-[11px] text-slate-500">
-                          Upload a photo from your computer or pick an existing image from the Shared Library.
-                        </div>
+                  {/* File Source Box + Actions on compact row */}
+                  <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-2.5">
+                    <label className="flex flex-1 min-w-[200px] cursor-pointer items-center justify-center gap-2 rounded-lg border-2 border-dashed border-slate-300 bg-white px-3 py-1.5 hover:border-purple-400 hover:bg-purple-50/30 transition">
+                      <svg className="h-4 w-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                        <polyline points="17 8 12 3 7 8" />
+                        <line x1="12" y1="3" x2="12" y2="15" />
+                      </svg>
+                      <div className="text-left">
+                        <span className="text-[11px] font-bold text-purple-700">Choose File</span>
+                        <span className="text-[11px] text-slate-500"> or drag (JPG/PNG)</span>
                       </div>
-                      <button
-                        type="button"
-                        onClick={handleOpenLibrary}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-purple-200 bg-purple-50 px-3 py-1.5 text-xs font-bold text-purple-700 hover:bg-purple-100 transition shadow-2xs"
-                      >
-                        <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                          <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-                          <circle cx="8.5" cy="8.5" r="1.5" />
-                          <polyline points="21 15 16 10 5 21" />
-                        </svg>
-                        Browse Shared Library
-                      </button>
-                    </div>
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept=".jpg,.jpeg,.png,.gif,.webp,.bmp"
+                        onChange={handleFileChange}
+                        className="hidden"
+                      />
+                    </label>
 
-                    <div className="flex flex-wrap items-center gap-4">
-                      {/* File Input */}
-                      <label className="flex flex-1 min-w-[240px] cursor-pointer items-center justify-center gap-3 rounded-xl border-2 border-dashed border-slate-300 bg-white px-4 py-3 hover:border-purple-400 hover:bg-purple-50/30 transition">
-                        <svg className="h-5 w-5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                          <polyline points="17 8 12 3 7 8" />
-                          <line x1="12" y1="3" x2="12" y2="15" />
-                        </svg>
-                        <div className="text-left">
-                          <span className="text-xs font-bold text-purple-700">Choose File</span>
-                          <span className="text-xs text-slate-500"> or drag here (JPG, PNG, GIF, BMP)</span>
-                        </div>
-                        <input
-                          ref={fileInputRef}
-                          type="file"
-                          accept=".jpg,.jpeg,.png,.gif,.webp,.bmp"
-                          onChange={handleFileChange}
-                          className="hidden"
-                        />
-                      </label>
-
-                      {/* Selected File Indicator */}
-                      {(filePreviewUrl || selectedLibraryFile) && (
-                        <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2">
-                          {filePreviewUrl ? (
-                            <img
-                              src={filePreviewUrl}
-                              alt="Preview"
-                              className="h-10 w-10 rounded-lg object-cover border border-emerald-300 shadow-xs"
-                            />
-                          ) : (
-                            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-100 text-emerald-800 font-bold text-xs">
-                              IMG
-                            </div>
-                          )}
-                          <div className="max-w-[200px]">
-                            <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">
-                              {uploadedFile ? 'Uploaded File' : 'Library File'}
-                            </div>
-                            <div className="truncate text-xs font-semibold text-slate-800">
-                              {uploadedFile?.name || selectedLibraryFile}
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setUploadedFile(null);
-                              setSelectedLibraryFile('');
-                              setFilePreviewUrl(null);
-                              if (fileInputRef.current) fileInputRef.current.value = '';
-                            }}
-                            className="rounded-lg p-1 text-slate-400 hover:bg-emerald-200/50 hover:text-slate-700 transition"
-                            title="Remove file"
-                          >
-                            ✕
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Form Action Row */}
-                  <div className="flex items-center justify-end gap-3 pt-2">
-                    {editingMediaId && (
-                      <button
-                        type="button"
-                        onClick={resetForm}
-                        className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 transition"
-                      >
-                        Cancel
-                      </button>
-                    )}
                     <button
-                      type="submit"
-                      disabled={savingForm}
-                      className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-2 text-xs font-bold text-white shadow-md shadow-emerald-600/20 hover:from-emerald-700 hover:to-teal-700 transition disabled:opacity-50"
+                      type="button"
+                      onClick={handleOpenLibrary}
+                      className="inline-flex items-center gap-1 rounded-lg border border-purple-200 bg-purple-50 px-2.5 py-1.5 text-[11px] font-bold text-purple-700 hover:bg-purple-100 transition"
                     >
-                      {savingForm ? (
-                        <>
-                          <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                          Saving...
-                        </>
-                      ) : editingMediaId ? (
-                        'Update Media'
-                      ) : (
-                        'Save Media'
-                      )}
+                      Browse Library
                     </button>
+
+                    {/* Selected File Indicator */}
+                    {(filePreviewUrl || selectedLibraryFile) && (
+                      <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/70 px-2.5 py-1">
+                        {filePreviewUrl ? (
+                          <img
+                            src={filePreviewUrl}
+                            alt="Preview"
+                            className="h-7 w-7 rounded object-cover border border-emerald-300"
+                          />
+                        ) : (
+                          <div className="flex h-7 w-7 items-center justify-center rounded bg-emerald-100 text-emerald-800 font-bold text-[10px]">
+                            IMG
+                          </div>
+                        )}
+                        <div className="max-w-[140px] truncate text-[11px] font-semibold text-slate-800">
+                          {uploadedFile?.name || selectedLibraryFile}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setUploadedFile(null);
+                            setSelectedLibraryFile('');
+                            setFilePreviewUrl(null);
+                            if (fileInputRef.current) fileInputRef.current.value = '';
+                          }}
+                          className="rounded p-0.5 text-slate-400 hover:bg-emerald-200/50 hover:text-slate-700"
+                          title="Remove file"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    )}
+
+                    <div className="flex items-center gap-2 ml-auto">
+                      {editingMediaId && (
+                        <button
+                          type="button"
+                          onClick={resetForm}
+                          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[11px] font-bold text-slate-600 hover:bg-slate-50 transition"
+                        >
+                          Cancel
+                        </button>
+                      )}
+                      <button
+                        type="submit"
+                        disabled={savingForm}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-1.5 text-[11px] font-bold text-white shadow-xs hover:from-emerald-700 hover:to-teal-700 transition disabled:opacity-50"
+                      >
+                        {savingForm ? (
+                          <>
+                            <div className="h-3 w-3 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                            Saving...
+                          </>
+                        ) : editingMediaId ? (
+                          'Update Media'
+                        ) : (
+                          'Save Media'
+                        )}
+                      </button>
+                    </div>
                   </div>
                 </form>
               )}
             </div>
 
             {/* Media Gallery / Grid Section */}
-            <div className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm space-y-4">
+            <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs space-y-2.5">
               {/* Category Tabs & Filter Toolbar */}
-              <div className="flex flex-col gap-3 pb-3 border-b border-slate-100">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                      <svg className="h-4 w-4 text-purple-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                        <rect x="3" y="3" width="7" height="7" rx="1.5" />
-                        <rect x="14" y="3" width="7" height="7" rx="1.5" />
-                        <rect x="14" y="14" width="7" height="7" rx="1.5" />
-                        <rect x="3" y="14" width="7" height="7" rx="1.5" />
-                      </svg>
-                      Media Gallery ({filteredMedia.length})
-                    </h3>
-                  </div>
+              <div className="flex flex-col gap-2 pb-2 border-b border-slate-100">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                    <svg className="h-4 w-4 text-purple-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                      <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                      <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                      <rect x="14" y="14" width="7" height="7" rx="1.5" />
+                      <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                    </svg>
+                    Media Gallery ({filteredMedia.length})
+                  </h3>
 
                   {/* Selected for report count & Print Button */}
-                  <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700 border border-emerald-200">
-                      <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                      Selected for report: {selectedCount}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 border border-emerald-200">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                      Selected: {selectedCount}
                     </span>
 
                     <button
                       type="button"
                       onClick={handleOpenPrintModal}
                       disabled={selectedCount === 0 || loadingPrint}
-                      className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-md shadow-purple-500/20 hover:from-purple-700 hover:to-indigo-700 transition disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-purple-600 to-indigo-600 px-3 py-1 text-[11px] font-bold text-white shadow-xs hover:from-purple-700 hover:to-indigo-700 transition disabled:opacity-40 disabled:cursor-not-allowed"
                       title="Prints or exports selected pictures for the cycle report"
                     >
                       <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
@@ -796,7 +756,7 @@ export function MediaManagementClient() {
                 </div>
 
                 {/* Search & Category Pills */}
-                <div className="flex flex-wrap items-center gap-2 pt-2">
+                <div className="flex flex-wrap items-center gap-2 pt-1">
                   <div className="relative min-w-[180px] w-full sm:w-auto">
                     <input
                       type="text"
@@ -857,47 +817,40 @@ export function MediaManagementClient() {
 
               {/* Gallery Grid */}
               {loadingMedia ? (
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 py-8">
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 py-3">
                   {[...Array(5)].map((_, i) => (
-                    <div key={i} className="animate-pulse rounded-2xl border border-slate-200 bg-slate-50 p-3 h-56" />
+                    <div key={i} className="animate-pulse rounded-xl border border-slate-200 bg-slate-50 p-2 h-44" />
                   ))}
                 </div>
               ) : filteredMedia.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-slate-200 p-10 text-center bg-slate-50/50">
-                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-purple-50 text-purple-600 mb-2">
-                    <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
-                      <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-                      <circle cx="8.5" cy="8.5" r="1.5" />
-                      <polyline points="21 15 16 10 5 21" />
-                    </svg>
-                  </div>
-                  <div className="text-sm font-bold text-slate-800">No media found</div>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center bg-slate-50/50">
+                  <div className="text-xs font-bold text-slate-800">No media found</div>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
                     {mediaList.length === 0
                       ? 'No pictures have been uploaded for this cycle yet.'
                       : 'No media matches your filter criteria.'}
                   </p>
                 </div>
               ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5">
                   {filteredMedia.map((item) => (
                     <div
                       key={item.mediaId}
-                      className={`group relative flex flex-col justify-between rounded-2xl border bg-white overflow-hidden shadow-xs hover:shadow-lg transition-all duration-200 ${
+                      className={`group relative flex flex-col justify-between rounded-xl border bg-white overflow-hidden shadow-2xs hover:shadow-md transition-all duration-200 ${
                         item.mediaSelected
                           ? 'border-emerald-500 ring-2 ring-emerald-500/30'
                           : 'border-slate-200 hover:border-purple-300'
                       }`}
                     >
                       {/* Top Overlay Badge / Delete Button */}
-                      <div className="absolute top-2.5 right-2.5 z-10 flex items-center gap-1.5">
+                      <div className="absolute top-1.5 right-1.5 z-10 flex items-center gap-1">
                         <button
                           type="button"
                           onClick={() => handleDeleteMedia(item)}
-                          className="flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-slate-400 backdrop-blur-xs shadow-xs hover:bg-rose-50 hover:text-rose-600 transition"
+                          className="flex h-6 w-6 items-center justify-center rounded-full bg-white/90 text-slate-400 backdrop-blur-xs shadow-xs hover:bg-rose-50 hover:text-rose-600 transition"
                           title="Delete media"
                         >
-                          <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                          <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
                             <line x1="18" y1="6" x2="6" y2="18" />
                             <line x1="6" y1="6" x2="18" y2="18" />
                           </svg>
@@ -907,12 +860,12 @@ export function MediaManagementClient() {
                       {/* Image Thumbnail with Lightbox click */}
                       <div
                         onClick={() => setLightboxItem(item)}
-                        className="relative h-36 w-full cursor-zoom-in bg-slate-50 flex items-center justify-center overflow-hidden border-b border-slate-100"
+                        className="relative h-28 w-full cursor-zoom-in bg-slate-50 flex items-center justify-center overflow-hidden border-b border-slate-100"
                       >
                         <img
                           src={item.url}
                           alt={item.fileName}
-                          className="h-full w-full object-contain p-2 group-hover:scale-105 transition-transform duration-300"
+                          className="h-full w-full object-contain p-1.5 group-hover:scale-105 transition-transform duration-300"
                           onError={(e) => {
                             // Fallback if image fails to load
                             (e.currentTarget as HTMLImageElement).src = '/images/placeholder-egg.svg';
@@ -931,7 +884,7 @@ export function MediaManagementClient() {
                       </div>
 
                       {/* Card Content & Details */}
-                      <div className="p-3 flex-1 flex flex-col justify-between space-y-2">
+                      <div className="p-2 flex-1 flex flex-col justify-between space-y-1.5">
                         <div>
                           <div className="flex items-center gap-1.5 mb-1">
                             <span

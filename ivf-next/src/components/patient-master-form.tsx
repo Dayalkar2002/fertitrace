@@ -382,34 +382,34 @@ export function PatientMasterForm() {
   };
 
   return (
-    <div className="mx-auto max-w-[1240px] space-y-5 font-sans text-slate-800 selection:bg-purple-500 selection:text-white">
+    <div className="mx-auto max-w-[1360px] space-y-2.5 font-sans text-slate-800 selection:bg-purple-500 selection:text-white">
       
-      {/* 1. Header Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-white p-4 shadow-xs border border-slate-200/80">
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-purple-100 text-[#6345A6] shadow-xs">
-            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      {/* 1. Compact Header Banner */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3.5 py-2 shadow-xs border border-slate-200/80">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-purple-100 text-[#6345A6]">
+            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
               <circle cx="12" cy="7" r="4" />
             </svg>
           </div>
           <div>
-            <h1 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900">
+            <h1 className="text-base font-bold tracking-tight text-slate-900 leading-tight">
               Patient Management
             </h1>
-            <p className="text-xs font-medium text-slate-500">
-              Register, manage, and track patient demographic and clinical records
+            <p className="text-[11px] font-medium text-slate-500">
+              Register &amp; manage patient demographics and clinical assignments
             </p>
           </div>
         </div>
 
         {/* View Switcher Tabs & New Button */}
-        <div className="flex items-center gap-3">
-          <div className="flex rounded-xl bg-slate-100 p-1 text-xs font-semibold">
+        <div className="flex items-center gap-2">
+          <div className="flex rounded-lg bg-slate-100 p-0.5 text-xs font-semibold">
             <button
               type="button"
               onClick={() => setActiveTab('form')}
-              className={`rounded-lg px-3.5 py-1.5 transition ${
+              className={`rounded-md px-3 py-1 transition ${
                 activeTab === 'form'
                   ? 'bg-white text-[#6345A6] shadow-xs font-bold'
                   : 'text-slate-600 hover:text-slate-900'
@@ -420,7 +420,7 @@ export function PatientMasterForm() {
             <button
               type="button"
               onClick={() => setActiveTab('list')}
-              className={`rounded-lg px-3.5 py-1.5 transition ${
+              className={`rounded-md px-3 py-1 transition ${
                 activeTab === 'list'
                   ? 'bg-white text-[#6345A6] shadow-xs font-bold'
                   : 'text-slate-600 hover:text-slate-900'
@@ -437,7 +437,7 @@ export function PatientMasterForm() {
                 setForm(emptyForm());
                 setActiveTab('form');
               }}
-              className="rounded-xl border border-purple-200 bg-purple-50 px-3.5 py-1.5 text-xs font-semibold text-[#6345A6] hover:bg-purple-100 transition"
+              className="rounded-lg border border-purple-200 bg-purple-50 px-3 py-1 text-xs font-semibold text-[#6345A6] hover:bg-purple-100 transition"
             >
               + New Patient
             </button>
@@ -446,206 +446,200 @@ export function PatientMasterForm() {
       </div>
 
       {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs font-medium text-red-700 shadow-xs">
+        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700 shadow-xs">
           {error}
         </div>
       )}
       {success && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs font-medium text-emerald-700 shadow-xs">
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700 shadow-xs">
           {success}
         </div>
       )}
 
-      {/* 2. REGISTRATION FORM TAB */}
+      {/* 2. COMPACT SINGLE-SCREEN REGISTRATION FORM TAB */}
       {activeTab === 'form' && (
-        <form onSubmit={handleSubmit} className="space-y-5">
-          
-          {/* Section A: Patient Basic Details */}
-          <SectionCard
-            title="1. Personal Information"
-            icon="👤"
-            accent="border-purple-200/80 bg-purple-50/20"
-          >
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
-              <div className="flex flex-col">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-slate-700 flex items-center">
-                    Full Name <span className="text-red-500 font-bold text-sm ml-1 select-none leading-none">*</span>
-                  </span>
-                  {!isUnmarried && form.husbandName.trim() && !form.name.toLowerCase().includes(form.husbandName.trim().split(/\s+/)[0].toLowerCase()) && (
-                    <button
-                      type="button"
-                      onClick={formatWithHusbandName}
-                      className="text-[10px] font-bold text-purple-600 hover:text-purple-800 underline transition"
-                      title="Format patient name with husband's first name per ART SMART standard"
-                    >
-                      ✨ + Husband Name
-                    </button>
-                  )}
-                </div>
-                <input
-                  type="text"
-                  value={form.name}
-                  onChange={(e) => updateField('name', e.target.value)}
-                  placeholder="e.g. Lubna Babulal Saf"
-                  className="mt-1 h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800 outline-none transition focus:border-[#6345A6] focus:ring-2 focus:ring-[#6345A6]/15"
-                />
-              </div>
-
-              <Field label="Ref No" value={form.refNo} onChange={(v) => updateField('refNo', v)} placeholder="REF-2025-001" />
-              <Field label="Category" value={form.category} onChange={(v) => updateField('category', v)} readOnly title="Updated automatically from cycles" placeholder="Self OPU + ICSI" />
-              
-              <label className="block text-xs font-semibold text-slate-700">
-                Marital Status
-                <select
-                  value={form.maritalStatus}
-                  onChange={(e) => updateField('maritalStatus', e.target.value)}
-                  className="mt-1 h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800 outline-none transition focus:border-[#6345A6] focus:ring-2 focus:ring-[#6345A6]/15"
-                >
-                  <option value="Married">Married</option>
-                  <option value="Unmarried">Unmarried</option>
-                </select>
-              </label>
-
-              <label className="block text-xs font-semibold text-slate-700">
-                Nationality
-                <select
-                  value={form.nationality || 'Indian'}
-                  onChange={(e) => updateField('nationality', e.target.value)}
-                  className="mt-1 h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800 outline-none transition focus:border-[#6345A6] focus:ring-2 focus:ring-[#6345A6]/15"
-                >
-                  <option value="Indian">Indian</option>
-                  <option value="NRI">NRI</option>
-                  <option value="Foreign National">Foreign National</option>
-                </select>
-              </label>
-
-              <Field label="Registration Date" type="date" value={form.dateOfCreation ?? ''} onChange={(v) => updateField('dateOfCreation', v)} />
-              <Field label="Birth Date *" type="date" value={form.dob ?? ''} onChange={handlePatientDobChange} />
-              <Field label="Age *" type="number" value={String(form.age)} onChange={(v) => handlePatientAgeChange(Number(v))} />
-            </div>
-          </SectionCard>
-
-          {/* Section B: Contact & Identity Details */}
-          <SectionCard
-            title="2. Contact & Identity"
-            icon="📍"
-            accent="border-sky-200/80 bg-sky-50/20"
-          >
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
-              <div className="sm:col-span-2 md:col-span-3 xl:col-span-4">
-                <label className="block text-xs font-semibold text-slate-700">
-                  Address
-                  <textarea
-                    value={form.address}
-                    onChange={(e) => updateField('address', e.target.value)}
-                    rows={2}
-                    placeholder="Enter street address, landmark, area"
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 outline-none transition focus:border-[#6345A6] focus:ring-2 focus:ring-[#6345A6]/15"
-                  />
-                </label>
-              </div>
-
-              <Field label="City" value={form.city} onChange={(v) => updateField('city', v)} placeholder="e.g. Mumbai" />
-              <Field label="Mobile *" value={form.mobile} onChange={(v) => updateField('mobile', v)} placeholder="+91 98765 43210" />
-              <Field label="Phone" value={form.phone} onChange={(v) => updateField('phone', v)} placeholder="Landline optional" />
-              <Field label="Email" value={form.email} onChange={(v) => updateField('email', v)} placeholder="patient@example.com" />
-              <Field label="Patient PAN" value={form.panCard} onChange={(v) => updateField('panCard', v)} placeholder="ABCDE1234F" />
-              <div>
-                <Field
-                  label={isNri ? 'Patient Aadhar (Optional)' : 'Patient Aadhar *'}
-                  value={form.aadhar}
-                  onChange={(v) => updateField('aadhar', v)}
-                  placeholder="1234 5678 9012"
-                />
-                {duplicateAadharMatch && (
-                  <span className="mt-1 block text-[10px] font-bold text-rose-600 animate-fadeIn">
-                    ⚠️ Already registered: {duplicateAadharMatch.name} (#{duplicateAadharMatch.id})
-                  </span>
-                )}
-              </div>
-              <Field
-                label={isNri ? 'Patient Passport *' : 'Patient Passport (Optional)'}
-                value={form.passport || ''}
-                onChange={(v) => updateField('passport', v)}
-                placeholder="Passport No."
-              />
-            </div>
-          </SectionCard>
-
-          {/* Section C: Clinic & Doctor Assignment */}
-          <SectionCard
-            title="3. Clinic & Clinical Assignment"
-            icon="🩺"
-            accent="border-emerald-200/80 bg-emerald-50/20"
-          >
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
-              <SelectField label="Satellite Center *" value={form.satId} options={satellites} onChange={(v) => updateField('satId', v)} />
-              <SelectField label="Consulting Doctor *" value={form.docId} options={doctors} onChange={(v) => updateField('docId', v)} />
-              <SelectField label="Diagnosis" value={form.diagId} options={diagnosis} onChange={(v) => updateField('diagId', v)} />
-              <SelectField label="Referred By" value={form.refId} options={refBy} onChange={(v) => updateField('refId', v)} />
-              <Field label="ART Clinic Reg No" value={form.artClinicReg || ''} onChange={(v) => updateField('artClinicReg', v)} placeholder="ART-CLINIC-XXXX" />
-              <Field label="PCPNDT Clinic Reg No" value={form.pcpndtClinicReg || ''} onChange={(v) => updateField('pcpndtClinicReg', v)} placeholder="PCPNDT-XXXX" />
-            </div>
-          </SectionCard>
-
-          {/* Section D: Partner / Spouse Details */}
-          <SectionCard
-            title={`4. ${isUnmarried ? 'Father' : 'Spouse / Partner'} Details`}
-            icon="👨‍👩‍👧"
-            accent="border-amber-200/80 bg-amber-50/20"
-          >
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
-              <Field label={`${partnerNameLabel} *`} value={form.husbandName} onChange={(v) => updateField('husbandName', v)} placeholder="e.g. Ferozing Saf" />
-              <Field label={`${partnerAgeLabel} *`} type="number" value={String(form.husbandAge)} onChange={(v) => handleHusbandAgeChange(Number(v))} />
-              <Field label={`${partnerDobLabel} *`} type="date" value={form.husbandDob ?? ''} onChange={handleHusbandDobChange} />
-              <Field label="Partner Mobile" value={form.husbandPhone ?? ''} onChange={(v) => updateField('husbandPhone', v)} placeholder="+91 98765 00000" />
-              
-              {!isUnmarried && (
-                <>
-                  <Field label="Husband PAN" value={form.husbandPan} onChange={(v) => updateField('husbandPan', v)} />
-                  <div>
-                    <Field
-                      label={isNri ? 'Husband Aadhar (Optional)' : 'Husband Aadhar *'}
-                      value={form.husbandAadhar}
-                      onChange={(v) => updateField('husbandAadhar', v)}
-                      placeholder="1234 5678 9012"
-                    />
-                    {duplicateHusbandAadharMatch && (
-                      <span className="mt-1 block text-[10px] font-bold text-rose-600 animate-fadeIn">
-                        ⚠️ Already registered: {duplicateHusbandAadharMatch.name} (#{duplicateHusbandAadharMatch.id})
-                      </span>
+        <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-2.5 xl:grid-cols-2">
+          {/* Left Column: 1. Personal + 3. Clinic Assignment */}
+          <div className="space-y-2.5">
+            <SectionCard
+              title="1. Personal Information"
+              icon="👤"
+              accent="border-purple-200/80 bg-purple-50/20"
+            >
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div className="col-span-2 flex flex-col">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold text-slate-700 flex items-center">
+                      Full Name <span className="text-red-500 font-bold ml-1 select-none leading-none">*</span>
+                    </span>
+                    {!isUnmarried && form.husbandName.trim() && !form.name.toLowerCase().includes(form.husbandName.trim().split(/\s+/)[0].toLowerCase()) && (
+                      <button
+                        type="button"
+                        onClick={formatWithHusbandName}
+                        className="text-[10px] font-bold text-purple-600 hover:text-purple-800 underline transition"
+                        title="Format patient name with husband's first name per ART SMART standard"
+                      >
+                        ✨ + Husband
+                      </button>
                     )}
                   </div>
+                  <input
+                    type="text"
+                    value={form.name}
+                    onChange={(e) => updateField('name', e.target.value)}
+                    placeholder="e.g. Lubna Babulal Saf"
+                    className="mt-0.5 h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-800 outline-none transition focus:border-[#6345A6] focus:ring-2 focus:ring-[#6345A6]/15"
+                  />
+                </div>
+
+                <Field label="Ref No" value={form.refNo} onChange={(v) => updateField('refNo', v)} placeholder="REF-2025-001" />
+                <Field label="Category" value={form.category} onChange={(v) => updateField('category', v)} readOnly title="Updated automatically from cycles" placeholder="Self OPU + ICSI" />
+
+                <label className="block text-[11px] font-semibold text-slate-700">
+                  Marital Status
+                  <select
+                    value={form.maritalStatus}
+                    onChange={(e) => updateField('maritalStatus', e.target.value)}
+                    className="mt-0.5 h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-800 outline-none transition focus:border-[#6345A6] focus:ring-2 focus:ring-[#6345A6]/15"
+                  >
+                    <option value="Married">Married</option>
+                    <option value="Unmarried">Unmarried</option>
+                  </select>
+                </label>
+
+                <label className="block text-[11px] font-semibold text-slate-700">
+                  Nationality
+                  <select
+                    value={form.nationality || 'Indian'}
+                    onChange={(e) => updateField('nationality', e.target.value)}
+                    className="mt-0.5 h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-800 outline-none transition focus:border-[#6345A6] focus:ring-2 focus:ring-[#6345A6]/15"
+                  >
+                    <option value="Indian">Indian</option>
+                    <option value="NRI">NRI</option>
+                    <option value="Foreign National">Foreign National</option>
+                  </select>
+                </label>
+
+                <Field label="Reg. Date" type="date" value={form.dateOfCreation ?? ''} onChange={(v) => updateField('dateOfCreation', v)} />
+                <div className="grid grid-cols-3 gap-1.5 col-span-2 sm:col-span-1">
+                  <div className="col-span-2">
+                    <Field label="Birth Date *" type="date" value={form.dob ?? ''} onChange={handlePatientDobChange} />
+                  </div>
+                  <Field label="Age *" type="number" value={String(form.age)} onChange={(v) => handlePatientAgeChange(Number(v))} />
+                </div>
+              </div>
+            </SectionCard>
+
+            <SectionCard
+              title="3. Clinic & Clinical Assignment"
+              icon="🩺"
+              accent="border-emerald-200/80 bg-emerald-50/20"
+            >
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                <SelectField label="Satellite Center *" value={form.satId} options={satellites} onChange={(v) => updateField('satId', v)} />
+                <SelectField label="Consulting Doctor *" value={form.docId} options={doctors} onChange={(v) => updateField('docId', v)} />
+                <SelectField label="Diagnosis" value={form.diagId} options={diagnosis} onChange={(v) => updateField('diagId', v)} />
+                <SelectField label="Referred By" value={form.refId} options={refBy} onChange={(v) => updateField('refId', v)} />
+                <Field label="ART Clinic Reg No" value={form.artClinicReg || ''} onChange={(v) => updateField('artClinicReg', v)} placeholder="ART-CLINIC-XXXX" />
+                <Field label="PCPNDT Clinic Reg No" value={form.pcpndtClinicReg || ''} onChange={(v) => updateField('pcpndtClinicReg', v)} placeholder="PCPNDT-XXXX" />
+              </div>
+            </SectionCard>
+          </div>
+
+          {/* Right Column: 2. Contact & Identity + 4. Spouse / Partner Details */}
+          <div className="space-y-2.5">
+            <SectionCard
+              title="2. Contact & Identity"
+              icon="📍"
+              accent="border-sky-200/80 bg-sky-50/20"
+            >
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div className="col-span-2 sm:col-span-3">
+                  <Field label="Address" value={form.address} onChange={(v) => updateField('address', v)} placeholder="Street address, landmark, area" />
+                </div>
+                <Field label="City" value={form.city} onChange={(v) => updateField('city', v)} placeholder="Mumbai" />
+                <Field label="Mobile *" value={form.mobile} onChange={(v) => updateField('mobile', v)} placeholder="+91 98765 43210" />
+                <Field label="Phone" value={form.phone} onChange={(v) => updateField('phone', v)} placeholder="Landline" />
+                <Field label="Email" value={form.email} onChange={(v) => updateField('email', v)} placeholder="patient@example.com" />
+                <Field label="Patient PAN" value={form.panCard} onChange={(v) => updateField('panCard', v)} placeholder="ABCDE1234F" />
+                <div className="col-span-2 sm:col-span-2">
                   <Field
-                    label={isNri ? 'Husband Passport *' : 'Husband Passport (Optional)'}
-                    value={form.husbandPassport || ''}
-                    onChange={(v) => updateField('husbandPassport', v)}
+                    label={isNri ? 'Patient Aadhar (Opt.)' : 'Patient Aadhar *'}
+                    value={form.aadhar}
+                    onChange={(v) => updateField('aadhar', v)}
+                    placeholder="1234 5678 9012"
+                  />
+                  {duplicateAadharMatch && (
+                    <span className="mt-0.5 block text-[10px] font-bold text-rose-600">
+                      ⚠️ Already registered: {duplicateAadharMatch.name} (#{duplicateAadharMatch.id})
+                    </span>
+                  )}
+                </div>
+                <div className="col-span-2 sm:col-span-2">
+                  <Field
+                    label={isNri ? 'Patient Passport *' : 'Patient Passport (Optional)'}
+                    value={form.passport || ''}
+                    onChange={(v) => updateField('passport', v)}
                     placeholder="Passport No."
                   />
-                  <Field label="Husband Email" value={form.husbandEmail} onChange={(v) => updateField('husbandEmail', v)} />
-                </>
-              )}
-            </div>
-          </SectionCard>
+                </div>
+              </div>
+            </SectionCard>
 
-          {/* Section E: Smart Card & Electronic Witnessing (RFID / NFC) */}
-          <SectionCard
-            title="5. Smart Card & Electronic Witnessing (RFID / NFC)"
-            icon="💳"
-            accent="border-teal-200/80 bg-teal-50/20"
-          >
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold text-slate-700">
-                  Smart Card RFID UID / EPC
-                  <div className="mt-1 flex items-center gap-2">
+            <SectionCard
+              title={`4. ${isUnmarried ? 'Father' : 'Spouse / Partner'} Details`}
+              icon="👨‍👩‍👧"
+              accent="border-amber-200/80 bg-amber-50/20"
+            >
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div className="col-span-2 sm:col-span-2">
+                  <Field label={`${partnerNameLabel} *`} value={form.husbandName} onChange={(v) => updateField('husbandName', v)} placeholder="e.g. Ferozing Saf" />
+                </div>
+                <Field label={`${partnerAgeLabel} *`} type="number" value={String(form.husbandAge)} onChange={(v) => handleHusbandAgeChange(Number(v))} />
+                <Field label={`${partnerDobLabel} *`} type="date" value={form.husbandDob ?? ''} onChange={handleHusbandDobChange} />
+
+                {!isUnmarried && (
+                  <>
+                    <Field label="Partner Mobile" value={form.husbandPhone ?? ''} onChange={(v) => updateField('husbandPhone', v)} placeholder="+91 98765 00000" />
+                    <Field label="Husband PAN" value={form.husbandPan} onChange={(v) => updateField('husbandPan', v)} />
+                    <div>
+                      <Field
+                        label={isNri ? 'Husband Aadhar' : 'Husband Aadhar *'}
+                        value={form.husbandAadhar}
+                        onChange={(v) => updateField('husbandAadhar', v)}
+                        placeholder="1234 5678 9012"
+                      />
+                      {duplicateHusbandAadharMatch && (
+                        <span className="mt-0.5 block text-[10px] font-bold text-rose-600">
+                          ⚠️ Already: {duplicateHusbandAadharMatch.name} (#{duplicateHusbandAadharMatch.id})
+                        </span>
+                      )}
+                    </div>
+                    <Field
+                      label={isNri ? 'Husband Passport *' : 'Husband Passport'}
+                      value={form.husbandPassport || ''}
+                      onChange={(v) => updateField('husbandPassport', v)}
+                      placeholder="Passport No."
+                    />
+                  </>
+                )}
+              </div>
+            </SectionCard>
+          </div>
+
+          {/* Full Width Slim Footer: Section 5 (Smart Card RFID) + Save / Clear Buttons */}
+          <div className="xl:col-span-2 flex flex-wrap items-end justify-between gap-2.5 rounded-xl border border-teal-200/80 bg-teal-50/30 px-3 py-2.5 shadow-2xs">
+            <div className="flex flex-wrap items-end gap-2 flex-1 min-w-[260px]">
+              <div className="flex-1 min-w-[220px]">
+                <label className="block text-[11px] font-semibold text-slate-700">
+                  💳 Smart Card RFID UID / EPC
+                  <div className="mt-0.5 flex items-center gap-1.5">
                     <input
                       type="text"
                       value={form.smartCardUid || ''}
                       onChange={(e) => updateField('smartCardUid', e.target.value)}
-                      placeholder="e.g. FT-RFID-00045872 or tap blank card"
-                      className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-xs text-slate-800 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15"
+                      placeholder="FT-RFID-00045872 or tap card"
+                      className="h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 font-mono text-xs text-slate-800 outline-none focus:border-teal-600"
                     />
                     <button
                       type="button"
@@ -653,120 +647,59 @@ export function PatientMasterForm() {
                         const randUid = `FT-RFID-${Math.floor(10000000 + Math.random() * 90000000)}`;
                         updateField('smartCardUid', randUid);
                       }}
-                      className="shrink-0 rounded-xl bg-teal-600 hover:bg-teal-700 px-3 py-2 text-xs font-bold text-white shadow-2xs transition active:scale-95 flex items-center gap-1.5"
-                      title="Simulate scanning a new RFID Smart Card on desktop reader"
+                      className="shrink-0 h-8 rounded-lg bg-teal-600 hover:bg-teal-700 px-2.5 text-[11px] font-bold text-white"
+                      title="Simulate scanning RFID Smart Card"
                     >
-                      <span>📡</span>
-                      <span>Tap / Scan Card</span>
+                      📡 Tap Card
                     </button>
                   </div>
                 </label>
-                <p className="mt-1 text-[10.5px] text-slate-500">
-                  Links this patient's lifetime identity to an embedded UHF RFID (865-868 MHz) or NFC (13.56 MHz) smart card. One Patient – One Card – Lifetime Identity.
-                </p>
               </div>
-
-              <div>
+              <div className="w-40">
                 <Field
-                  label="Secondary RFID Tag ID (Optional)"
+                  label="Secondary RFID Tag"
                   value={form.rfidTagId || ''}
                   onChange={(v) => updateField('rfidTagId', v)}
-                  placeholder="e.g. EPC-96-HEX"
+                  placeholder="EPC-96-HEX"
                 />
               </div>
-
-              <div className="flex flex-col justify-end">
-                <button
-                  type="button"
-                  onClick={() => router.push('/smartcard')}
-                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-teal-300 bg-teal-50 px-3 text-xs font-bold text-teal-800 hover:bg-teal-100 transition shadow-2xs"
-                >
-                  <span>🖨️ Open Smart Card Studio</span>
-                  <span>→</span>
-                </button>
-              </div>
-            </div>
-          </SectionCard>
-
-          {/* Form Action Buttons */}
-          <div className="flex items-center gap-3 pt-2">
-            <button
-              type="submit"
-              disabled={saving}
-              className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#6345A6] to-[#7c3aed] hover:from-[#5b3da0] hover:to-[#6d28d9] px-6 py-2.5 text-xs font-bold text-white shadow-md shadow-purple-600/20 transition active:scale-[0.99] disabled:opacity-60"
-            >
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
-                <polyline points="17 21 17 13 7 13 7 21" />
-              </svg>
-              <span>{saving ? 'Saving...' : form.patId ? 'Update Patient' : 'Save Patient Record'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setForm(emptyForm())}
-              className="rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
-            >
-              Clear Form
-            </button>
-          </div>
-
-        </form>
-      )}
-
-      {/* 3. PATIENT LIST TAB */}
-      {(activeTab === 'list' || activeTab === 'form') && (
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs space-y-4">
-          
-          {/* Top Title & Quick Actions Toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-50 text-[#6345A6] border border-purple-100 shadow-xs">
-                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-                  <circle cx="9" cy="7" r="4" />
-                  <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-                </svg>
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-base font-bold text-slate-900 tracking-tight">
-                    Registered Patients List
-                  </h2>
-                  <span className="rounded-full bg-purple-100/70 border border-purple-200 px-2.5 py-0.5 text-xs font-bold text-purple-800">
-                    {filteredRows.length} {filteredRows.length === 1 ? 'Patient' : 'Patients'}
-                  </span>
-                </div>
-                <p className="text-xs text-slate-500 font-normal mt-0.5">
-                  Click any row to inspect clinical details, edit registration, or launch a treatment cycle.
-                </p>
-              </div>
-            </div>
-
-            {/* Quick Action Button: New Registration */}
-            <div className="flex items-center gap-2.5">
               <button
                 type="button"
-                onClick={() => {
-                  setForm(emptyForm());
-                  setActiveTab('form');
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#6345A6] hover:bg-[#52378c] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition active:scale-95"
+                onClick={() => router.push('/smartcard')}
+                className="inline-flex h-8 items-center gap-1 rounded-lg border border-teal-300 bg-white px-2.5 text-[11px] font-bold text-teal-800 hover:bg-teal-50"
               >
-                <span>+</span>
-                <span>New Registration</span>
+                🖨️ Card Studio →
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setForm(emptyForm())}
+                className="h-8 rounded-lg border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+              >
+                Clear
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="flex h-8 items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#6345A6] to-[#7c3aed] hover:from-[#5b3da0] hover:to-[#6d28d9] px-5 text-xs font-bold text-white shadow-sm disabled:opacity-60"
+              >
+                <span>{saving ? 'Saving...' : form.patId ? 'Update Patient' : 'Save Patient Record'}</span>
               </button>
             </div>
           </div>
+        </form>
+      )}
 
-          {/* Filter Chips & Search Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            {/* Category Filter Pills */}
-            <div className="inline-flex flex-wrap items-center gap-1.5">
+      {/* 3. COMPACT PATIENT LIST TAB */}
+      {activeTab === 'list' && (
+        <div className="rounded-xl border border-slate-200/90 bg-white p-3 shadow-xs space-y-2.5">
+          {/* Compact Filter Chips & Search Toolbar */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+            <div className="inline-flex flex-wrap items-center gap-1">
               {[
-                { id: 'all', label: 'All Patients', count: filterCounts.all },
+                { id: 'all', label: 'All', count: filterCounts.all },
                 { id: 'with-cycle', label: 'Active Cycles', count: filterCounts.withCycle },
                 { id: 'self', label: 'Self', count: filterCounts.self },
                 { id: 'donor', label: 'Donors (OD)', count: filterCounts.donor },
@@ -779,14 +712,14 @@ export function PatientMasterForm() {
                     setCategoryFilter(tab.id as 'all' | 'with-cycle' | 'self' | 'donor' | 'recipient');
                     setCurrentPage(1);
                   }}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
                     categoryFilter === tab.id
                       ? 'bg-slate-900 text-white shadow-xs'
                       : 'bg-slate-100/80 text-slate-600 hover:bg-slate-200/70 hover:text-slate-900'
                   }`}
                 >
                   <span>{tab.label}</span>
-                  <span className={`rounded-full px-1.5 py-0.2 text-[10px] ${
+                  <span className={`rounded-full px-1.5 text-[10px] ${
                     categoryFilter === tab.id ? 'bg-slate-700 text-slate-200' : 'bg-white text-slate-600 border border-slate-200'
                   }`}>
                     {tab.count}
@@ -795,33 +728,45 @@ export function PatientMasterForm() {
               ))}
             </div>
 
-            {/* Search Bar */}
-            <div className="relative w-full sm:w-72">
-              <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
-                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <circle cx="11" cy="11" r="8" />
-                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                </svg>
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <div className="relative flex-1 sm:w-64">
+                <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-2.5 text-slate-400">
+                  <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <circle cx="11" cy="11" r="8" />
+                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                  </svg>
+                </div>
+                <input
+                  type="text"
+                  placeholder="Search patient, UHID, spouse, cycle..."
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                  className="h-8 w-full rounded-lg border border-slate-200 bg-slate-50/70 pl-8 pr-7 text-xs text-slate-800 placeholder:text-slate-400 outline-none focus:border-[#6345A6] focus:bg-white"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-600"
+                  >
+                    ✕
+                  </button>
+                )}
               </div>
-              <input
-                type="text"
-                placeholder="Search patient, UHID, spouse, cycle..."
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setCurrentPage(1);
+
+              <button
+                type="button"
+                onClick={() => {
+                  setForm(emptyForm());
+                  setActiveTab('form');
                 }}
-                className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-9 pr-8 text-xs text-slate-800 placeholder:text-slate-400 outline-none transition focus:border-[#6345A6] focus:bg-white focus:ring-2 focus:ring-[#6345A6]/10"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-600"
-                >
-                  ✕
-                </button>
-              )}
+                className="shrink-0 inline-flex h-8 items-center gap-1 rounded-lg bg-[#6345A6] hover:bg-[#52378c] px-3 text-xs font-bold text-white shadow-xs"
+              >
+                <span>+ New</span>
+              </button>
             </div>
           </div>
 
@@ -940,18 +885,18 @@ export function PatientMasterForm() {
             )}
           </div>
 
-          {/* Patients Desktop / Tablet Data Table */}
+          {/* Patients Desktop / Tablet Data Table (Compact, No Horizontal Clipping) */}
           <div className="hidden sm:block overflow-x-auto touch-scroll rounded-xl border border-slate-200/90 shadow-2xs">
-            <table className="w-full min-w-[1050px] text-left text-xs">
-              <thead className="bg-[#1e293b] text-[11px] font-bold uppercase tracking-wider text-slate-200">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-[#1e293b] text-[10px] font-bold uppercase tracking-wider text-slate-200">
                 <tr>
-                  <th className="px-4 py-3.5 w-36">Actions</th>
-                  <th className="px-4 py-3.5">Patient Details</th>
-                  <th className="px-4 py-3.5">Category / Program</th>
-                  <th className="px-4 py-3.5">Cycle Info</th>
-                  <th className="px-4 py-3.5">Spouse / Partner</th>
-                  <th className="px-4 py-3.5">Address</th>
-                  <th className="px-4 py-3.5">Registered</th>
+                  <th className="px-2.5 py-2 w-32">Actions</th>
+                  <th className="px-2.5 py-2">Patient</th>
+                  <th className="px-2.5 py-2">Category</th>
+                  <th className="px-2.5 py-2">Cycle</th>
+                  <th className="px-2.5 py-2">Spouse</th>
+                  <th className="px-2.5 py-2">Address</th>
+                  <th className="px-2.5 py-2">Reg. Date</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 bg-white">
@@ -962,9 +907,8 @@ export function PatientMasterForm() {
                     onClick={() => void openRowPopup(row)}
                   >
                     {/* Actions */}
-                    <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
-                      <div className="flex items-center gap-1.5">
-                        {/* Go To Cycle */}
+                    <td className="px-2.5 py-1.5" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex items-center gap-1">
                         <button
                           type="button"
                           onClick={() => {
@@ -982,14 +926,11 @@ export function PatientMasterForm() {
                             });
                             router.push('/cycle/creation');
                           }}
-                          className="inline-flex items-center gap-1 rounded-lg bg-blue-600 hover:bg-blue-700 px-2.5 py-1 text-[11px] font-bold text-white shadow-xs transition active:scale-95"
-                          title="Open Cycle Creation for this patient"
+                          className="inline-flex items-center gap-0.5 rounded bg-blue-600 hover:bg-blue-700 px-2 py-1 text-[10px] font-bold text-white"
+                          title="Open Cycle Creation"
                         >
-                          <span>Cycle</span>
-                          <span className="text-[10px]">→</span>
+                          Cycle →
                         </button>
-
-                        {/* Smart Card Issue / View */}
                         <button
                           type="button"
                           onClick={() => {
@@ -1007,27 +948,23 @@ export function PatientMasterForm() {
                             });
                             router.push('/smartcard');
                           }}
-                          className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 hover:bg-teal-100 px-2 py-1 text-[11px] font-bold text-teal-800 transition active:scale-95"
-                          title="Open Smart Card Studio for this patient"
+                          className="rounded border border-teal-200 bg-teal-50 hover:bg-teal-100 px-1.5 py-1 text-[10px] font-bold text-teal-800"
+                          title="Smart Card"
                         >
-                          <span>💳 Card</span>
+                          💳
                         </button>
-
-                        {/* Edit in form */}
                         <button
                           type="button"
                           onClick={() => void selectRow(row)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-purple-200 bg-purple-50 hover:bg-purple-100 px-2.5 py-1 text-[11px] font-bold text-purple-700 transition active:scale-95"
-                          title="Load patient into registration form"
+                          className="rounded border border-purple-200 bg-purple-50 hover:bg-purple-100 px-2 py-1 text-[10px] font-bold text-purple-700"
+                          title="Edit patient"
                         >
-                          <span>Edit</span>
+                          Edit
                         </button>
-
-                        {/* Delete */}
                         <button
                           type="button"
                           onClick={() => void deleteRow(row)}
-                          className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 transition"
+                          className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
                           title="Delete patient"
                         >
                           <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -1039,103 +976,77 @@ export function PatientMasterForm() {
                     </td>
 
                     {/* Patient Name & UHID */}
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-purple-100 to-indigo-100 text-xs font-black text-purple-700 border border-purple-200/80 shadow-2xs">
+                    <td className="px-2.5 py-1.5">
+                      <div className="flex items-center gap-2">
+                        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-purple-100 to-indigo-100 text-[10px] font-black text-purple-700 border border-purple-200/80">
                           {getInitials(row.name)}
                         </div>
-                        <div>
-                          <div className="font-bold text-slate-900 group-hover:text-[#6345A6] transition-colors">
+                        <div className="min-w-0">
+                          <div className="font-bold text-slate-900 truncate max-w-[170px] group-hover:text-[#6345A6]" title={row.name}>
                             {row.name}
                           </div>
-                          <div className="flex items-center gap-2 mt-0.5">
-                            <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.2 text-[10px] font-mono text-slate-600 border border-slate-200/70">
-                              <span className="text-slate-400">UHID:</span>
-                              <strong>{row.refNo || `PT-00${row.id}`}</strong>
-                            </span>
-                            {row.mobile && (
-                              <span className="text-[10px] text-slate-400 hidden sm:inline">
-                                📞 {row.mobile}
-                              </span>
-                            )}
+                          <div className="flex items-center gap-1.5 text-[10px] text-slate-500">
+                            <span className="font-mono font-semibold">{row.refNo || `PT-00${row.id}`}</span>
+                            {row.mobile && <span className="hidden md:inline">· {row.mobile}</span>}
                           </div>
                         </div>
                       </div>
                     </td>
 
-                    {/* Category / Donation */}
-                    <td className="px-4 py-3">
-                      <div className="space-y-1">
-                        <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                          row.category?.toLowerCase() === 'self'
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                            : row.category?.toLowerCase().includes('donor')
-                            ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                            : row.category
-                            ? 'bg-purple-50 text-purple-700 border border-purple-200'
-                            : 'bg-slate-100 text-slate-600'
-                        }`}>
-                          <span className={`h-1.5 w-1.5 rounded-full ${
-                            row.category?.toLowerCase() === 'self'
-                              ? 'bg-emerald-500'
-                              : row.category?.toLowerCase().includes('donor')
-                              ? 'bg-amber-500'
-                              : 'bg-purple-500'
-                          }`} />
-                          <span>{row.category || 'General'}</span>
+                    {/* Category */}
+                    <td className="px-2.5 py-1.5">
+                      <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        row.category?.toLowerCase() === 'self'
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : row.category?.toLowerCase().includes('donor')
+                          ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                          : row.category
+                          ? 'bg-purple-50 text-purple-700 border border-purple-200'
+                          : 'bg-slate-100 text-slate-600'
+                      }`}>
+                        <span className="truncate max-w-[140px]" title={row.donationCategory || row.category}>
+                          {row.category || 'General'}
                         </span>
-                        {row.donationCategory && (
-                          <div className="text-[11px] font-semibold text-slate-700 max-w-[220px] truncate" title={row.donationCategory}>
-                            {row.donationCategory}
-                          </div>
-                        )}
-                        {row.donationName && (
-                          <div className="text-[10px] text-slate-400">
-                            Linked: {row.donationName}
-                          </div>
-                        )}
-                      </div>
-                    </td>
-
-                    {/* Cycle Info */}
-                    <td className="px-4 py-3">
-                      {row.cycleId ? (
-                        <div className="space-y-0.5">
-                          <span className="inline-flex items-center gap-1 rounded-md bg-blue-50 border border-blue-200/80 px-2 py-0.5 text-xs font-mono font-bold text-blue-700">
-                            <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />
-                            {row.cycleId}
-                          </span>
-                          {row.cycleDate && (
-                            <div className="text-[10px] text-slate-500 font-medium">
-                              📅 {row.cycleDate}
-                            </div>
-                          )}
+                      </span>
+                      {row.donationCategory && (
+                        <div className="text-[10px] font-medium text-slate-600 max-w-[155px] truncate mt-0.5" title={row.donationCategory}>
+                          {row.donationCategory}
                         </div>
-                      ) : (
-                        <span className="text-[11px] text-slate-400 italic">No cycle created</span>
                       )}
                     </td>
 
-                    {/* Husband / Spouse */}
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-1.5 text-slate-800 font-medium">
-                        <svg className="h-3.5 w-3.5 text-slate-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-                          <circle cx="9" cy="7" r="4" />
-                        </svg>
-                        <span>{row.husbandName || '—'}</span>
+                    {/* Cycle */}
+                    <td className="px-2.5 py-1.5 whitespace-nowrap">
+                      {row.cycleId ? (
+                        <div>
+                          <span className="inline-flex items-center gap-1 rounded bg-blue-50 border border-blue-200/80 px-1.5 py-0.5 text-[10px] font-mono font-bold text-blue-700">
+                            {row.cycleId}
+                          </span>
+                          {row.cycleDate && (
+                            <div className="text-[10px] text-slate-500">{row.cycleDate}</div>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-[10px] text-slate-400">—</span>
+                      )}
+                    </td>
+
+                    {/* Spouse */}
+                    <td className="px-2.5 py-1.5">
+                      <div className="max-w-[130px] truncate text-slate-800 text-[11px] font-medium" title={row.husbandName}>
+                        {row.husbandName || '—'}
                       </div>
                     </td>
 
                     {/* Address */}
-                    <td className="px-4 py-3">
-                      <div className="max-w-[200px] truncate text-slate-600 text-xs" title={row.address}>
+                    <td className="px-2.5 py-1.5">
+                      <div className="max-w-[140px] truncate text-slate-600 text-[11px]" title={row.address}>
                         {row.address || '—'}
                       </div>
                     </td>
 
-                    {/* Date of Creation */}
-                    <td className="px-4 py-3 text-slate-600 text-[11px] whitespace-nowrap">
+                    {/* Registered */}
+                    <td className="px-2.5 py-1.5 text-slate-600 text-[10px] whitespace-nowrap">
                       {formatDate(row.dateOfCreation)}
                     </td>
                   </tr>
@@ -1349,9 +1260,9 @@ function SectionCard({
   children: React.ReactNode;
 }) {
   return (
-    <div className={`rounded-2xl border p-4 sm:p-5 shadow-2xs ${accent}`}>
-      <div className="mb-3 flex items-center gap-2 font-bold text-xs text-slate-800 uppercase tracking-wide">
-        <span className="text-base">{icon}</span>
+    <div className={`rounded-xl border p-2.5 sm:p-3 shadow-2xs ${accent}`}>
+      <div className="mb-1.5 flex items-center gap-1.5 font-bold text-[11px] text-slate-800 uppercase tracking-wide">
+        <span className="text-sm">{icon}</span>
         <span>{title}</span>
       </div>
       {children}
@@ -1406,7 +1317,7 @@ function Field({
         title={title}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
-        className="mt-1 h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800 outline-none transition focus:border-[#6345A6] focus:ring-2 focus:ring-[#6345A6]/15 read-only:bg-slate-100/80 read-only:text-slate-500"
+        className="mt-0.5 h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-800 outline-none transition focus:border-[#6345A6] focus:ring-2 focus:ring-[#6345A6]/15 read-only:bg-slate-100/80 read-only:text-slate-500"
       />
     </label>
   );
@@ -1426,7 +1337,7 @@ function SelectField({
   required?: boolean;
 }) {
   return (
-    <label className="block text-xs font-semibold text-slate-700">
+    <label className="block text-[11px] font-semibold text-slate-700">
       <span className="flex items-center">
         {renderLabelWithAsterisk(label)}
         {required && !String(label).includes('*') && (
@@ -1436,7 +1347,7 @@ function SelectField({
       <select
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="mt-1 h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800 outline-none transition focus:border-[#6345A6] focus:ring-2 focus:ring-[#6345A6]/15"
+        className="mt-0.5 h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-800 outline-none transition focus:border-[#6345A6] focus:ring-2 focus:ring-[#6345A6]/15"
       >
         <option value={0}>Select…</option>
         {options.map((o) => (

@@ -22,6 +22,8 @@ export const MASTER_REGISTRY: MasterRegistryItem[] = [
   { label: 'Diagnosis Master', type: 'common', catId: 20, column: 2 },
   { label: 'Findings', type: 'common', catId: 26, column: 2 },
   { label: 'Gas', type: 'common', catId: 31, column: 2 },
+  { label: 'IUI Media Master', type: 'common', catId: 34, column: 2 },
+  { label: 'Centrifugation Protocol', type: 'common', catId: 35, column: 2 },
   { label: 'Lab Oper. Master', type: 'common', catId: 2, column: 2 },
   { label: 'Media Series', type: 'common', catId: 29, column: 2 },
   { label: 'Patient Master', type: 'patient', column: 2 },
