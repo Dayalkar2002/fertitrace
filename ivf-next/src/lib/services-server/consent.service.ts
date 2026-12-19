@@ -1,4 +1,5 @@
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { consentFormsRoot } from '@/lib/consent/xml-helpers';
 import { isDbConfigured } from '@/lib/db/pool';
@@ -88,20 +89,50 @@ const DEFAULT_REPORT_ADDRESS =
   process.env.CONSENT_CLINIC_ADDRESS ||
   '301, Krimson Park, Near Corporation Bank, S.V.Road, Amboli Naka Andheri(W), Mumbai-400058';
 
-function dataDir() {
-  const dir = path.join(process.cwd(), 'data');
-  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-  return dir;
+let cachedWritableDataDir: string | null = null;
+
+function bundledDataDir(): string {
+  return path.join(process.cwd(), 'data');
+}
+
+function writableDataDir(): string {
+  if (cachedWritableDataDir) {
+    if (!fs.existsSync(cachedWritableDataDir)) fs.mkdirSync(cachedWritableDataDir, { recursive: true });
+    return cachedWritableDataDir;
+  }
+
+  const localDir = bundledDataDir();
+  if (process.env.VERCEL !== '1') {
+    try {
+      if (!fs.existsSync(localDir)) fs.mkdirSync(localDir, { recursive: true });
+      fs.accessSync(localDir, fs.constants.W_OK);
+      cachedWritableDataDir = localDir;
+      return localDir;
+    } catch {
+      // Fall through to tmpdir when process.cwd() is read-only
+    }
+  }
+
+  const tmpDir = path.join(os.tmpdir(), 'fertitrace-data');
+  if (!fs.existsSync(tmpDir)) fs.mkdirSync(tmpDir, { recursive: true });
+  cachedWritableDataDir = tmpDir;
+  return tmpDir;
+}
+
+function resolveDataFileForRead(fileName: string): string {
+  const writableFile = path.join(writableDataDir(), fileName);
+  if (fs.existsSync(writableFile)) return writableFile;
+  return path.join(bundledDataDir(), fileName);
 }
 
 export function consentBooksDir() {
-  const dir = path.join(dataDir(), 'consent-books');
+  const dir = path.join(writableDataDir(), 'consent-books');
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
   return dir;
 }
 
 function clinicOverridesPath() {
-  return path.join(dataDir(), 'consent-clinic-overrides.json');
+  return path.join(writableDataDir(), 'consent-clinic-overrides.json');
 }
 
 function smartClinicOverridesSeedPath() {
@@ -109,7 +140,7 @@ function smartClinicOverridesSeedPath() {
 }
 
 function recentBooksPath() {
-  return path.join(dataDir(), 'consent-recent-books.json');
+  return path.join(writableDataDir(), 'consent-recent-books.json');
 }
 
 function readJsonFile<T>(filePath: string, fallback: T): T {
@@ -124,7 +155,7 @@ function readJsonFile<T>(filePath: string, fallback: T): T {
 }
 
 function readRawClinicOverrides(): Record<string, string> {
-  const localPath = clinicOverridesPath();
+  const localPath = resolveDataFileForRead('consent-clinic-overrides.json');
   if (fs.existsSync(localPath)) {
     return readJsonFile<Record<string, string>>(localPath, {});
   }
@@ -227,7 +258,11 @@ export function saveClinicOverrides(payload: Partial<Record<string, string>>): C
     const wa = (next.ConsentWitnessAddress || '').trim();
     next.ConsentWitnessNameAddress = wn && wa ? `${wn}, ${wa}` : wn || wa;
   }
-  fs.writeFileSync(clinicOverridesPath(), JSON.stringify(next, null, 2), 'utf8');
+  try {
+    fs.writeFileSync(clinicOverridesPath(), JSON.stringify(next, null, 2), 'utf8');
+  } catch {
+    // non-fatal on read-only environments
+  }
   return clinicProfile();
 }
 
@@ -296,18 +331,16 @@ function combineAddressAndCity(address: string, city: string): string {
 }
 
 function patientOverridesPath(): string {
-  const dir = path.join(process.cwd(), 'data');
-  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-  return path.join(dir, 'consent-patient-overrides.json');
+  return path.join(writableDataDir(), 'consent-patient-overrides.json');
 }
 
 function readParentGuardianOverride(patId: number): string {
-  const map = readJsonFile<Record<string, string>>(patientOverridesPath(), {});
+  const map = readJsonFile<Record<string, string>>(resolveDataFileForRead('consent-patient-overrides.json'), {});
   return (map[String(patId)] || '').trim();
 }
 
 function writeParentGuardianOverride(patId: number, value: string) {
-  const map = readJsonFile<Record<string, string>>(patientOverridesPath(), {});
+  const map = readJsonFile<Record<string, string>>(resolveDataFileForRead('consent-patient-overrides.json'), {});
   map[String(patId)] = value.trim();
   try {
     fs.writeFileSync(patientOverridesPath(), JSON.stringify(map, null, 2), 'utf8');
@@ -711,8 +744,16 @@ export async function getPatientConsentContext({ patId, satId }: { patId: number
 }
 
 export function listRecentConsentBooks(): ConsentRecentBook[] {
-  const list = readJsonFile<ConsentRecentBook[]>(recentBooksPath(), []);
-  return list.filter((b) => fs.existsSync(path.join(consentBooksDir(), path.basename(b.fileName)))).slice(0, 20);
+  const list = readJsonFile<ConsentRecentBook[]>(resolveDataFileForRead('consent-recent-books.json'), []);
+  return list
+    .filter((b) => {
+      const name = path.basename(b.fileName);
+      return (
+        fs.existsSync(path.join(consentBooksDir(), name)) ||
+        fs.existsSync(path.join(bundledDataDir(), 'consent-books', name))
+      );
+    })
+    .slice(0, 20);
 }
 
 export function recordConsentBookHistory(entry: ConsentRecentBook) {

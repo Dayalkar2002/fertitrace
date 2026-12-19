@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/contexts/auth-context';
 import { usePatient } from '@/contexts/patient-context';
 import { NavIcon } from '@/components/nav-icons';
@@ -17,15 +17,32 @@ import {
 import { fetchQuickAccess, QuickAccessItem } from '@/lib/services/quick-access';
 import { QuickAccessManagerModal } from '@/components/quick-access-manager-modal';
 
+const DONUT_RADIUS = 14.5;
+const DONUT_CIRCUMFERENCE = 2 * Math.PI * DONUT_RADIUS;
+
+const SCHEDULE_TONE_CLASSES = {
+  emerald: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  purple: 'bg-purple-50 text-[#6345A6] border-purple-200',
+  blue: 'bg-blue-50 text-blue-700 border-blue-200',
+  amber: 'bg-amber-50 text-amber-700 border-amber-200',
+  sky: 'bg-sky-50 text-sky-700 border-sky-200',
+} as const;
+
+const ALERT_TONE_CLASSES = {
+  rose: 'bg-rose-50 text-rose-700 border-rose-200',
+  emerald: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  amber: 'bg-amber-50 text-amber-700 border-amber-200',
+  indigo: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+} as const;
+
 export default function DashboardPage() {
   const { token, user } = useAuth();
   const { selectedPatient } = usePatient();
   const dispatch = useAppDispatch();
-  const { summary, patientCount, loading } = useAppSelector((state) => state.dashboard);
+  const { summary, patientCount, loading, lastUpdated } = useAppSelector((state) => state.dashboard);
   const [quickAccessModules, setQuickAccessModules] = useState<QuickAccessItem[]>([]);
   const [isCustomizeOpen, setIsCustomizeOpen] = useState(false);
 
-  // Load user-customized or default Quick Access modules from DB
   const loadQuickAccess = useCallback(async () => {
     try {
       const res = await fetchQuickAccess(token || undefined, {
@@ -56,7 +73,6 @@ export default function DashboardPage() {
     indigo: 'bg-indigo-100 text-indigo-600',
   };
 
-  // Fallback if not yet loaded from DB
   const displayModules =
     quickAccessModules.length > 0
       ? quickAccessModules
@@ -73,10 +89,10 @@ export default function DashboardPage() {
           { moduleKey: 'witness_system', title: 'Witness Verification', description: 'RFID & Mismatch Shield', icon: 'witness', route: '/witness', colorTheme: 'emerald', orderIndex: 8, isPinned: true, isActive: true },
           { moduleKey: 'reports_analytics', title: 'Reports', description: 'Compliance & Summary Records', icon: 'reports', route: '/reports', colorTheme: 'amber', orderIndex: 9, isPinned: true, isActive: true },
         ];
+
   const [currentTime, setCurrentTime] = useState<string>('');
   const [currentDate, setCurrentDate] = useState<string>('');
 
-  // Real-time ticking clock
   useEffect(() => {
     const updateClock = () => {
       const now = new Date();
@@ -103,7 +119,6 @@ export default function DashboardPage() {
     return () => clearInterval(timer);
   }, []);
 
-  // Fetch dynamic stats from backend API and save to Redux
   const loadStats = useCallback(async () => {
     if (!token) return;
     dispatch(setDashboardLoading(true));
@@ -131,7 +146,7 @@ export default function DashboardPage() {
     void loadStats();
   }, [loadStats]);
 
-  // Dynamic KPI values directly sourced from live database
+  // Dynamic KPI values from live database
   const kpis = summary?.kpis;
   const totalPatientsVal = patientCount > 0 ? patientCount : (kpis?.patients ?? 0);
   const activeCyclesVal = kpis?.cycles ?? 0;
@@ -140,20 +155,67 @@ export default function DashboardPage() {
   const cryoVal = kpis?.cryo ?? 0;
   const witnessVal = kpis?.witness ?? 0;
 
+  // Dynamic Cycle Status Breakdown donut segments
+  const cycleBreakdown = summary?.cycleBreakdown;
+  const breakdownItems = useMemo(
+    () =>
+      cycleBreakdown?.items || [
+        { key: 'stimulation', label: 'Stimulation / Active', count: 0, pct: 0, color: '#6345A6', dotClass: 'bg-[#6345A6]' },
+        { key: 'retrieved', label: 'Oocyte Retrieved', count: 0, pct: 0, color: '#16a34a', dotClass: 'bg-green-600' },
+        { key: 'lab', label: 'IVF / ICSI Lab', count: 0, pct: 0, color: '#ea580c', dotClass: 'bg-orange-600' },
+        { key: 'transfer', label: 'ET / BT Transfer', count: 0, pct: 0, color: '#0284c7', dotClass: 'bg-sky-600' },
+      ],
+    [cycleBreakdown]
+  );
+
+  const donutSegments = useMemo(() => {
+    const sum = breakdownItems.reduce((acc, item) => acc + item.count, 0);
+    let offset = 0;
+    return breakdownItems.map((item) => {
+      const length = sum > 0 ? (item.count / sum) * DONUT_CIRCUMFERENCE : 0;
+      const seg = { ...item, length, offset };
+      offset -= length;
+      return seg;
+    });
+  }, [breakdownItems]);
+
+  // Dynamic Embryo Culturing stage bars
+  const embryoStages = useMemo(
+    () =>
+      summary?.embryoStages || [
+        { day: 'Day 1', label: '2PN', val: 0, colorClass: 'bg-blue-600' },
+        { day: 'Day 2', label: 'Cleaved', val: 0, colorClass: 'bg-emerald-600' },
+        { day: 'Day 3', label: 'ET Grid', val: 0, colorClass: 'bg-orange-500' },
+        { day: 'Day 5', label: 'Blastocyst', val: 0, colorClass: 'bg-[#6345A6]' },
+        { day: 'Day 6', label: 'Cryo', val: 0, colorClass: 'bg-teal-500' },
+      ],
+    [summary?.embryoStages]
+  );
+
+  const maxEmbryoStage = Math.max(1, ...embryoStages.map((s) => s.val));
+  const scheduleItems = summary?.schedule || [];
+  const notifications = summary?.notifications || [];
+  const witnessLogs = summary?.witnessLogs || [];
+
   return (
-    <div className="space-y-4 font-sans text-slate-800 selection:bg-purple-500 selection:text-white">
-      {/* 1. Compact Welcome Header, Live Clock & Quick Actions */}
+    <div className="space-y-5 font-sans text-slate-800 selection:bg-purple-500 selection:text-white">
+      {/* 1. Welcome Header, Live Clock & Quick Actions */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="font-display text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
               IVF Lab Dashboard
             </h1>
-            {loading && (
+            {loading ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-purple-100 px-2.5 py-0.5 text-[10px] font-bold text-[#6345A6] animate-pulse">
-                Syncing…
+                Syncing live data…
               </span>
-            )}
+            ) : lastUpdated ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200/80 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                Live DB
+              </span>
+            ) : null}
           </div>
           <p className="mt-0.5 truncate text-xs font-medium text-slate-500">
             Welcome back, <span className="font-bold text-[#6345A6]">{user?.userName || 'Dr. Admin'}</span> · Real-time laboratory witnessing &amp; clinical overview.
@@ -161,7 +223,6 @@ export default function DashboardPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Compact Live Date & Time Pill */}
           <div className="inline-flex h-9 items-center gap-2 rounded-xl border border-slate-200/90 bg-white px-3 text-xs shadow-2xs">
             <span className="h-2 w-2 rounded-full bg-emerald-500 ring-4 ring-emerald-500/15" />
             <span className="font-semibold text-slate-700">{currentDate || 'Loading…'}</span>
@@ -170,6 +231,26 @@ export default function DashboardPage() {
               {currentTime || '00:00:00 AM'}
             </span>
           </div>
+
+          <button
+            type="button"
+            onClick={() => void loadStats()}
+            disabled={loading}
+            title="Refresh live dashboard stats"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 disabled:opacity-50"
+          >
+            <svg
+              className={`h-3.5 w-3.5 ${loading ? 'animate-spin text-[#6345A6]' : 'text-slate-500'}`}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" d="M23 4v6h-6M1 20v-6h6" />
+              <path strokeLinecap="round" strokeLinejoin="round" d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15" />
+            </svg>
+            Refresh
+          </button>
 
           <Link
             href="/scan-validate"
@@ -183,7 +264,7 @@ export default function DashboardPage() {
 
           <Link
             href="/cycle/creation"
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#6345A6] px-3.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#523590]"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#6345A6] to-indigo-600 px-3.5 text-xs font-bold text-white shadow-sm transition hover:opacity-95"
           >
             <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
@@ -194,22 +275,24 @@ export default function DashboardPage() {
       </div>
 
       {/* 2. Top 6 Dynamic Metric Cards */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 xl:grid-cols-6">
         {[
           {
             title: 'Total Patients',
             count: totalPatientsVal.toLocaleString(),
-            sub: 'Total Registered',
+            sub: 'Registered Patients',
             icon: 'patient',
-            bg: 'bg-purple-50 border-purple-200/80',
+            href: '/masters/patient',
+            bg: 'border-purple-200/80 hover:border-purple-300',
             iconBg: 'bg-[#6345A6] text-white',
           },
           {
             title: 'Active Cycles',
             count: activeCyclesVal.toLocaleString(),
-            sub: 'Active in Clinic',
+            sub: `${kpis?.iui ?? 0} IUI · ${kpis?.ivf ?? 0} IVF · ${kpis?.icsi ?? 0} ICSI`,
             icon: 'cycle',
-            bg: 'bg-blue-50 border-blue-200/80',
+            href: '/cycle/entry',
+            bg: 'border-blue-200/80 hover:border-blue-300',
             iconBg: 'bg-blue-600 text-white',
           },
           {
@@ -217,104 +300,104 @@ export default function DashboardPage() {
             count: oocytesVal.toLocaleString(),
             sub: 'Follicles & Oocytes',
             icon: 'flask',
-            bg: 'bg-emerald-50 border-emerald-200/80',
+            href: '/oocyte-embryo',
+            bg: 'border-emerald-200/80 hover:border-emerald-300',
             iconBg: 'bg-emerald-600 text-white',
           },
           {
-            title: 'Embryos Created',
+            title: 'Embryos Tracked',
             count: embryosVal.toLocaleString(),
-            sub: 'Survivals & Preps',
+            sub: `${kpis?.et ?? 0} ET · ${kpis?.bt ?? 0} BT`,
             icon: 'embryo',
-            bg: 'bg-pink-50 border-pink-200/80',
+            href: '/et',
+            bg: 'border-pink-200/80 hover:border-pink-300',
             iconBg: 'bg-pink-600 text-white',
           },
           {
             title: 'Cryostored Units',
             count: cryoVal.toLocaleString(),
-            sub: 'Sperm & Donors',
+            sub: 'Sperm & Donor Vials',
             icon: 'cryo',
-            bg: 'bg-amber-50 border-amber-200/80',
+            href: '/sperm?mode=Cryopreservation',
+            bg: 'border-amber-200/80 hover:border-amber-300',
             iconBg: 'bg-amber-600 text-white',
           },
           {
-            title: 'Witness Events',
+            title: 'Witness & Logs',
             count: witnessVal.toLocaleString(),
-            sub: 'Audit & Verified',
+            sub: 'Audit & Verified Events',
             icon: 'witness',
-            bg: 'bg-teal-50 border-teal-200/80',
+            href: '/witness',
+            bg: 'border-teal-200/80 hover:border-teal-300',
             iconBg: 'bg-teal-600 text-white',
           },
         ].map((card) => (
-          <div
+          <Link
             key={card.title}
-            className={`flex flex-col justify-between rounded-2xl border ${card.bg} p-4 shadow-xs transition-all duration-200 hover:-translate-y-1 hover:shadow-md bg-white`}
+            href={card.href}
+            className={`group flex flex-col justify-between rounded-2xl border bg-white p-4 shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${card.bg}`}
           >
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-slate-500">{card.title}</span>
-              <div className={`flex h-9 w-9 items-center justify-center rounded-xl ${card.iconBg} shadow-2xs`}>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold text-slate-500 group-hover:text-slate-800">{card.title}</span>
+              <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${card.iconBg} shadow-2xs`}>
                 <NavIcon name={card.icon} className="h-4.5 w-4.5" />
               </div>
             </div>
             <div className="mt-3">
-              <div className="text-2xl font-black tracking-tight text-slate-900 leading-none">
+              <div className="text-2xl font-black leading-none tracking-tight text-slate-900">
                 {card.count}
               </div>
-              <div className="mt-1 text-[10px] font-semibold text-slate-400">{card.sub}</div>
+              <div className="mt-1.5 truncate text-[10px] font-semibold text-slate-400">{card.sub}</div>
             </div>
-          </div>
+          </Link>
         ))}
       </div>
 
-      {/* 3. Main Grid (Quick Access + Right Column Timeline) */}
-      <div className="grid gap-6 lg:grid-cols-3">
-        
-        {/* Quick Access Modules (Left 2/3 Grid) */}
-        <div className="space-y-4 lg:col-span-2">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <span>⚡ Quick Access Modules</span>
-              <span className="rounded-full bg-purple-50 px-2 py-0.5 text-[10px] font-bold text-[#6345A6]">
+      {/* 3. Balanced Workspace Row: Quick Access (8 cols) + Recent Lab Queue (4 cols) */}
+      <div className="grid items-stretch gap-5 lg:grid-cols-12">
+        {/* Quick Access Modules */}
+        <section className="flex flex-col rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-card lg:col-span-8">
+          <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-bold text-slate-900">Quick Access Modules</h2>
+              <span className="rounded-full bg-purple-50 border border-purple-200/70 px-2 py-0.5 text-[10px] font-bold text-[#6345A6]">
                 {displayModules.length} Active
               </span>
-            </h2>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setIsCustomizeOpen(true)}
-                className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-purple-50 hover:text-[#6345A6] hover:border-purple-200 transition shadow-2xs"
-              >
-                <span>⚙</span>
-                <span>Customize</span>
-              </button>
-              <span className="hidden sm:inline text-xs text-slate-400 font-medium">Click to navigate</span>
             </div>
+            <button
+              type="button"
+              onClick={() => setIsCustomizeOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-purple-200 hover:bg-purple-50 hover:text-[#6345A6]"
+            >
+              <span>Customize</span>
+            </button>
           </div>
 
-          <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4">
+          <div className="grid flex-1 grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
             {displayModules.map((module) => {
               const bgTheme = themeClasses[module.colorTheme || 'purple'] || 'bg-purple-100 text-[#6345A6]';
               return (
                 <Link
                   key={module.moduleKey}
                   href={module.route}
-                  className="group relative flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs transition-all duration-200 hover:-translate-y-1 hover:border-purple-300 hover:shadow-md"
+                  className="group relative flex flex-col justify-between rounded-xl border border-slate-200/80 bg-slate-50/40 p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-purple-300 hover:bg-white hover:shadow-md"
                 >
                   {module.isPinned && (
-                    <span className="absolute top-2.5 right-2.5 text-amber-500 text-xs" title="Pinned favorite">
+                    <span className="absolute right-2.5 top-2.5 text-[11px] text-amber-500" title="Pinned favorite">
                       ★
                     </span>
                   )}
-                  <div className={`mb-3 flex h-11 w-11 items-center justify-center rounded-xl ${bgTheme} shadow-2xs group-hover:scale-110 transition-transform`}>
+                  <div
+                    className={`mb-2.5 flex h-10 w-10 items-center justify-center rounded-xl ${bgTheme} shadow-2xs transition-transform group-hover:scale-105`}
+                  >
                     <NavIcon name={module.icon} className="h-5 w-5" />
                   </div>
                   <div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-bold text-slate-900 group-hover:text-[#6345A6] transition-colors block">
-                        {module.title}
-                      </span>
-                    </div>
+                    <span className="block text-xs font-bold text-slate-900 transition-colors group-hover:text-[#6345A6]">
+                      {module.title}
+                    </span>
                     {module.description && (
-                      <span className="text-[10px] text-slate-400 font-medium block mt-0.5 line-clamp-1">
+                      <span className="mt-0.5 block line-clamp-1 text-[10px] font-medium text-slate-400">
                         {module.description}
                       </span>
                     )}
@@ -323,179 +406,249 @@ export default function DashboardPage() {
               );
             })}
           </div>
-        </div>
+        </section>
 
-        {/* Today's Schedule & System Alerts (Right 1/3 Column) */}
-        <div className="space-y-4">
-          
-          {/* Today's Schedule Timeline Card */}
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs space-y-3">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <span>📅 Today's Lab Schedule</span>
-              </h2>
-              <span className="rounded-full bg-purple-50 px-2 py-0.5 text-[10px] font-bold text-[#6345A6]">
-                5 Procedures
-              </span>
+        {/* Recent Lab Procedures & Queue (Right 4 cols, matched height) */}
+        <section className="flex flex-col rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-card lg:col-span-4">
+          <div className="mb-3.5 flex items-center justify-between border-b border-slate-100 pb-3">
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">Recent Lab Activity</h2>
+              <p className="text-[11px] text-slate-400">Latest procedures &amp; active cycles</p>
             </div>
-
-            <div className="space-y-2.5">
-              {[
-                { time: '09:00 AM', title: 'Oocyte Retrieval (OPU)', count: '2 Cycles', status: 'Completed', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-                { time: '10:30 AM', title: 'ICSI Microinjection', count: '3 Cycles', status: 'In Progress', color: 'bg-purple-50 text-[#6345A6] border-purple-200' },
-                { time: '01:00 PM', title: 'Embryo Transfer (ET)', count: '2 Cycles', status: 'Scheduled', color: 'bg-blue-50 text-blue-700 border-blue-200' },
-                { time: '03:00 PM', title: 'Embryo Grading (Day 5)', count: '4 Cycles', status: 'Scheduled', color: 'bg-amber-50 text-amber-700 border-amber-200' },
-                { time: '05:00 PM', title: 'Vitrification Freezing', count: '1 Cycle', status: 'Scheduled', color: 'bg-sky-50 text-sky-700 border-sky-200' },
-              ].map((item) => (
-                <div
-                  key={item.time + item.title}
-                  className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/50 p-2.5 text-xs transition hover:bg-white"
-                >
-                  <div>
-                    <div className="text-[10px] font-bold text-slate-400">{item.time}</div>
-                    <div className="font-bold text-slate-800">{item.title}</div>
-                  </div>
-                  <div className="text-right">
-                    <span className={`inline-block rounded-md border px-2 py-0.5 text-[10px] font-bold ${item.color}`}>
-                      {item.count}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
+            <span className="rounded-full bg-indigo-50 border border-indigo-200/80 px-2.5 py-0.5 text-[10px] font-bold text-indigo-700">
+              {scheduleItems.length} Recent
+            </span>
           </div>
 
-          {/* System Alerts Card */}
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs space-y-3">
-            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <span>🔔 System Notifications</span>
-            </h2>
-            <div className="space-y-2">
-              {[
-                { label: 'Low Inventory: Cryo Straws', badge: '2 Left', color: 'bg-red-50 text-red-700 border-red-200' },
-                { label: 'Barcode Printer: Ribbon Ready', badge: 'Active', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-                { label: 'Double Witness Verification', badge: '3 Pending', color: 'bg-amber-50 text-amber-700 border-amber-200' },
-              ].map((alert) => (
-                <div key={alert.label} className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/50 p-2 text-xs">
-                  <span className="font-medium text-slate-700">{alert.label}</span>
-                  <span className={`rounded-md border px-2 py-0.5 text-[10px] font-bold ${alert.color}`}>
-                    {alert.badge}
+          <div className="flex-1 space-y-2.5">
+            {scheduleItems.length > 0 ? (
+              scheduleItems.map((item) => (
+                <Link
+                  key={item.id}
+                  href={item.href}
+                  className="flex items-center justify-between gap-2.5 rounded-xl border border-slate-100 bg-slate-50/60 p-2.5 text-xs transition hover:border-indigo-200 hover:bg-white hover:shadow-2xs"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 text-[10px] font-semibold text-slate-400">
+                      <span>{item.time}</span>
+                      {item.patientName && (
+                        <>
+                          <span>·</span>
+                          <span className="truncate font-semibold text-slate-600">{item.patientName}</span>
+                        </>
+                      )}
+                    </div>
+                    <div className="mt-0.5 truncate font-bold text-slate-800">{item.title}</div>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-lg border px-2 py-0.5 font-mono text-[10px] font-bold ${
+                      SCHEDULE_TONE_CLASSES[item.tone] || SCHEDULE_TONE_CLASSES.purple
+                    }`}
+                  >
+                    {item.count}
+                  </span>
+                </Link>
+              ))
+            ) : (
+              <div className="flex h-full min-h-[180px] flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-4 text-center">
+                <p className="text-xs font-semibold text-slate-600">No recent procedure records yet</p>
+                <p className="mt-1 text-[11px] text-slate-400">
+                  Create a cycle or record an IUI / IVF / ET procedure to see live activity here.
+                </p>
+                <Link
+                  href="/cycle/creation"
+                  className="mt-3 rounded-lg bg-indigo-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-indigo-700"
+                >
+                  + Start Cycle
+                </Link>
+              </div>
+            )}
+          </div>
+        </section>
+      </div>
+
+      {/* 4. Bottom Analytics & Telemetry Row (4 Equal-Height Live Cards) */}
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        {/* Card 1: Dynamic Cycle Status Breakdown */}
+        <div className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-card">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-sm font-bold text-slate-900">Cycle Status Breakdown</h2>
+            <span className="text-[10px] font-semibold text-slate-400">Live DB</span>
+          </div>
+
+          <div className="flex items-center gap-4">
+            <div className="relative flex h-32 w-32 shrink-0 items-center justify-center">
+              <svg className="h-full w-full -rotate-90" viewBox="0 0 36 36">
+                <circle cx="18" cy="18" r={DONUT_RADIUS} fill="none" stroke="#e2e8f0" strokeWidth="4" />
+                {donutSegments.map((seg) =>
+                  seg.length > 0 ? (
+                    <circle
+                      key={seg.key}
+                      cx="18"
+                      cy="18"
+                      r={DONUT_RADIUS}
+                      fill="none"
+                      stroke={seg.color}
+                      strokeWidth="4"
+                      strokeDasharray={`${seg.length.toFixed(2)} ${DONUT_CIRCUMFERENCE.toFixed(2)}`}
+                      strokeDashoffset={seg.offset.toFixed(2)}
+                    />
+                  ) : null
+                )}
+              </svg>
+              <div className="absolute text-center">
+                <div className="text-xl font-black leading-tight text-slate-900">
+                  {(cycleBreakdown?.total ?? activeCyclesVal).toLocaleString()}
+                </div>
+                <div className="text-[10px] font-medium text-slate-400">Total Stages</div>
+              </div>
+            </div>
+
+            <div className="min-w-0 flex-1 space-y-2 text-xs">
+              {breakdownItems.map((item) => (
+                <div key={item.key} className="flex items-center gap-2">
+                  <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${item.dotClass}`} />
+                  <span className="truncate font-medium text-slate-700">{item.label}</span>
+                  <span className="ml-auto shrink-0 font-bold text-slate-600 tabular-nums">
+                    {item.count} <span className="text-[10px] font-medium text-slate-400">({item.pct}%)</span>
                   </span>
                 </div>
               ))}
             </div>
           </div>
-
         </div>
 
-      </div>
-
-      {/* 4. Bottom Analytics Row (3 Columns) */}
-      <div className="grid gap-6 lg:grid-cols-3">
-        
-        {/* Card 1: Cycle Status Breakdown */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-          <h2 className="mb-4 text-sm font-bold text-slate-900">
-            Cycle Status Breakdown
-          </h2>
-          <div className="flex items-center justify-between">
-            {/* Donut SVG */}
-            <div className="relative flex h-36 w-36 items-center justify-center">
-              <svg className="h-full w-full -rotate-90" viewBox="0 0 36 36">
-                <circle cx="18" cy="18" r="14.5" fill="none" stroke="#e2e8f0" strokeWidth="4" />
-                <circle cx="18" cy="18" r="14.5" fill="none" stroke="#6345A6" strokeWidth="4" strokeDasharray="45.5 91" strokeDashoffset="0" />
-                <circle cx="18" cy="18" r="14.5" fill="none" stroke="#16a34a" strokeWidth="4" strokeDasharray="21.8 91" strokeDashoffset="-45.5" />
-                <circle cx="18" cy="18" r="14.5" fill="none" stroke="#ea580c" strokeWidth="4" strokeDasharray="12.7 91" strokeDashoffset="-67.3" />
-                <circle cx="18" cy="18" r="14.5" fill="none" stroke="#0284c7" strokeWidth="4" strokeDasharray="6.4 91" strokeDashoffset="-80" />
-              </svg>
-              <div className="absolute text-center">
-                <div className="text-xl font-black text-slate-900 leading-tight">{activeCyclesVal}</div>
-                <div className="text-[10px] font-medium text-slate-400">Total Active</div>
-              </div>
-            </div>
-
-            {/* Legend List */}
-            <div className="space-y-1.5 text-xs">
-              {[
-                { label: 'Stimulation', count: '21 (50%)', dot: 'bg-[#6345A6]' },
-                { label: 'Retrieved', count: '10 (24%)', dot: 'bg-green-600' },
-                { label: 'ICSI / Insemination', count: '6 (14%)', dot: 'bg-orange-600' },
-                { label: 'Embryo Transfer', count: '5 (12%)', dot: 'bg-sky-600' },
-              ].map((item) => (
-                <div key={item.label} className="flex items-center gap-2">
-                  <span className={`h-2.5 w-2.5 rounded-full ${item.dot}`} />
-                  <span className="font-semibold text-slate-700">{item.label}</span>
-                  <span className="ml-auto font-bold text-slate-500">{item.count}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Card 2: Embryo Development Tracker */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-          <h2 className="mb-4 text-sm font-bold text-slate-900">
-            Embryo Culturing <span className="font-normal text-slate-400">(Current Stage)</span>
-          </h2>
-
-          <div className="flex h-44 items-end justify-between gap-3 pt-4 px-2 border-b border-l border-slate-200 relative">
-            {[
-              { day: 'Day 1', val: 18, h: 'h-[45%]', color: 'bg-blue-600' },
-              { day: 'Day 2', val: 24, h: 'h-[60%]', color: 'bg-green-600' },
-              { day: 'Day 3', val: 28, h: 'h-[70%]', color: 'bg-orange-500' },
-              { day: 'Day 5', val: 14, h: 'h-[35%]', color: 'bg-[#6345A6]' },
-              { day: 'Day 6', val: 6, h: 'h-[15%]', color: 'bg-teal-500' },
-            ].map((bar) => (
-              <div key={bar.day} className="flex flex-1 flex-col items-center gap-1.5 h-full justify-end">
-                <span className="text-[11px] font-bold text-slate-800">{bar.val}</span>
-                <div className={`w-full max-w-[28px] rounded-t-md ${bar.color} ${bar.h} transition-all duration-300`} />
-                <span className="text-[11px] font-semibold text-slate-600 mt-1">{bar.day}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Card 3: Recent Verified Witness Logs */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-          <div className="mb-4 flex items-center justify-between">
+        {/* Card 2: Dynamic Embryo Culturing Stages */}
+        <div className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-card">
+          <div className="mb-3 flex items-center justify-between">
             <h2 className="text-sm font-bold text-slate-900">
-              Verified Witness Logs
+              Embryo Culturing <span className="font-normal text-slate-400">(Stage Totals)</span>
             </h2>
-            <Link href="/reports" className="text-xs font-bold text-[#6345A6] hover:underline">
-              View Audit Log
+            <Link href="/oocyte-embryo" className="text-[11px] font-bold text-[#6345A6] hover:underline">
+              Details
             </Link>
           </div>
 
-          <div className="space-y-3">
-            {[
-              { title: 'Dish Label Verification', time: '10 min ago', doctor: 'Dr. Admin' },
-              { title: 'ICSI Micromanipulation Check', time: '25 min ago', doctor: 'Dr. Admin' },
-              { title: 'Sperm Straw Identification', time: '1 hour ago', doctor: 'Dr. Admin' },
-            ].map((evt) => (
-              <div key={evt.title + evt.time} className="flex items-center gap-3 border-b border-slate-100 pb-2.5 last:border-0 last:pb-0">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
-                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                    <polyline points="20 6 9 17 4 12" />
-                  </svg>
-                </div>
-                <div>
-                  <div className="text-xs font-bold text-slate-900">{evt.title}</div>
-                  <div className="text-[11px] text-slate-500 font-medium">
-                    {evt.time} <span className="text-slate-300">|</span> <span className="text-[#6345A6] font-bold">{evt.doctor}</span>
+          <div className="relative flex h-40 items-end justify-between gap-2.5 border-b border-l border-slate-200 px-2 pt-4">
+            {embryoStages.map((bar) => {
+              const heightPct =
+                bar.val > 0 ? Math.max(14, Math.round((bar.val / maxEmbryoStage) * 100)) : 4;
+              return (
+                <div key={bar.day} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
+                  <span className="text-[11px] font-bold text-slate-800 tabular-nums">{bar.val}</span>
+                  <div
+                    className={`w-full max-w-[26px] rounded-t-md ${bar.colorClass} transition-all duration-300`}
+                    style={{ height: `${heightPct}%` }}
+                    title={`${bar.day} (${bar.label}): ${bar.val}`}
+                  />
+                  <div className="mt-1 text-center leading-tight">
+                    <span className="block text-[10px] font-bold text-slate-700">{bar.day}</span>
+                    <span className="block text-[9px] font-medium text-slate-400">{bar.label}</span>
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
 
+        {/* Card 3: Dynamic Verified Witness & Audit Logs */}
+        <div className="flex flex-col rounded-2xl border border-slate-200/90 bg-white p-5 shadow-card">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-sm font-bold text-slate-900">Verified Witness &amp; Audit</h2>
+            <Link href="/witness" className="text-[11px] font-bold text-[#6345A6] hover:underline">
+              Open Witness
+            </Link>
+          </div>
+
+          <div className="flex-1 space-y-2.5">
+            {witnessLogs.length > 0 ? (
+              witnessLogs.map((evt) => (
+                <Link
+                  key={evt.id}
+                  href={evt.href}
+                  className="flex items-center gap-2.5 border-b border-slate-100 pb-2 transition hover:opacity-85 last:border-0 last:pb-0"
+                >
+                  <div
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
+                      evt.status === 'WARNING'
+                        ? 'bg-amber-100 text-amber-700'
+                        : evt.status === 'LOGGED'
+                        ? 'bg-indigo-100 text-indigo-700'
+                        : 'bg-emerald-100 text-emerald-600'
+                    }`}
+                  >
+                    <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-xs font-bold text-slate-900">{evt.title}</div>
+                    <div className="truncate text-[10px] font-medium text-slate-500">
+                      {evt.timeLabel} · <span className="font-semibold text-[#6345A6]">{evt.operator}</span>
+                    </div>
+                  </div>
+                </Link>
+              ))
+            ) : (
+              <div className="flex h-full min-h-[120px] flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-3 text-center">
+                <p className="text-xs font-semibold text-slate-600">No witness events logged yet</p>
+                <Link
+                  href="/scan-validate"
+                  className="mt-2 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-700"
+                >
+                  Scan &amp; Verify
+                </Link>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Card 4: Dynamic System & Inventory Notifications */}
+        <div className="flex flex-col rounded-2xl border border-slate-200/90 bg-white p-5 shadow-card">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-sm font-bold text-slate-900">System &amp; Lab Alerts</h2>
+            <Link href="/inventory" className="text-[11px] font-bold text-[#6345A6] hover:underline">
+              Inventory
+            </Link>
+          </div>
+
+          <div className="flex-1 space-y-2">
+            {notifications.length > 0 ? (
+              notifications.map((alert) => (
+                <Link
+                  key={alert.id}
+                  href={alert.href}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/70 p-2.5 text-xs transition hover:border-slate-200 hover:bg-white"
+                >
+                  <div className="min-w-0">
+                    <div className="truncate font-semibold text-slate-800">{alert.label}</div>
+                    {alert.detail && (
+                      <div className="truncate text-[10px] text-slate-400">{alert.detail}</div>
+                    )}
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-md border px-2 py-0.5 text-[10px] font-bold ${
+                      ALERT_TONE_CLASSES[alert.tone] || ALERT_TONE_CLASSES.indigo
+                    }`}
+                  >
+                    {alert.badge}
+                  </span>
+                </Link>
+              ))
+            ) : (
+              <div className="flex h-full min-h-[120px] items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-3 text-center text-xs text-slate-500">
+                All laboratory systems nominal
+              </div>
+            )}
+          </div>
+        </div>
       </div>
 
       {/* Footer */}
-      <footer className="mt-8 flex flex-col items-center justify-between gap-2 border-t border-slate-200/80 pt-4 text-xs text-slate-400 sm:flex-row">
-        <div>© 2025 FERTITRACE. All rights reserved.</div>
+      <footer className="mt-6 flex flex-col items-center justify-between gap-2 border-t border-slate-200/80 pt-4 text-xs text-slate-400 sm:flex-row">
+        <div>© {new Date().getFullYear()} FERTITRACE. All rights reserved.</div>
         <div className="flex items-center gap-4 font-semibold text-slate-500">
-          <span>🔒 ISO 15189 Compliant</span>
+          <span>ISO 15189 Compliant</span>
           <span>•</span>
           <span>Double Witness Shield</span>
           <span>•</span>
@@ -503,7 +656,6 @@ export default function DashboardPage() {
         </div>
       </footer>
 
-      {/* Quick Access Customization Modal */}
       <QuickAccessManagerModal
         isOpen={isCustomizeOpen}
         onClose={() => setIsCustomizeOpen(false)}

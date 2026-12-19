@@ -100,7 +100,7 @@ export function IuiPrescriptionModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
       <div className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-200 bg-[#123E73] px-5 py-3 text-white">
+        <div className="flex items-center justify-between border-b border-slate-200 bg-gradient-to-r from-slate-900 to-indigo-950 px-5 py-3 text-white">
           <div className="flex items-center gap-2">
             <span className="rounded bg-white/20 px-2 py-0.5 text-xs font-bold">Rx</span>
             <h3 className="text-sm font-bold">Drug Master - Add Prescription</h3>
@@ -154,7 +154,7 @@ export function IuiPrescriptionModal({
                         <button
                           type="button"
                           onClick={() => onSelect(formatDrugLine(drug))}
-                          className="rounded bg-[#123E73] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#0d2e56]"
+                          className="rounded-lg bg-indigo-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-indigo-700"
                         >
                           Select
                         </button>

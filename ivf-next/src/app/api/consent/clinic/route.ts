@@ -5,7 +5,7 @@ import {
   saveClinicOverrides,
   savePatientParentGuardian,
 } from '@/lib/services-server/consent.service';
-import { findSoffice } from '@/lib/consent/word-book';
+import { findGotenbergUrl, findSoffice } from '@/lib/consent/word-book';
 
 export const runtime = 'nodejs';
 
@@ -13,11 +13,14 @@ export async function GET(req: NextRequest) {
   const user = getAuthenticatedUser(req);
   if (!user) return authUnauthorizedResponse();
 
+  const sofficePath = process.env.FORCE_GOTENBERG === 'true' ? '' : findSoffice();
+
   return NextResponse.json({
     success: true,
     data: {
       ...clinicProfile(),
-      sofficePath: findSoffice(),
+      sofficePath,
+      gotenbergConfigured: Boolean(findGotenbergUrl()),
     },
   });
 }

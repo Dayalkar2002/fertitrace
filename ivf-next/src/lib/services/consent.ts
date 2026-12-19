@@ -73,6 +73,7 @@ export interface ConsentClinicProfile {
   independentCounsellor: string;
   reportAddressHint?: string;
   sofficePath?: string;
+  gotenbergConfigured?: boolean;
 }
 
 export interface ConsentPatientContext {
@@ -140,6 +141,7 @@ export interface ConsentBookJobResult {
   downloadUrl: string;
   previewUrl: string;
   printUrl: string;
+  pdfBase64?: string;
   recentBooks: ConsentRecentBook[];
 }
 

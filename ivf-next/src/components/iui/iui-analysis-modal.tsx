@@ -436,7 +436,7 @@ export function IuiAnalysisModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/65 p-2 sm:p-4 backdrop-blur-xs">
       <div className="flex max-h-[95vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
         {/* Modal Header */}
-        <div className="flex items-center justify-between border-b border-slate-200 bg-[#123E73] px-5 py-3 text-white">
+        <div className="flex items-center justify-between border-b border-slate-200 bg-gradient-to-r from-slate-900 to-indigo-950 px-5 py-3 text-white">
           <div>
             <h3 className="text-sm font-bold uppercase tracking-wide">{modalTitle}</h3>
             <p className="text-[11px] text-slate-200">{displayPairName}</p>
@@ -464,7 +464,7 @@ export function IuiAnalysisModal({
           )}
 
           {/* Top Header Grid */}
-          <div className="rounded-xl border border-amber-200 bg-amber-50/40 p-3 space-y-3">
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-3">
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-6">
               <label className={lbl}>
                 Name
@@ -595,7 +595,7 @@ export function IuiAnalysisModal({
             </div>
 
             {/* Section 7 Preparation Details */}
-            <div className="grid grid-cols-2 gap-2.5 border-t border-amber-200/70 pt-2.5 sm:grid-cols-4 lg:grid-cols-6">
+            <div className="grid grid-cols-2 gap-2.5 border-t border-slate-200/80 pt-2.5 sm:grid-cols-4 lg:grid-cols-6">
               <label className={lbl}>
                 Media Used
                 <select
@@ -1189,8 +1189,8 @@ export function IuiAnalysisModal({
             /* LAYOUT B: REGULAR IUI (SINGLE / DOUBLE / THAW / DONOR) 3-COLUMN LAYOUT */
             <div className="grid gap-3 lg:grid-cols-3">
               {/* Column 1: Basic Details */}
-              <div className="overflow-hidden rounded-xl border border-amber-300">
-                <div className="bg-[#a66c18] px-3 py-1.5 text-xs font-bold text-white">
+              <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
+                <div className="border-b border-slate-100 bg-slate-50 px-3 py-2 text-xs font-bold uppercase tracking-wide text-slate-800">
                   Basic Details
                 </div>
                 <div className="grid grid-cols-2 gap-2 p-3">
@@ -1308,8 +1308,8 @@ export function IuiAnalysisModal({
               </div>
 
               {/* Column 2: Before Processing / Pre freezing */}
-              <div className="overflow-hidden rounded-xl border border-amber-300">
-                <div className="bg-[#a66c18] px-3 py-1.5 text-xs font-bold text-white">
+              <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
+                <div className="border-b border-slate-100 bg-slate-50 px-3 py-2 text-xs font-bold uppercase tracking-wide text-slate-800">
                   {isThawStyle ? 'Pre freezing' : 'Before Processing'}
                 </div>
                 <div className="grid grid-cols-2 gap-2 p-3">
@@ -1404,8 +1404,8 @@ export function IuiAnalysisModal({
               </div>
 
               {/* Column 3: After Processing / Post Thaw */}
-              <div className="overflow-hidden rounded-xl border border-amber-300">
-                <div className="bg-[#a66c18] px-3 py-1.5 text-xs font-bold text-white">
+              <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
+                <div className="border-b border-slate-100 bg-slate-50 px-3 py-2 text-xs font-bold uppercase tracking-wide text-slate-800">
                   {isThawStyle ? 'Post Thaw' : 'After Processing'}
                 </div>
                 <div className="grid grid-cols-2 gap-2 p-3">
