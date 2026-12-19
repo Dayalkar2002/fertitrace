@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { ModuleAlerts, ModuleCard, PatientRequired, usePatientIds } from '@/components/clinical/clinical-shared';
 import { useAuth } from '@/contexts/auth-context';
 import { ApiError } from '@/lib/api';
@@ -27,9 +27,9 @@ import {
 import type { LookupItem } from '@/lib/types/master';
 import { CryoLocationModal } from '@/components/cryo-location-modal';
 
-const inputCls = 'mt-0.5 h-8 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none';
-const labelCls = 'block text-[11px] font-semibold text-slate-700';
-const checkCls = 'inline-flex items-center gap-1 text-xs font-medium text-slate-700 cursor-pointer';
+const inputCls = 'mt-0.5 h-7 w-full rounded-lg border border-slate-200 bg-slate-50/50 px-2 text-xs text-slate-900 transition focus:border-indigo-500 focus:bg-white focus:outline-none';
+const labelCls = 'block text-[11px] font-semibold text-slate-600 leading-tight';
+const checkCls = 'inline-flex items-center gap-1 text-[11px] font-medium text-slate-700 cursor-pointer';
 
 const SMART_DEFAULT_OPER_TECH =
   'The patient was brought to the operating room and identified by name and bracelet by embryologist. The patient was placed in the dorsolithotomy position and the speculum inserted into the vagina. The cervix was washed with media. A trial transfer was performed with ultrasound guidance. The embryos were then placed approximately 1-5 cm. from the fundus of the uterus. The entire catheter was then removed and inspected by the embryologists to ensure that the embryos were replaced.';
@@ -289,6 +289,8 @@ export function TransferEntryForm({ module }: TransferEntryFormProps) {
   const [cycleDate, setCycleDate] = useState('');
   const [recordId, setRecordId] = useState('');
   const [cycleDates, setCycleDates] = useState<CycleDateOption[]>([]);
+  const cycleDatesRef = useRef<CycleDateOption[]>([]);
+  cycleDatesRef.current = cycleDates;
   const [lookups, setLookups] = useState<TransferLookups>({
     doctors: [],
     procedures: [],
@@ -512,7 +514,7 @@ export function TransferEntryForm({ module }: TransferEntryFormProps) {
         setCycId('');
         return;
       }
-      const datesList = availableDates || cycleDates;
+      const datesList = availableDates || cycleDatesRef.current;
       const selected = datesList.find((c) => String(c.cycId) === nextCycId);
       if (!selected) return;
 
@@ -607,8 +609,11 @@ export function TransferEntryForm({ module }: TransferEntryFormProps) {
         setLoading(false);
       }
     },
-    [token, cycleDates, patId, satId, api, module, handleDonorPatientChange]
+    [token, patId, satId, api, module, handleDonorPatientChange]
   );
+
+  const onCycleChangeRef = useRef(onCycleChange);
+  onCycleChangeRef.current = onCycleChange;
 
   const init = useCallback(async () => {
     if (!token || !ready) {
@@ -630,6 +635,7 @@ export function TransferEntryForm({ module }: TransferEntryFormProps) {
           patients: [],
         })),
       ]);
+      cycleDatesRef.current = dates;
       setCycleDates(dates);
       setLookups({
         doctors: lk.doctors || [],
@@ -642,9 +648,9 @@ export function TransferEntryForm({ module }: TransferEntryFormProps) {
         const params = new URLSearchParams(window.location.search);
         const urlCycId = params.get('cycId');
         if (urlCycId && dates.some((d) => String(d.cycId) === urlCycId)) {
-          void onCycleChange(urlCycId, dates);
+          await onCycleChangeRef.current(urlCycId, dates);
         } else if (dates.length === 1) {
-          void onCycleChange(String(dates[0].cycId), dates);
+          await onCycleChangeRef.current(String(dates[0].cycId), dates);
         }
       }
     } catch (err) {
@@ -652,7 +658,7 @@ export function TransferEntryForm({ module }: TransferEntryFormProps) {
     } finally {
       setLoading(false);
     }
-  }, [token, ready, patId, satId, api, module, onCycleChange]);
+  }, [token, ready, patId, satId, api, module]);
 
   useEffect(() => {
     void init();
@@ -757,14 +763,14 @@ export function TransferEntryForm({ module }: TransferEntryFormProps) {
         {loading && !showForm && <p className="text-xs text-slate-500">Loading cycles…</p>}
 
         {/* Cycle Selection Header + Quick Actions on one compact bar */}
-        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2">
-          <div className="flex flex-wrap items-center gap-2.5">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700">
               <span>Cycle:</span>
               <select
                 value={cycId}
                 onChange={(e) => void onCycleChange(e.target.value)}
-                className="h-8 rounded-lg border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-900 min-w-[230px]"
+                className="h-7 rounded-lg border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-900 min-w-[210px]"
               >
                 <option value="">-- Select Cycle Date --</option>
                 {cycleDates.map((item) => (
@@ -812,7 +818,7 @@ export function TransferEntryForm({ module }: TransferEntryFormProps) {
 
         {showForm && (
           <>
-            <nav className="mb-2.5 flex flex-wrap gap-1.5 border-b border-slate-200">
+            <nav className="mb-2 flex flex-wrap gap-1 border-b border-slate-200">
               {(
                 [
                   ['transfer', '1. Transfer Note'],
@@ -824,7 +830,7 @@ export function TransferEntryForm({ module }: TransferEntryFormProps) {
                   key={tab}
                   type="button"
                   onClick={() => setActiveTab(tab)}
-                  className={`border-b-2 px-3 py-1.5 text-xs font-bold transition ${
+                  className={`border-b-2 px-2.5 py-1 text-xs font-bold transition ${
                     activeTab === tab
                       ? 'border-indigo-600 text-indigo-700'
                       : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -835,12 +841,12 @@ export function TransferEntryForm({ module }: TransferEntryFormProps) {
               ))}
             </nav>
 
-            <form onSubmit={handleSubmit} className="space-y-2.5">
+            <form onSubmit={handleSubmit} className="space-y-2">
               {/* TAB 1: TRANSFER NOTE (Compact Single Screen) */}
               {activeTab === 'transfer' && (
-                <div className="space-y-2.5">
+                <div className="space-y-2">
                   {/* Top clinical metadata strip */}
-                  <div className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-white p-2.5 md:grid-cols-4 xl:grid-cols-6">
+                  <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-200 bg-white p-2 md:grid-cols-4 xl:grid-cols-6">
                     <label className={labelCls}>
                       Diagnosis
                       <input
@@ -879,11 +885,11 @@ export function TransferEntryForm({ module }: TransferEntryFormProps) {
 
                     <div className={labelCls}>
                       Transfer Time (Hr : Min : AM/PM)
-                      <div className="mt-1 flex items-center gap-1">
+                      <div className="mt-0.5 flex items-center gap-1">
                         <select
                           value={transfer.transferHour}
                           onChange={(e) => setTransfer((t) => ({ ...t, transferHour: e.target.value }))}
-                          className="h-9 flex-1 rounded-lg border border-slate-300 bg-white px-1.5 text-xs"
+                          className="h-7 flex-1 rounded-lg border border-slate-200 bg-slate-50/50 px-1 text-xs"
                         >
                           {HOURS_12.map((h) => (
                             <option key={h} value={h}>
@@ -895,7 +901,7 @@ export function TransferEntryForm({ module }: TransferEntryFormProps) {
                         <select
                           value={transfer.transferMinute}
                           onChange={(e) => setTransfer((t) => ({ ...t, transferMinute: e.target.value }))}
-                          className="h-9 flex-1 rounded-lg border border-slate-300 bg-white px-1.5 text-xs"
+                          className="h-7 flex-1 rounded-lg border border-slate-200 bg-slate-50/50 px-1 text-xs"
                         >
                           {MINUTES_60.map((m) => (
                             <option key={m} value={m}>
@@ -908,7 +914,7 @@ export function TransferEntryForm({ module }: TransferEntryFormProps) {
                           onChange={(e) =>
                             setTransfer((t) => ({ ...t, transferAmPm: e.target.value as 'AM' | 'PM' }))
                           }
-                          className="h-9 w-16 rounded-lg border border-slate-300 bg-white px-1.5 text-xs font-semibold"
+                          className="h-7 w-14 rounded-lg border border-slate-200 bg-slate-50/50 px-1 text-xs font-semibold"
                         >
                           <option value="AM">AM</option>
                           <option value="PM">PM</option>
@@ -1025,14 +1031,14 @@ export function TransferEntryForm({ module }: TransferEntryFormProps) {
                   </div>
 
                   {/* Two-column body: Left = Findings + Catheter + Placement; Right = Operative Technique & Comments */}
-                  <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
-                    <div className="space-y-2.5">
+                  <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
+                    <div className="space-y-2">
                       {/* Findings */}
                       <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-                        <div className="bg-amber-700 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white">
+                        <div className="border-b border-slate-100 bg-slate-50/90 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-700">
                           Findings
                         </div>
-                        <div className="divide-y divide-slate-100 p-2.5 space-y-1.5 text-xs">
+                        <div className="divide-y divide-slate-100 px-2.5 py-1.5 space-y-1 text-xs">
                           <div className="flex flex-wrap items-center justify-between gap-3 pt-0.5">
                             <span className="font-semibold text-slate-700">Bimanual Exam:</span>
                             <div className="flex items-center gap-3">
@@ -1068,7 +1074,7 @@ export function TransferEntryForm({ module }: TransferEntryFormProps) {
                               ['fug', 'Ultrasound Guidance'],
                             ] as const
                           ).map(([key, label]) => (
-                            <div key={key} className="flex items-center justify-between pt-2">
+                            <div key={key} className="flex items-center justify-between pt-1">
                               <span className="font-semibold text-slate-700">{label}:</span>
                               <div className="flex items-center gap-4">
                                 <label className={checkCls}>
@@ -1095,10 +1101,10 @@ export function TransferEntryForm({ module }: TransferEntryFormProps) {
 
                       {/* Catheter */}
                       <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-                        <div className="bg-amber-700 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white">
+                        <div className="border-b border-slate-100 bg-slate-50/90 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-700">
                           Catheter
                         </div>
-                        <div className="p-2.5 space-y-2 text-xs">
+                        <div className="p-2 space-y-1.5 text-xs">
                           <label className={labelCls}>
                             Catheter Used (Master)
                             <select
@@ -1144,7 +1150,7 @@ export function TransferEntryForm({ module }: TransferEntryFormProps) {
 
                       {/* Next Catheter (Conditional) */}
                       <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-                        <div className="bg-amber-700 px-3.5 py-1.5 text-xs font-bold text-white flex items-center gap-2">
+                        <div className="border-b border-slate-100 bg-slate-50/90 px-2.5 py-1 text-[11px] font-bold text-slate-700 flex items-center gap-2">
                           <input
                             id="nextCatheterToggle"
                             type="checkbox"
@@ -1156,7 +1162,7 @@ export function TransferEntryForm({ module }: TransferEntryFormProps) {
                           </label>
                         </div>
                         {transfer.nextCatheter && (
-                          <div className="p-3.5 space-y-2.5 text-xs">
+                          <div className="p-2 space-y-1.5 text-xs">
                             <div className="flex flex-wrap items-center gap-4">
                               {(
                                 [
@@ -1203,11 +1209,11 @@ export function TransferEntryForm({ module }: TransferEntryFormProps) {
 
                       {/* Depth of placement & Post-transfer catheter checks */}
                       <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-                        <div className="bg-amber-700 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white">
+                        <div className="border-b border-slate-100 bg-slate-50/90 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-700">
                           Placement &amp; Catheter Check
                         </div>
-                        <div className="p-2.5 space-y-2 text-xs">
-                          <div className="flex items-center justify-between gap-3">
+                        <div className="p-2 space-y-1.5 text-xs">
+                          <div className="flex items-center justify-between gap-2">
                             <span className="font-semibold text-slate-700">Depth Of Placement (cms):</span>
                             <input
                               type="number"
@@ -1217,7 +1223,7 @@ export function TransferEntryForm({ module }: TransferEntryFormProps) {
                               onChange={(e) =>
                                 setTransfer((t) => ({ ...t, depthOfPlacement: Number(e.target.value) || 0 }))
                               }
-                              className="h-8 w-24 rounded-lg border border-slate-300 px-2.5 text-xs font-bold text-center"
+                              className="h-7 w-20 rounded-lg border border-slate-200 px-2 text-xs font-bold text-center"
                             />
                           </div>
                           <div className="flex items-center justify-between gap-3">
@@ -1268,18 +1274,18 @@ export function TransferEntryForm({ module }: TransferEntryFormProps) {
 
                     {/* Operative Technique & Comments */}
                     <div className="rounded-xl border border-slate-200 bg-white overflow-hidden flex flex-col">
-                      <div className="bg-amber-700 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white">
+                      <div className="border-b border-slate-100 bg-slate-50/90 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-700">
                         Operative Techniques
                       </div>
-                      <div className="p-2.5 space-y-2.5 flex-1 flex flex-col">
+                      <div className="p-2 space-y-2 flex-1 flex flex-col">
                         <label className={`${labelCls} flex-1 flex flex-col`}>
                           Operative Technique
                           <textarea
                             value={transfer.operTech}
                             onChange={(e) => setTransfer((t) => ({ ...t, operTech: e.target.value }))}
-                            rows={5}
+                            rows={4}
                             maxLength={500}
-                            className="mt-0.5 w-full flex-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs leading-snug"
+                            className="mt-0.5 w-full flex-1 rounded-lg border border-slate-200 bg-slate-50/50 px-2 py-1 text-xs leading-snug focus:border-indigo-500 focus:bg-white focus:outline-none"
                           />
                         </label>
                         <label className={labelCls}>
@@ -1287,10 +1293,10 @@ export function TransferEntryForm({ module }: TransferEntryFormProps) {
                           <textarea
                             value={transfer.comments}
                             onChange={(e) => setTransfer((t) => ({ ...t, comments: e.target.value }))}
-                            rows={3}
+                            rows={2}
                             maxLength={500}
                             placeholder="Additional clinical comments..."
-                            className="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+                            className="mt-0.5 w-full rounded-lg border border-slate-200 bg-slate-50/50 px-2 py-1 text-xs focus:border-indigo-500 focus:bg-white focus:outline-none"
                           />
                         </label>
                       </div>
@@ -1301,9 +1307,9 @@ export function TransferEntryForm({ module }: TransferEntryFormProps) {
 
               {/* TAB 2: EMBRYO / BLASTOCYST DETAILS + LIVE SUMMARY (SMART dv2ET / dv2BT parity) */}
               {activeTab === 'grid' && (
-                <div className="space-y-2.5">
+                <div className="space-y-2">
                   {/* Donor / Source Cycle & Allotted Counts */}
-                  <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-2.5 space-y-2">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-2 space-y-1.5">
                     <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
                       <label className={labelCls}>
                         Source Patient / Donor Name
@@ -1341,7 +1347,7 @@ export function TransferEntryForm({ module }: TransferEntryFormProps) {
 
                       <div className={labelCls}>
                         {module === 'et' ? 'Cleaved Allotted (IVF / ICSI)' : 'KeepForBlast from ET (IVF / ICSI)'}
-                        <div className="mt-1 flex h-9 items-center gap-2 rounded-lg border border-slate-200 bg-slate-100 px-3 text-xs font-bold text-slate-800">
+                        <div className="mt-0.5 flex h-7 items-center gap-2 rounded-lg border border-slate-200 bg-slate-100 px-2.5 text-xs font-bold text-slate-800">
                           <span>IVF: {allottedIvf}</span>
                           <span className="text-slate-400">|</span>
                           <span>ICSI: {allottedIcsi}</span>
@@ -1349,15 +1355,15 @@ export function TransferEntryForm({ module }: TransferEntryFormProps) {
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-2.5">
-                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
                         <span className="font-semibold text-slate-600">IVF:</span>
                         <input
                           type="number"
                           min="0"
                           value={genIvfCount}
                           onChange={(e) => setGenIvfCount(Math.max(0, parseInt(e.target.value) || 0))}
-                          className="h-8 w-14 rounded-lg border border-slate-300 bg-white px-2 text-center font-bold"
+                          className="h-7 w-12 rounded-lg border border-slate-300 bg-white px-1.5 text-center font-bold"
                         />
                         <span className="font-semibold text-slate-600">ICSI:</span>
                         <input
@@ -1365,39 +1371,39 @@ export function TransferEntryForm({ module }: TransferEntryFormProps) {
                           min="0"
                           value={genIcsiCount}
                           onChange={(e) => setGenIcsiCount(Math.max(0, parseInt(e.target.value) || 0))}
-                          className="h-8 w-14 rounded-lg border border-slate-300 bg-white px-2 text-center font-bold"
+                          className="h-7 w-12 rounded-lg border border-slate-300 bg-white px-1.5 text-center font-bold"
                         />
                         <button
                           type="button"
                           onClick={() => handleGenerateRows(genIvfCount, genIcsiCount)}
-                          className="h-8 rounded-lg bg-purple-700 px-3 text-xs font-bold text-white shadow-xs hover:bg-purple-800"
+                          className="h-7 rounded-lg bg-purple-700 px-2.5 text-[11px] font-bold text-white shadow-xs hover:bg-purple-800"
                         >
                           ADD IVF / ICSI
                         </button>
                         <button
                           type="button"
                           onClick={() => addRow('IVF')}
-                          className="h-8 rounded-lg border border-purple-300 bg-white px-2.5 text-xs font-bold text-purple-700 hover:bg-purple-50"
+                          className="h-7 rounded-lg border border-purple-300 bg-white px-2 text-[11px] font-bold text-purple-700 hover:bg-purple-50"
                         >
                           + IVF Row
                         </button>
                         <button
                           type="button"
                           onClick={() => addRow('ICSI')}
-                          className="h-8 rounded-lg border border-purple-300 bg-white px-2.5 text-xs font-bold text-purple-700 hover:bg-purple-50"
+                          className="h-7 rounded-lg border border-purple-300 bg-white px-2 text-[11px] font-bold text-purple-700 hover:bg-purple-50"
                         >
                           + ICSI Row
                         </button>
                       </div>
 
                       {module === 'et' && (
-                        <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                        <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
                           <span>ET Date:</span>
                           <input
                             type="date"
                             value={summary.etDate}
                             onChange={(e) => setSummary((s) => ({ ...s, etDate: e.target.value }))}
-                            className="h-8 rounded-lg border border-slate-300 bg-white px-2 text-xs"
+                            className="h-7 rounded-lg border border-slate-300 bg-white px-2 text-xs"
                           />
                         </label>
                       )}
@@ -1405,7 +1411,7 @@ export function TransferEntryForm({ module }: TransferEntryFormProps) {
                   </div>
 
                   {/* Protocol, Media & Procedure Done By Strip (matching SMART dvExtraDetails) */}
-                  <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-3 md:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-2 rounded-xl border border-slate-200 bg-white p-2 md:grid-cols-3">
                     <label className={labelCls}>
                       Procedure done by
                       <input
@@ -1453,7 +1459,7 @@ export function TransferEntryForm({ module }: TransferEntryFormProps) {
                   ) : (
                     <div className="overflow-x-auto rounded-xl border border-slate-200">
                       <table className="min-w-full divide-y divide-slate-200 text-xs">
-                        <thead className="bg-amber-700 text-left font-bold uppercase text-white">
+                        <thead className="bg-slate-800 text-left text-[11px] font-bold uppercase text-white">
                           <tr>
                             <th className="px-2 py-2">#</th>
                             <th className="px-2 py-2">Source</th>
@@ -1603,7 +1609,7 @@ export function TransferEntryForm({ module }: TransferEntryFormProps) {
                                     <button
                                       type="button"
                                       onClick={() => openLocationModal(index)}
-                                      className="mt-1 flex h-9 items-center justify-center rounded-lg border border-purple-300 bg-purple-50 px-2.5 text-xs font-bold text-purple-700 hover:bg-purple-100"
+                                      className="mt-0.5 flex h-7 items-center justify-center rounded-lg border border-purple-300 bg-purple-50 px-2 text-xs font-bold text-purple-700 hover:bg-purple-100"
                                       title="Open Cryo Location Coordinates Modal"
                                     >
                                       ...
@@ -1648,11 +1654,11 @@ export function TransferEntryForm({ module }: TransferEntryFormProps) {
 
                   {/* Auto-calculated Live Summary Bar right below the grid (matching SMART ET/BT Summary) */}
                   <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-                    <div className="bg-amber-700 px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider text-white">
+                    <div className="border-b border-slate-100 bg-slate-50/90 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-700">
                       Summary (Auto-synced from Actions)
                     </div>
-                    <div className="p-3.5 space-y-3">
-                      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 xl:grid-cols-7 text-xs">
+                    <div className="p-2 space-y-2">
+                      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 xl:grid-cols-7 text-xs">
                         {(
                           [
                             ['transfer', 'Transfer'],
@@ -1664,9 +1670,9 @@ export function TransferEntryForm({ module }: TransferEntryFormProps) {
                             ...(module === 'et' ? ([['donateResearch', 'Donated for Research']] as const) : []),
                           ] as const
                         ).map(([key, label]) => (
-                          <div key={key} className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-center">
-                            <div className="text-[10px] font-bold uppercase text-slate-500">{label}</div>
-                            <div className="mt-0.5 font-mono text-base font-extrabold text-slate-900">
+                          <div key={key} className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-center">
+                            <div className="text-[10px] font-bold uppercase text-slate-500 truncate">{label}</div>
+                            <div className="font-mono text-sm font-extrabold text-slate-900">
                               {summary[key]}
                             </div>
                           </div>
@@ -1688,7 +1694,7 @@ export function TransferEntryForm({ module }: TransferEntryFormProps) {
 
               {/* TAB 3: SUMMARY */}
               {activeTab === 'summary' && (
-                <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-4 md:grid-cols-2 xl:grid-cols-4">
+                <div className="grid grid-cols-1 gap-2 rounded-xl border border-slate-200 bg-white p-3 md:grid-cols-2 xl:grid-cols-4">
                   <label className={labelCls}>
                     {module === 'et' ? 'ET Date' : 'BT Date'}
                     <input

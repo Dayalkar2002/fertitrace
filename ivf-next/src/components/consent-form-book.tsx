@@ -164,9 +164,10 @@ export function ConsentFormBook() {
   const [savingParentGuardian, setSavingParentGuardian] = useState(false);
   const [savingCounsellor, setSavingCounsellor] = useState(false);
 
-  // Clinic & LibreOffice status
+  // Clinic & LibreOffice / Gotenberg status
   const [clinic, setClinic] = useState<ConsentClinicProfile | null>(null);
   const [sofficePath, setSofficePath] = useState('');
+  const [gotenbergConfigured, setGotenbergConfigured] = useState(false);
   const [clinicModalOpen, setClinicModalOpen] = useState(false);
   const [clinicDraft, setClinicDraft] = useState<ConsentClinicProfile | null>(null);
   const [savingClinic, setSavingClinic] = useState(false);
@@ -190,8 +191,18 @@ export function ConsentFormBook() {
     title: string;
     downloadUrl: string;
     printUrl: string;
+    fileName: string;
+    blobUrl?: string;
   } | null>(null);
   const [recentBooks, setRecentBooks] = useState<ConsentRecentBook[]>([]);
+  const sessionBlobUrlsRef = useRef<Record<string, string>>({});
+
+  useEffect(() => {
+    const map = sessionBlobUrlsRef.current;
+    return () => {
+      Object.values(map).forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, []);
 
   // Status banner
   const [banner, setBanner] = useState<{ type: 'success' | 'error' | 'info'; message: string } | null>(null);
@@ -254,6 +265,7 @@ export function ConsentFormBook() {
         if (!active) return;
         setClinic(clinicRes);
         setSofficePath(clinicRes.sofficePath || '');
+        setGotenbergConfigured(Boolean(clinicRes.gotenbergConfigured));
         setIndependentCounsellor(clinicRes.independentCounsellor || '');
         setRecentBooks(recentRes);
       } catch {
@@ -292,6 +304,7 @@ export function ConsentFormBook() {
         setClinic((prev) => ({
           ...ctx.clinic,
           sofficePath: prev?.sofficePath || ctx.clinic.sofficePath,
+          gotenbergConfigured: prev?.gotenbergConfigured ?? ctx.clinic.gotenbergConfigured,
         }));
         setParentGuardian(ctx.patient.parentGuardian || '');
         setIndependentCounsellor(ctx.clinic.independentCounsellor || '');
@@ -507,6 +520,76 @@ export function ConsentFormBook() {
     markDirty();
   };
 
+  const getOrCreateBlobUrl = (fileName: string, pdfBase64?: string): string | undefined => {
+    const existing = sessionBlobUrlsRef.current[fileName];
+    if (existing) return existing;
+    if (!pdfBase64) return undefined;
+    try {
+      const binary = atob(pdfBase64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i += 1) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      const blob = new Blob([bytes], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      sessionBlobUrlsRef.current[fileName] = url;
+      return url;
+    } catch {
+      return undefined;
+    }
+  };
+
+  const openPrintView = (printUrl: string, blobUrl: string | undefined, title: string, fileName: string) => {
+    if (!blobUrl) {
+      window.open(printUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    const win = window.open('', '_blank');
+    if (!win) {
+      showBanner('info', 'Popup blocked. Use Preview → Print or allow popups for this site.');
+      return;
+    }
+    const esc = (s: string) =>
+      s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    win.document.open();
+    win.document.write(`<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Print Consent Book - ${esc(fileName)}</title>
+  <style>
+    html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; font-family: system-ui, -apple-system, sans-serif; background: #1e293b; }
+    .bar { height: 44px; background: #0f172a; color: #f8fafc; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; font-size: 13px; border-bottom: 1px solid #334155; }
+    .bar .actions { display: flex; gap: 8px; }
+    .bar button, .bar a { background: #6366f1; color: #fff; border: 0; border-radius: 6px; padding: 6px 12px; font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: none; }
+    .bar a.sec { background: #334155; }
+    iframe { width: 100%; height: calc(100vh - 44px); border: 0; background: #fff; }
+    @media print { .bar { display: none; } iframe { height: 100vh; } }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <span><strong>${esc(title)}</strong></span>
+    <div class="actions">
+      <a class="sec" href="${esc(blobUrl)}" download="${esc(fileName)}">Download PDF</a>
+      <button type="button" onclick="triggerPrint()">Print PDF</button>
+    </div>
+  </div>
+  <iframe id="pdfFrame" src="${esc(blobUrl)}"></iframe>
+  <script>
+    function triggerPrint() {
+      var f = document.getElementById('pdfFrame');
+      try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { window.print(); }
+    }
+    document.getElementById('pdfFrame').addEventListener('load', function () {
+      setTimeout(triggerPrint, 450);
+    });
+  </script>
+</body>
+</html>`);
+    win.document.close();
+  };
+
   const triggerDownload = (url: string, fileName: string) => {
     const a = document.createElement('a');
     a.href = url;
@@ -523,21 +606,28 @@ export function ConsentFormBook() {
     }
 
     if (!isDirty && lastBuilt) {
+      const cachedBlob = getOrCreateBlobUrl(lastBuilt.fileName, lastBuilt.pdfBase64);
+      const effectiveDownload = cachedBlob || lastBuilt.downloadUrl;
+      const effectivePreview = cachedBlob || lastBuilt.previewUrl;
+      const title = `${lastBuilt.patientName} (${lastBuilt.uhid}) — ${lastBuilt.formsCount} forms, ${lastBuilt.pageCount} pg`;
+
       if (mode === 'Generate') {
-        triggerDownload(lastBuilt.downloadUrl, lastBuilt.fileName);
+        triggerDownload(effectiveDownload, lastBuilt.fileName);
         showBanner('success', `Downloaded ${lastBuilt.fileName} (${lastBuilt.pageCount} pg).`);
         return;
       }
       if (mode === 'Preview') {
         setPreviewModal({
-          url: lastBuilt.previewUrl,
-          title: `${lastBuilt.patientName} (${lastBuilt.uhid}) — ${lastBuilt.formsCount} forms, ${lastBuilt.pageCount} pg`,
-          downloadUrl: lastBuilt.downloadUrl,
+          url: effectivePreview,
+          title,
+          downloadUrl: effectiveDownload,
           printUrl: lastBuilt.printUrl,
+          fileName: lastBuilt.fileName,
+          blobUrl: cachedBlob,
         });
         return;
       }
-      window.open(lastBuilt.printUrl, '_blank', 'noopener,noreferrer');
+      openPrintView(lastBuilt.printUrl, cachedBlob, title, lastBuilt.fileName);
       return;
     }
 
@@ -556,23 +646,30 @@ export function ConsentFormBook() {
         consentDate,
       });
 
+      const blobUrl = getOrCreateBlobUrl(result.fileName, result.pdfBase64);
+      const effectiveDownload = blobUrl || result.downloadUrl;
+      const effectivePreview = blobUrl || result.previewUrl;
+      const title = `${result.patientName} (${result.uhid}) — ${result.formsCount} forms, ${result.pageCount} pages`;
+
       setLastBuilt(result);
       setIsDirty(false);
       if (result.recentBooks) setRecentBooks(result.recentBooks);
 
       if (mode === 'Generate') {
-        triggerDownload(result.downloadUrl, result.fileName);
+        triggerDownload(effectiveDownload, result.fileName);
         showBanner('success', `Generated & downloaded ${result.fileName} (${result.pageCount} pages).`);
       } else if (mode === 'Preview') {
         setPreviewModal({
-          url: result.previewUrl,
-          title: `${result.patientName} (${result.uhid}) — ${result.formsCount} forms, ${result.pageCount} pages`,
-          downloadUrl: result.downloadUrl,
+          url: effectivePreview,
+          title,
+          downloadUrl: effectiveDownload,
           printUrl: result.printUrl,
+          fileName: result.fileName,
+          blobUrl,
         });
         showBanner('success', `Built ${result.fileName} (${result.pageCount} pages).`);
       } else {
-        window.open(result.printUrl, '_blank', 'noopener,noreferrer');
+        openPrintView(result.printUrl, blobUrl, title, result.fileName);
         showBanner('success', `Opened print dialog for ${result.fileName}.`);
       }
     } catch (err) {
@@ -596,11 +693,15 @@ export function ConsentFormBook() {
           <span className="rounded-full bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-[10px] font-medium text-indigo-700">
             ART Act 2022 · ICMR · PCPNDT
           </span>
-          {sofficePath && (
+          {sofficePath ? (
             <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
               LibreOffice: {sofficePath}
             </span>
-          )}
+          ) : gotenbergConfigured ? (
+            <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
+              PDF Engine: Gotenberg
+            </span>
+          ) : null}
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-[11px]">
@@ -1249,9 +1350,11 @@ export function ConsentFormBook() {
               <div className="mt-1.5 flex-1 max-h-[300px] overflow-y-auto divide-y divide-slate-100">
                 {recentBooks.map((b) => {
                   const enc = encodeURIComponent(b.fileName);
-                  const dlUrl = `/api/consent/book?file=${enc}`;
-                  const pvUrl = `/api/consent/book?file=${enc}&preview=1`;
+                  const sessionBlob = sessionBlobUrlsRef.current[b.fileName];
+                  const dlUrl = sessionBlob || `/api/consent/book?file=${enc}`;
+                  const pvUrl = sessionBlob || `/api/consent/book?file=${enc}&preview=1`;
                   const prUrl = `/api/consent/book?file=${enc}&print=1`;
+                  const modalTitle = `${b.patientName} (${b.uhid}) — ${b.forms} forms, ${b.pages} pg`;
                   return (
                     <div key={b.id} className="flex items-center justify-between gap-1.5 py-1.5 text-[11px]">
                       <div className="min-w-0">
@@ -1268,9 +1371,11 @@ export function ConsentFormBook() {
                           onClick={() =>
                             setPreviewModal({
                               url: pvUrl,
-                              title: `${b.patientName} (${b.uhid}) — ${b.forms} forms, ${b.pages} pg`,
+                              title: modalTitle,
                               downloadUrl: dlUrl,
                               printUrl: prUrl,
+                              fileName: b.fileName,
+                              blobUrl: sessionBlob,
                             })
                           }
                           title="View"
@@ -1286,15 +1391,14 @@ export function ConsentFormBook() {
                         >
                           <Download />
                         </a>
-                        <a
-                          href={prUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
+                        <button
+                          type="button"
+                          onClick={() => openPrintView(prUrl, sessionBlob, modalTitle, b.fileName)}
                           title="Print"
-                          className="rounded p-1 text-emerald-600 hover:bg-emerald-50"
+                          className="rounded p-1 text-emerald-600 hover:bg-emerald-50 cursor-pointer"
                         >
                           <Printer />
-                        </a>
+                        </button>
                       </div>
                     </div>
                   );
@@ -1456,21 +1560,27 @@ export function ConsentFormBook() {
               <div className="flex items-center gap-2">
                 <a
                   href={previewModal.downloadUrl}
-                  download
+                  download={previewModal.fileName}
                   className="inline-flex items-center gap-1 rounded-lg bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-100 hover:bg-slate-700"
                 >
                   <Download />
                   Download
                 </a>
-                <a
-                  href={previewModal.printUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-indigo-700"
+                <button
+                  type="button"
+                  onClick={() =>
+                    openPrintView(
+                      previewModal.printUrl,
+                      previewModal.blobUrl,
+                      previewModal.title,
+                      previewModal.fileName
+                    )
+                  }
+                  className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-indigo-700 cursor-pointer"
                 >
                   <Printer />
                   Print
-                </a>
+                </button>
                 <button
                   type="button"
                   onClick={() => setPreviewModal(null)}

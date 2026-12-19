@@ -140,7 +140,7 @@ export function IuiFollicleModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
       <div className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-200 bg-[#123E73] px-5 py-3 text-white">
+        <div className="flex items-center justify-between border-b border-slate-200 bg-gradient-to-r from-slate-900 to-indigo-950 px-5 py-3 text-white">
           <h3 className="text-sm font-bold uppercase tracking-wide">
             Follicular Study With Stimulation {editingRow ? '(Edit Entry)' : '(Add New)'}
           </h3>
@@ -217,7 +217,7 @@ export function IuiFollicleModal({
 
           <div className="overflow-x-auto rounded-xl border border-slate-200">
             <table className="min-w-full text-xs">
-              <thead className="bg-amber-50 text-left font-bold uppercase text-amber-950">
+              <thead className="bg-slate-50 text-left font-bold uppercase text-slate-600">
                 <tr>
                   <th className="px-3 py-2">Lt Rd 1</th>
                   <th className="px-3 py-2">Lt Rd 2</th>
@@ -298,7 +298,7 @@ export function IuiFollicleModal({
                     <button
                       type="button"
                       onClick={handleAddReading}
-                      className="rounded-md bg-[#123E73] px-3 py-1 font-bold text-white hover:bg-[#0d2e56]"
+                      className="rounded-lg bg-indigo-600 px-3 py-1 font-bold text-white hover:bg-indigo-700"
                     >
                       + Add
                     </button>

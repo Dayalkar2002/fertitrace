@@ -15,17 +15,24 @@ import {
 import { buildConsentBookFromWord, type ConsentFillFields } from '@/lib/consent/word-book';
 
 export const runtime = 'nodejs';
+export const maxDuration = 60;
 
 function safePdfFilePath(file: string): { safeName: string; fullPath: string } | null {
   const safeName = path.basename((file || '').trim());
   if (!safeName || safeName !== (file || '').trim() || !safeName.toLowerCase().endsWith('.pdf')) {
     return null;
   }
-  const dir = path.resolve(consentBooksDir());
-  const fullPath = path.resolve(dir, safeName);
-  if (!fullPath.startsWith(dir + path.sep)) return null;
-  if (!fs.existsSync(fullPath)) return null;
-  return { safeName, fullPath };
+  const candidates = [
+    path.resolve(consentBooksDir()),
+    path.resolve(path.join(process.cwd(), 'data', 'consent-books')),
+  ];
+  for (const dir of candidates) {
+    const fullPath = path.resolve(dir, safeName);
+    if (fullPath.startsWith(dir + path.sep) && fs.existsSync(fullPath)) {
+      return { safeName, fullPath };
+    }
+  }
+  return null;
 }
 
 function escapeHtml(text: string): string {
@@ -240,7 +247,11 @@ export async function POST(req: NextRequest) {
     const stamp = new Date().toISOString().replace(/[-:TZ.]/g, '').slice(0, 14);
     const fileName = `ConsentBook_${safeUhid}_${stamp}.pdf`;
     const fullPath = path.join(dir, fileName);
-    fs.writeFileSync(fullPath, buffer);
+    try {
+      fs.writeFileSync(fullPath, buffer);
+    } catch {
+      // Non-fatal on ephemeral/read-only environments; PDF is still returned inline
+    }
 
     const bookEntry = {
       id: `${safeUhid}-${stamp}`,
@@ -278,6 +289,7 @@ export async function POST(req: NextRequest) {
     });
 
     if (body.returnJson) {
+      const pdfBase64 = buffer.length <= 3 * 1024 * 1024 ? buffer.toString('base64') : undefined;
       return NextResponse.json({
         success: true,
         data: {
@@ -289,6 +301,7 @@ export async function POST(req: NextRequest) {
           downloadUrl: `/api/consent/book?file=${encodeURIComponent(fileName)}`,
           previewUrl: `/api/consent/book?file=${encodeURIComponent(fileName)}&preview=1`,
           printUrl: `/api/consent/book?file=${encodeURIComponent(fileName)}&print=1`,
+          pdfBase64,
           recentBooks,
         },
       });

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
-import { ModuleAlerts, ModuleCard, PatientRequired, usePatientIds } from '@/components/clinical/clinical-shared';
+import { ModuleAlerts, PatientRequired, usePatientIds } from '@/components/clinical/clinical-shared';
 import { IuiAnalysisModal } from '@/components/iui/iui-analysis-modal';
 import { IuiFollicleModal } from '@/components/iui/iui-follicle-modal';
 import { IuiPrescriptionModal } from '@/components/iui/iui-prescription-modal';
@@ -20,7 +20,6 @@ import {
 } from '@/lib/services/iui';
 import type {
   IuiAnalysisData,
-  IuiFollicularStudyRow,
   IuiFullRecord,
   IuiLookupItem,
   IuiLookups,
@@ -28,12 +27,12 @@ import type {
 
 type IuiTabKey = 'uterus' | 'follicular' | 'analysis' | 'procedure' | 'outcome';
 
-const TABS: Array<{ key: IuiTabKey; label: string }> = [
-  { key: 'uterus', label: 'Uterus & Ovaries' },
-  { key: 'follicular', label: 'Follicular Study' },
-  { key: 'analysis', label: 'Analysis' },
-  { key: 'procedure', label: 'Procedure Details' },
-  { key: 'outcome', label: 'Outcome' },
+const TABS: Array<{ key: IuiTabKey; step: string; label: string }> = [
+  { key: 'uterus', step: '1', label: 'Uterus & Ovaries' },
+  { key: 'follicular', step: '2', label: 'Follicular Study' },
+  { key: 'analysis', step: '3', label: 'Analysis' },
+  { key: 'procedure', step: '4', label: 'Procedure Details' },
+  { key: 'outcome', step: '5', label: 'Outcome' },
 ];
 
 const STIMULATION_TYPES = [
@@ -86,8 +85,24 @@ const EMPTY_LOOKUPS: IuiLookups = {
 };
 
 const today = () => new Date().toISOString().slice(0, 10);
-const inputCls = 'mt-0.5 h-8 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-800 disabled:bg-slate-100';
-const labelCls = 'block text-[11px] font-semibold text-slate-600';
+const inputCls =
+  'mt-0.5 h-7 w-full rounded-lg border border-slate-200 bg-slate-50/50 px-2 text-xs text-slate-800 transition focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/15 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500';
+const textareaCls =
+  'mt-0.5 w-full rounded-lg border border-slate-200 bg-slate-50/50 px-2.5 py-1 text-xs text-slate-800 transition focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/15 disabled:cursor-not-allowed disabled:bg-slate-100';
+const labelCls = 'block text-[11px] font-semibold text-slate-600 leading-tight';
+
+const pillCls = (active: boolean, tone: 'indigo' | 'teal' | 'emerald' | 'rose' = 'indigo') => {
+  if (!active) {
+    return 'inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-200 bg-slate-50/70 px-2 py-1 text-[11px] font-medium text-slate-700 transition hover:border-slate-300 hover:bg-white';
+  }
+  const tones = {
+    indigo: 'border-indigo-500 bg-indigo-50 text-indigo-800 shadow-2xs',
+    teal: 'border-teal-500 bg-teal-50 text-teal-800 shadow-2xs',
+    emerald: 'border-emerald-500 bg-emerald-50 text-emerald-800 shadow-2xs',
+    rose: 'border-rose-400 bg-rose-50 text-rose-800 shadow-2xs',
+  };
+  return `inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold transition ${tones[tone]}`;
+};
 
 function findByText(options: IuiLookupItem[], needle: string): IuiLookupItem | undefined {
   const n = needle.toLowerCase();
@@ -100,6 +115,44 @@ function formatDateLabel(iso: string): string {
   return Number.isNaN(d.getTime())
     ? iso
     : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+function SectionCard({
+  title,
+  subtitle,
+  accent = 'indigo',
+  rightSlot,
+  className = '',
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  accent?: 'indigo' | 'teal' | 'violet' | 'emerald';
+  rightSlot?: React.ReactNode;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  const dotColors = {
+    indigo: 'bg-indigo-500',
+    teal: 'bg-teal-500',
+    violet: 'bg-ferti-purple',
+    emerald: 'bg-emerald-500',
+  };
+  return (
+    <section
+      className={`overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-2xs ${className}`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/80 px-3 py-1.5">
+        <div className="flex items-center gap-1.5">
+          <span className={`h-1.5 w-1.5 rounded-full ${dotColors[accent]}`} />
+          <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-800">{title}</h2>
+          {subtitle && <span className="text-[10px] font-medium text-slate-400">· {subtitle}</span>}
+        </div>
+        {rightSlot}
+      </div>
+      <div className="p-2.5">{children}</div>
+    </section>
+  );
 }
 
 function AnalysisSummaryCard({
@@ -120,6 +173,13 @@ function AnalysisSummaryCard({
   const lookupName = (list: IuiLookupItem[], id: number, fallback: string) =>
     fallback || list.find((x) => x.id === id)?.name || '—';
 
+  const highlights: Array<{ label: string; value: string; tone: string }> = [
+    { label: 'Total Sperms', value: `${analysis.bSperms || 0} M/ml`, tone: 'bg-indigo-50 text-indigo-800 border-indigo-200/70' },
+    { label: 'Total Motility', value: `${analysis.bMotility || 0}%`, tone: 'bg-teal-50 text-teal-800 border-teal-200/70' },
+    { label: 'Prog. Motility', value: `${analysis.bProgMotility || 0}%`, tone: 'bg-emerald-50 text-emerald-800 border-emerald-200/70' },
+    { label: 'Normomorphs', value: `${analysis.normomorphs1 || 0}%`, tone: 'bg-violet-50 text-violet-800 border-violet-200/70' },
+  ];
+
   const rows: Array<[string, string]> = [
     ['Date', formatDateLabel(analysis.date)],
     ['Name', pairName],
@@ -129,44 +189,61 @@ function AnalysisSummaryCard({
     ['Collection Problem', lookupName(lookups.collProb, analysis.collProbId, analysis.collProbName)],
     ['Method', lookupName(lookups.method, analysis.mtdId, analysis.mtdName)],
     ['Contamination', lookupName(lookups.contamination, analysis.contaminationId, analysis.contaminationName)],
-    ['Normomorphs', `${analysis.normomorphs1 || 0}%`],
     ['Agglutination', analysis.agglutination || '—'],
     ['Antibodies', analysis.antibodies || '—'],
     ['Velocity', `${analysis.velocity || 0} r/Sec`],
     ['Linearity', lookupName(lookups.linearity, analysis.linId, analysis.linName)],
-    ['Total Sperms', `${analysis.bSperms || 0} M/ml`],
-    ['Total Motility', `${analysis.bMotility || 0}%`],
-    ['Prog. Motility', `${analysis.bProgMotility || 0}%`],
     ['Round Cell', String(analysis.bRCell || 0)],
   ];
 
   return (
-    <div className="overflow-hidden rounded-xl border border-amber-300 bg-white shadow-2xs">
-      <div className="flex items-center justify-between bg-[#a66c18] px-4 py-2 text-white">
-        <span className="text-xs font-bold uppercase tracking-wide">{title}</span>
-        {analysis.freezingId && (
-          <span className="rounded bg-white/20 px-2 py-0.5 font-mono text-[10px] font-bold">
-            Vial: {analysis.freezingId}
-          </span>
-        )}
+    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-gradient-to-r from-slate-900 to-indigo-950 px-4 py-3 text-white">
+        <div>
+          <span className="text-xs font-bold uppercase tracking-wider">{title}</span>
+          <p className="mt-0.5 text-[11px] text-slate-300">{pairName}</p>
+        </div>
+        <div className="flex items-center gap-2">
+          {analysis.freezingId && (
+            <span className="rounded-lg bg-white/15 px-2.5 py-1 font-mono text-[10px] font-bold text-indigo-100">
+              Vial: {analysis.freezingId}
+            </span>
+          )}
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={onOpenModal}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-500 px-3 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M12 20h9" />
+              <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5z" />
+            </svg>
+            Open Analysis
+          </button>
+        </div>
       </div>
-      <div className="divide-y divide-slate-100 text-xs">
-        {rows.map(([k, v]) => (
-          <div key={k} className="grid grid-cols-[140px_1fr] px-4 py-1.5">
-            <span className="font-semibold text-slate-500">{k} :</span>
-            <span className="font-medium text-slate-800">{v}</span>
+
+      {/* Quick Semen KPI Strip */}
+      <div className="grid grid-cols-2 gap-2 border-b border-slate-100 bg-slate-50/60 p-3 sm:grid-cols-4">
+        {highlights.map((h) => (
+          <div key={h.label} className={`rounded-xl border px-2.5 py-2 ${h.tone}`}>
+            <div className="text-[10px] font-semibold uppercase tracking-wide opacity-80">{h.label}</div>
+            <div className="mt-0.5 text-sm font-bold">{h.value}</div>
           </div>
         ))}
       </div>
-      <div className="flex justify-end border-t border-slate-100 bg-slate-50 px-4 py-2.5">
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={onOpenModal}
-          className="rounded-lg bg-[#123E73] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#0d2e56] disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          Analysis…
-        </button>
+
+      <div className="grid grid-cols-1 divide-y divide-slate-100 text-xs sm:grid-cols-2 sm:divide-y-0">
+        {rows.map(([k, v]) => (
+          <div
+            key={k}
+            className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-2 odd:sm:border-r odd:sm:border-slate-100"
+          >
+            <span className="font-medium text-slate-500">{k}</span>
+            <span className="text-right font-semibold text-slate-800">{v}</span>
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -309,7 +386,10 @@ export function IuiEntryForm({ iuiId }: { iuiId?: string }) {
       setError('This cycle is locked. Unlock it from the IUI list or above before saving.');
       return;
     }
-    if (isDeleteMode && !confirm(`Delete IUI record ${record.iuiId}? This will remove all tabs and release any thawed vials.`)) {
+    if (
+      isDeleteMode &&
+      !confirm(`Delete IUI record ${record.iuiId}? This will remove all tabs and release any thawed vials.`)
+    ) {
       return;
     }
 
@@ -331,9 +411,12 @@ export function IuiEntryForm({ iuiId }: { iuiId?: string }) {
   if (loading && !record) {
     return (
       <PatientRequired>
-        <ModuleCard title="Intrauterine Insemination (IUI) Entry Module">
-          <p className="text-sm text-slate-500">Loading IUI module…</p>
-        </ModuleCard>
+        <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-card">
+          <div className="flex items-center gap-3 text-sm font-medium text-slate-600">
+            <span className="h-4 w-4 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent" />
+            Loading IUI entry module…
+          </div>
+        </div>
       </PatientRequired>
     );
   }
@@ -341,12 +424,12 @@ export function IuiEntryForm({ iuiId }: { iuiId?: string }) {
   if (!record) {
     return (
       <PatientRequired>
-        <ModuleCard title="Intrauterine Insemination (IUI) Entry Module">
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card">
           <ModuleAlerts error={error || 'Unable to load IUI record.'} />
-          <Link href="/iui" className="text-sm text-brand-primary hover:underline">
+          <Link href="/iui" className="text-sm font-semibold text-indigo-600 hover:underline">
             ← Back to IUI List
           </Link>
-        </ModuleCard>
+        </div>
       </PatientRequired>
     );
   }
@@ -405,201 +488,267 @@ export function IuiEntryForm({ iuiId }: { iuiId?: string }) {
     );
   }
 
+  const activeTabIndex = TABS.findIndex((t) => t.key === activeTab);
+
   return (
     <PatientRequired>
-      <ModuleCard title="Intrauterine Insemination (IUI) Entry Module">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <Link href="/iui" className="text-xs font-semibold text-brand-primary hover:underline">
-            ← Back to IUI List
-          </Link>
-          <div className="flex flex-wrap items-center gap-2">
-            {!isNew && record.iuiId && (
+      <div className="space-y-2">
+        {/* Compact Header + Stepper Card */}
+        <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-2xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-600 to-ferti-purple text-white">
+                <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
+                  <rect x="9" y="3" width="6" height="4" rx="1" />
+                  <path d="M12 11v6M9 14h6" />
+                </svg>
+              </div>
+              <h1 className="text-sm font-bold text-slate-900">
+                Intrauterine Insemination (IUI)
+              </h1>
+              {isDeleteMode ? (
+                <span className="rounded-full bg-rose-50 border border-rose-200 px-2 py-0.5 text-[10px] font-bold text-rose-700">
+                  Delete Mode
+                </span>
+              ) : record.isLock ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                  <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                  Locked
+                </span>
+              ) : (
+                <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                  {isNew ? 'New Cycle' : 'Editable'}
+                </span>
+              )}
+              {uterusIndicationText && (
+                <span className="rounded-full bg-teal-50 border border-teal-200 px-2 py-0.5 text-[10px] font-semibold text-teal-800">
+                  {uterusIndicationText}
+                </span>
+              )}
+              <span className="hidden sm:inline text-slate-300">|</span>
               <Link
-                href={`/reports/andrology/iui`}
-                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                href="/iui"
+                className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-700 hover:underline"
               >
-                View IUI Summary Report
+                ← IUI List
               </Link>
-            )}
-            {record.isLock && (
-              <button
-                type="button"
-                onClick={() => void handleUnlock()}
-                className="rounded-lg bg-amber-600 px-2.5 py-1 text-xs font-bold text-white hover:bg-amber-700"
-              >
-                Unlock Cycle
-              </button>
-            )}
+              <span className="hidden md:inline text-[11px] text-slate-500">
+                · <strong className="text-slate-700">{patDisplayName}</strong>
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {!isNew && record.iuiId && (
+                <Link
+                  href="/reports/andrology/iui"
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Summary Report
+                </Link>
+              )}
+              {record.isLock && (
+                <button
+                  type="button"
+                  onClick={() => void handleUnlock()}
+                  className="inline-flex items-center gap-1 rounded-lg bg-amber-500 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-amber-600"
+                >
+                  Unlock Cycle
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Stepper Navigation + Cycle Metadata Bar */}
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2">
+            <nav className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-100/80 p-0.5">
+              {TABS.map((tab) => {
+                const active = activeTab === tab.key;
+                const badge =
+                  tab.key === 'follicular' && record.follicularRows.length > 0
+                    ? String(record.follicularRows.length)
+                    : null;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setActiveTab(tab.key)}
+                    className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                      active
+                        ? 'bg-indigo-600 text-white shadow-2xs'
+                        : 'text-slate-600 hover:bg-white hover:text-slate-900'
+                    }`}
+                  >
+                    <span
+                      className={`inline-flex h-3.5 w-3.5 items-center justify-center rounded-full text-[9px] font-bold ${
+                        active ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-600'
+                      }`}
+                    >
+                      {tab.step}
+                    </span>
+                    <span>{tab.label}</span>
+                    {badge && (
+                      <span
+                        className={`rounded-full px-1.5 text-[9px] font-bold ${
+                          active ? 'bg-white/20 text-white' : 'bg-indigo-100 text-indigo-700'
+                        }`}
+                      >
+                        {badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              {record.iuiId && (
+                <div className="rounded-md border border-indigo-200/80 bg-indigo-50 px-2 py-1 font-mono font-bold text-indigo-700">
+                  ID: {record.iuiId}
+                </div>
+              )}
+              <label className="flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50/70 px-2 py-0.5 font-semibold text-slate-600">
+                <span>Cycle</span>
+                <input
+                  value={record.iuiIdOff}
+                  onChange={(e) => setRecord((r) => (r ? { ...r, iuiIdOff: e.target.value } : r))}
+                  className="h-5 w-12 rounded border border-slate-200 bg-white px-1.5 text-[11px] font-bold text-slate-800 focus:border-indigo-500 focus:outline-none"
+                />
+              </label>
+              <label className="flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50/70 px-2 py-0.5 font-semibold text-slate-600">
+                <span>Date</span>
+                <input
+                  type="date"
+                  value={record.iuiDate}
+                  onChange={(e) => setRecord((r) => (r ? { ...r, iuiDate: e.target.value } : r))}
+                  className="h-5 rounded border border-slate-200 bg-white px-1.5 text-[11px] font-semibold text-slate-800 focus:border-indigo-500 focus:outline-none"
+                />
+              </label>
+            </div>
           </div>
         </div>
 
         <ModuleAlerts error={error} success={success} />
 
         {record.isLock && (
-          <div className="mb-2.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900">
-            This IUI cycle is currently locked. Click &ldquo;Unlock Cycle&rdquo; to make edits.
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-medium text-amber-900">
+            <span>
+              This IUI cycle is currently locked. Click <strong>Unlock Cycle</strong> above to make edits.
+            </span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-2.5">
-          {/* Top Header Bar: Tabs + Cycle No + Date */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-            <div className="flex flex-wrap gap-1">
-              {TABS.map((tab) => {
-                const active = activeTab === tab.key;
-                return (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    onClick={() => setActiveTab(tab.key)}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                      active
-                        ? 'bg-[#68a91b] text-white shadow-xs'
-                        : 'bg-[#d0e4a6]/60 text-slate-800 hover:bg-[#d0e4a6]'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              {record.iuiId && (
-                <div className="rounded-md bg-white px-2 py-1 font-mono font-bold text-[#123E73] border border-slate-200">
-                  ID: {record.iuiId}
-                </div>
-              )}
-              <label className="flex items-center gap-1 font-semibold text-slate-700">
-                Cycle No :
-                <input
-                  value={record.iuiIdOff}
-                  onChange={(e) => setRecord((r) => (r ? { ...r, iuiIdOff: e.target.value } : r))}
-                  className="h-7 w-16 rounded border border-slate-300 bg-white px-2 text-xs"
-                />
-              </label>
-              <label className="flex items-center gap-1 font-semibold text-slate-700">
-                Date :
-                <input
-                  type="date"
-                  value={record.iuiDate}
-                  onChange={(e) => setRecord((r) => (r ? { ...r, iuiDate: e.target.value } : r))}
-                  className="h-7 rounded border border-slate-300 bg-white px-2 text-xs"
-                />
-              </label>
-            </div>
-          </div>
-
-          {/* TAB 1: UTERUS & OVARIES (Compact 2-Column Single Screen) */}
+        <form onSubmit={handleSubmit} className="space-y-2">
+          {/* TAB 1: UTERUS & OVARIES */}
           {activeTab === 'uterus' && (
-            <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
-              {/* Uterus */}
-              <section className="overflow-hidden rounded-xl border border-amber-300 bg-white">
-                <div className="bg-[#a66c18] px-3 py-1 text-[11px] font-bold uppercase text-white">
-                  Uterus
-                </div>
-                <div className="grid gap-2 p-2.5 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
+              <SectionCard title="Uterus Assessment" accent="indigo">
+                <div className="space-y-2">
                   <div>
-                    <span className={labelCls}>Uterus</span>
-                    <div className="mt-1 flex flex-wrap gap-2 text-[11px] text-slate-700">
+                    <span className={labelCls}>Uterus Position &amp; Status</span>
+                    <div className="mt-1 flex flex-wrap gap-1">
                       {[
                         { key: 'uterusNotSeen', label: 'Not Seen' },
                         { key: 'uterusNormal', label: 'Normal' },
                         { key: 'uterusEnlargedAvaf', label: 'Enlarged & AVAF' },
                         { key: 'uterusRf', label: 'RF' },
                         { key: 'uterusRv', label: 'RV' },
-                      ].map((item) => (
-                        <label key={item.key} className="flex items-center gap-1">
-                          <input
-                            type="checkbox"
-                            checked={Boolean(uo[item.key as keyof typeof uo])}
-                            onChange={(e) => patchUo({ [item.key]: e.target.checked })}
-                          />
-                          {item.label}
-                        </label>
-                      ))}
+                      ].map((item) => {
+                        const checked = Boolean(uo[item.key as keyof typeof uo]);
+                        return (
+                          <label key={item.key} className={pillCls(checked, 'indigo')}>
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) => patchUo({ [item.key]: e.target.checked })}
+                              className="h-3 w-3 accent-indigo-600"
+                            />
+                            {item.label}
+                          </label>
+                        );
+                      })}
                     </div>
                   </div>
 
-                  <label className={labelCls}>
-                    Uterine Measurement L x B x T (Cms)
-                    <input
-                      value={uo.uterineMeasurement}
-                      onChange={(e) => patchUo({ uterineMeasurement: e.target.value })}
-                      className={inputCls}
-                    />
-                  </label>
-
                   <div>
-                    <span className={labelCls}>EchoPattern</span>
-                    <div className="mt-1 flex flex-wrap gap-3 text-[11px] text-slate-700">
-                      <label className="flex items-center gap-1">
+                    <span className={labelCls}>Echo Pattern</span>
+                    <div className="mt-1 flex flex-wrap gap-1">
+                      <label className={pillCls(uo.echoHomogeneous, 'teal')}>
                         <input
                           type="checkbox"
                           checked={uo.echoHomogeneous}
                           onChange={(e) => patchUo({ echoHomogeneous: e.target.checked })}
+                          className="h-3 w-3 accent-teal-600"
                         />
-                        HOMOGENEOUS
+                        Homogeneous
                       </label>
-                      <label className="flex items-center gap-1">
+                      <label className={pillCls(uo.echoHeterogeneous, 'teal')}>
                         <input
                           type="checkbox"
                           checked={uo.echoHeterogeneous}
                           onChange={(e) => patchUo({ echoHeterogeneous: e.target.checked })}
+                          className="h-3 w-3 accent-teal-600"
                         />
-                        HETROGENEOUS
+                        Heterogeneous
                       </label>
                     </div>
                   </div>
 
-                  <label className={labelCls}>
-                    Focal Lesion
-                    <input
-                      value={uo.focalLesion}
-                      onChange={(e) => patchUo({ focalLesion: e.target.value })}
-                      className={inputCls}
-                    />
-                  </label>
-
-                  <label className={labelCls}>
-                    Endometrial echo
-                    <input
-                      value={uo.endometrialEcho}
-                      onChange={(e) => patchUo({ endometrialEcho: e.target.value })}
-                      className={inputCls}
-                    />
-                  </label>
-
-                  <label className={labelCls}>
-                    Indication
-                    <select
-                      value={uo.indicationId}
-                      onChange={(e) => {
-                        const nextId = Number(e.target.value) || 0;
-                        setRecord((prev) => (prev ? applyIndicationFlowToRecord(nextId, prev) : prev));
-                      }}
-                      className={inputCls}
-                    >
-                      <option value={0}>Select</option>
-                      {lookups.indication.map((opt) => (
-                        <option key={opt.id} value={opt.id}>
-                          {opt.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-              </section>
-
-              {/* Ovaries + Type Of Stimulation */}
-              <div className="space-y-2.5">
-                <section className="overflow-hidden rounded-xl border border-amber-300 bg-white">
-                  <div className="bg-[#a66c18] px-3 py-1 text-[11px] font-bold uppercase text-white">
-                    Ovaries
-                  </div>
-                  <div className="grid gap-2 p-2.5 grid-cols-3">
+                  <div className="grid gap-2 sm:grid-cols-2">
                     <label className={labelCls}>
-                      Size (Rt) Cms
+                      Uterine Measurement (L × B × T Cms)
+                      <input
+                        value={uo.uterineMeasurement}
+                        onChange={(e) => patchUo({ uterineMeasurement: e.target.value })}
+                        placeholder="e.g. 7.2 × 4.5 × 3.8"
+                        className={inputCls}
+                      />
+                    </label>
+                    <label className={labelCls}>
+                      Focal Lesion
+                      <input
+                        value={uo.focalLesion}
+                        onChange={(e) => patchUo({ focalLesion: e.target.value })}
+                        placeholder="None / details"
+                        className={inputCls}
+                      />
+                    </label>
+                    <label className={labelCls}>
+                      Endometrial Echo
+                      <input
+                        value={uo.endometrialEcho}
+                        onChange={(e) => patchUo({ endometrialEcho: e.target.value })}
+                        placeholder="e.g. Trilaminar / 8mm"
+                        className={inputCls}
+                      />
+                    </label>
+                    <label className={labelCls}>
+                      Indication
+                      <select
+                        value={uo.indicationId}
+                        onChange={(e) => {
+                          const nextId = Number(e.target.value) || 0;
+                          setRecord((prev) => (prev ? applyIndicationFlowToRecord(nextId, prev) : prev));
+                        }}
+                        className={inputCls}
+                      >
+                        <option value={0}>Select indication…</option>
+                        {lookups.indication.map((opt) => (
+                          <option key={opt.id} value={opt.id}>
+                            {opt.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                </div>
+              </SectionCard>
+
+              <div className="space-y-2">
+                <SectionCard title="Ovaries" accent="teal">
+                  <div className="grid gap-2 sm:grid-cols-3">
+                    <label className={labelCls}>
+                      Right Size (Cms)
                       <input
                         type="number"
                         step="0.1"
@@ -609,7 +758,7 @@ export function IuiEntryForm({ iuiId }: { iuiId?: string }) {
                       />
                     </label>
                     <label className={labelCls}>
-                      Size (Lt) Cms
+                      Left Size (Cms)
                       <input
                         type="number"
                         step="0.1"
@@ -623,325 +772,366 @@ export function IuiEntryForm({ iuiId }: { iuiId?: string }) {
                       <input
                         value={uo.ovaryEchoPattern}
                         onChange={(e) => patchUo({ ovaryEchoPattern: e.target.value })}
+                        placeholder="Normal / PCO"
                         className={inputCls}
                       />
                     </label>
                   </div>
-                </section>
+                </SectionCard>
 
-                <section className="overflow-hidden rounded-xl border border-amber-300 bg-white">
-                  <div className="bg-[#a66c18] px-3 py-1 text-[11px] font-bold uppercase text-white">
-                    Type Of Stimulation
-                  </div>
-                  <div className="grid gap-2 p-2.5 sm:grid-cols-3">
-                    <div className="sm:col-span-2">
-                      <span className={labelCls}>Type</span>
-                      <div className="mt-1 flex flex-wrap gap-2 text-[11px] text-slate-700">
-                        {STIMULATION_TYPES.map((st) => (
-                          <label key={st.value} className="flex items-center gap-1">
-                            <input
-                              type="radio"
-                              name="iuiStimType"
-                              checked={uo.stimulationType === st.value}
-                              onChange={() => patchUo({ stimulationType: st.value })}
-                            />
-                            {st.label}
-                          </label>
-                        ))}
+                <SectionCard title="Type of Stimulation" accent="violet">
+                  <div className="space-y-2">
+                    <div>
+                      <span className={labelCls}>Protocol</span>
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {STIMULATION_TYPES.map((st) => {
+                          const active = uo.stimulationType === st.value;
+                          return (
+                            <label key={st.value} className={pillCls(active, 'indigo')}>
+                              <input
+                                type="radio"
+                                name="iuiStimType"
+                                checked={active}
+                                onChange={() => patchUo({ stimulationType: st.value })}
+                                className="h-3 w-3 accent-indigo-600"
+                              />
+                              {st.label}
+                            </label>
+                          );
+                        })}
                       </div>
                     </div>
+
+                    <div className="grid gap-2 sm:grid-cols-3">
+                      <label className={labelCls}>
+                        L.M.P.
+                        <input
+                          type="date"
+                          value={uo.lmp}
+                          onChange={(e) => patchUo({ lmp: e.target.value })}
+                          className={inputCls}
+                        />
+                      </label>
+                      <label className={labelCls}>
+                        No. of Days
+                        <input
+                          type="number"
+                          step="0.5"
+                          value={uo.noOfDays}
+                          onChange={(e) => patchUo({ noOfDays: Number(e.target.value) || 0 })}
+                          className={inputCls}
+                        />
+                      </label>
+                      <label className={labelCls}>
+                        Remarks
+                        <input
+                          value={uo.stimRemarks}
+                          onChange={(e) => patchUo({ stimRemarks: e.target.value })}
+                          placeholder="Optional remarks"
+                          className={inputCls}
+                        />
+                      </label>
+                    </div>
+
                     <label className={labelCls}>
-                      L.M.P.
-                      <input
-                        type="date"
-                        value={uo.lmp}
-                        onChange={(e) => patchUo({ lmp: e.target.value })}
-                        className={inputCls}
-                      />
-                    </label>
-                    <label className={`${labelCls} sm:col-span-2`}>
-                      Remarks
-                      <input
-                        value={uo.stimRemarks}
-                        onChange={(e) => patchUo({ stimRemarks: e.target.value })}
-                        className={inputCls}
-                      />
-                    </label>
-                    <label className={labelCls}>
-                      No of Days
-                      <input
-                        type="number"
-                        step="0.5"
-                        value={uo.noOfDays}
-                        onChange={(e) => patchUo({ noOfDays: Number(e.target.value) || 0 })}
-                        className={inputCls}
-                      />
-                    </label>
-                    <label className={`${labelCls} sm:col-span-3`}>
                       Medication
                       <input
                         value={uo.medication}
                         onChange={(e) => patchUo({ medication: e.target.value })}
+                        placeholder="Dosage & medication plan"
                         className={inputCls}
                       />
                     </label>
                   </div>
-                </section>
+                </SectionCard>
               </div>
 
-              {/* Findings (Full Width Compact Strip) */}
-              <section className="overflow-hidden rounded-xl border border-amber-300 bg-white lg:col-span-2">
-                <div className="bg-[#a66c18] px-3 py-1 text-[11px] font-bold uppercase text-white">
-                  Findings
-                </div>
-                <div className="space-y-2 p-2.5">
-                  <div className="flex flex-wrap gap-3 text-xs text-slate-700">
-                    {FINDINGS_CHECKBOXES.map((f) => (
-                      <label key={f.key} className="flex items-center gap-1.5 font-medium">
-                        <input
-                          type="checkbox"
-                          checked={Boolean(uo[f.key])}
-                          onChange={(e) => handleFindingCheckbox(f.key, e.target.checked)}
-                        />
-                        {f.label}
-                      </label>
-                    ))}
+              <SectionCard title="Clinical Findings & Indications" accent="emerald" className="lg:col-span-2">
+                <div className="space-y-2">
+                  <div className="flex flex-wrap gap-1">
+                    {FINDINGS_CHECKBOXES.map((f) => {
+                      const checked = Boolean(uo[f.key]);
+                      return (
+                        <label key={f.key} className={pillCls(checked, 'teal')}>
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={(e) => handleFindingCheckbox(f.key, e.target.checked)}
+                            className="h-3 w-3 accent-teal-600"
+                          />
+                          {f.label}
+                        </label>
+                      );
+                    })}
                   </div>
 
                   {uo.findingMaleSubfertility && (
-                    <div className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50/60 px-2.5 py-1.5 text-xs text-slate-700">
-                      <span className="font-bold text-amber-900">Male Subfertility:</span>
-                      {MALE_SUBFERTILITY_OPTIONS.map((opt) => (
-                        <label key={opt.value} className="flex items-center gap-1">
-                          <input
-                            type="radio"
-                            name="maleSubOpt"
-                            checked={uo.maleSubfertilityOpt === opt.value}
-                            onChange={() => patchUo({ maleSubfertilityOpt: opt.value })}
-                          />
-                          {opt.label}
-                        </label>
-                      ))}
+                    <div className="rounded-lg border border-indigo-200 bg-indigo-50/60 p-2">
+                      <span className="text-[10px] font-bold uppercase tracking-wide text-indigo-800">
+                        Male Subfertility Classification
+                      </span>
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {MALE_SUBFERTILITY_OPTIONS.map((opt) => {
+                          const active = uo.maleSubfertilityOpt === opt.value;
+                          return (
+                            <label key={opt.value} className={pillCls(active, 'indigo')}>
+                              <input
+                                type="radio"
+                                name="maleSubOpt"
+                                checked={active}
+                                onChange={() => patchUo({ maleSubfertilityOpt: opt.value })}
+                                className="h-3 w-3 accent-indigo-600"
+                              />
+                              {opt.label}
+                            </label>
+                          );
+                        })}
+                      </div>
                     </div>
                   )}
 
-                  <div className="grid gap-2.5 md:grid-cols-2">
+                  <div className="grid gap-2 md:grid-cols-2">
                     <label className={labelCls}>
                       Associated Findings
                       <textarea
-                        rows={2}
+                        rows={1}
                         value={uo.associatedFindings}
                         onChange={(e) => patchUo({ associatedFindings: e.target.value })}
-                        className="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-800"
+                        placeholder="Add associated clinical findings…"
+                        className={textareaCls}
                       />
                     </label>
                     <label className={labelCls}>
-                      Indications
+                      Indications Summary
                       <textarea
-                        rows={2}
+                        rows={1}
                         value={uo.findingsIndications}
                         onChange={(e) => patchUo({ findingsIndications: e.target.value })}
-                        className="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-800"
+                        placeholder="Auto-populated from selected findings or custom…"
+                        className={textareaCls}
                       />
                     </label>
                   </div>
                 </div>
-              </section>
+              </SectionCard>
             </div>
           )}
 
           {/* TAB 2: FOLLICULAR STUDY */}
           {activeTab === 'follicular' && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-bold uppercase tracking-wide text-slate-700">
-                  Follicular Study Monitoring
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditingFollicleIdx(null);
-                    setFollicleModalOpen(true);
-                  }}
-                  className="rounded-lg bg-brand-primary px-4 py-2 text-xs font-bold text-white hover:bg-brand-dark"
-                >
-                  + Add New
-                </button>
-              </div>
-
-              <div className="overflow-x-auto rounded-xl border border-slate-200">
-                <table className="min-w-full text-xs">
-                  <thead className="bg-slate-50 text-left uppercase text-slate-500">
-                    <tr>
-                      <th className="px-3 py-2">Select</th>
-                      <th className="px-3 py-2">Date</th>
-                      <th className="px-3 py-2">Day</th>
-                      <th className="px-3 py-2">Endo Thickness</th>
-                      <th className="px-3 py-2">CX Mucus</th>
-                      <th className="px-3 py-2">Rd (Lt)</th>
-                      <th className="px-3 py-2">Rd (Rt)</th>
-                      <th className="px-3 py-2">Ovary Follicle (Lt)</th>
-                      <th className="px-3 py-2">Ovary Follicle (Rt)</th>
-                      <th className="px-3 py-2">Remark</th>
-                      <th className="px-3 py-2">Delete</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {record.follicularRows.map((row, idx) => (
-                      <tr key={`${row.iuifsId}-${idx}`} className="hover:bg-slate-50/70">
-                        <td className="px-3 py-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingFollicleIdx(idx);
-                              setFollicleModalOpen(true);
-                            }}
-                            className="font-semibold text-brand-primary hover:underline"
-                          >
-                            Select
-                          </button>
-                        </td>
-                        <td className="px-3 py-2 whitespace-nowrap">{formatDateLabel(row.date)}</td>
-                        <td className="px-3 py-2">{row.day}</td>
-                        <td className="px-3 py-2">{row.endoThickness}</td>
-                        <td className="px-3 py-2">{row.cxMucus || '—'}</td>
-                        <td className="px-3 py-2">{row.ltRd || '—'}</td>
-                        <td className="px-3 py-2">{row.rtRd || '—'}</td>
-                        <td className="px-3 py-2">{row.ltOvaryFollicle}</td>
-                        <td className="px-3 py-2">{row.rtOvaryFollicle}</td>
-                        <td className="px-3 py-2 max-w-xs">{row.remark || '—'}</td>
-                        <td className="px-3 py-2">
-                          <button
-                            type="button"
-                            onClick={() => void handleFollicleDelete(idx)}
-                            className="font-semibold text-red-600 hover:underline"
-                          >
-                            Delete
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                    {record.follicularRows.length === 0 && (
+            <div className="space-y-3">
+              <SectionCard
+                title="Follicular Study Monitoring"
+                subtitle={`${record.follicularRows.length} scan${record.follicularRows.length === 1 ? '' : 's'}`}
+                accent="indigo"
+                rightSlot={
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingFollicleIdx(null);
+                      setFollicleModalOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-ferti-purple px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition hover:opacity-95"
+                  >
+                    <span>+ Add Scan Entry</span>
+                  </button>
+                }
+              >
+                <div className="overflow-x-auto rounded-xl border border-slate-200">
+                  <table className="min-w-full text-xs">
+                    <thead className="border-b border-slate-200 bg-slate-50 text-left text-[11px] font-bold uppercase tracking-wider text-slate-500">
                       <tr>
-                        <td colSpan={11} className="px-3 py-6 text-center text-slate-400">
-                          No follicular study entries yet. Click &ldquo;+ Add New&rdquo; to add one.
-                        </td>
+                        <th className="px-3 py-2.5">Date</th>
+                        <th className="px-3 py-2.5">Day</th>
+                        <th className="px-3 py-2.5">Endo (mm)</th>
+                        <th className="px-3 py-2.5">CX Mucus</th>
+                        <th className="px-3 py-2.5">Lt Follicle Readings</th>
+                        <th className="px-3 py-2.5">Rt Follicle Readings</th>
+                        <th className="px-3 py-2.5">Lt Count</th>
+                        <th className="px-3 py-2.5">Rt Count</th>
+                        <th className="px-3 py-2.5">Remark</th>
+                        <th className="px-3 py-2.5 text-right">Actions</th>
                       </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
-                <label className="flex items-center gap-2 text-xs font-bold text-slate-700">
-                  <input
-                    type="checkbox"
-                    checked={record.follicularMeta.terminated}
-                    onChange={(e) =>
-                      setRecord((r) =>
-                        r
-                          ? {
-                              ...r,
-                              follicularMeta: { ...r.follicularMeta, terminated: e.target.checked },
-                            }
-                          : r
-                      )
-                    }
-                  />
-                  Terminated
-                </label>
-                <div className="grid gap-3 md:grid-cols-3">
-                  <label className={labelCls}>
-                    Reason
-                    <select
-                      value={record.follicularMeta.termId}
-                      onChange={(e) =>
-                        setRecord((r) =>
-                          r
-                            ? {
-                                ...r,
-                                follicularMeta: {
-                                  ...r.follicularMeta,
-                                  termId: Number(e.target.value) || 0,
-                                },
-                              }
-                            : r
-                        )
-                      }
-                      className={inputCls}
-                    >
-                      <option value={0}>Select</option>
-                      {lookups.termination.map((t) => (
-                        <option key={t.id} value={t.id}>
-                          {t.name}
-                        </option>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {record.follicularRows.map((row, idx) => (
+                        <tr key={`${row.iuifsId}-${idx}`} className="transition hover:bg-indigo-50/35">
+                          <td className="px-3 py-2.5 whitespace-nowrap font-semibold text-slate-800">
+                            {formatDateLabel(row.date)}
+                          </td>
+                          <td className="px-3 py-2.5">
+                            <span className="rounded-md bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">
+                              Day {row.day}
+                            </span>
+                          </td>
+                          <td className="px-3 py-2.5 font-medium text-slate-700">{row.endoThickness}</td>
+                          <td className="px-3 py-2.5 text-slate-600">{row.cxMucus || '—'}</td>
+                          <td className="px-3 py-2.5 font-mono text-[11px] text-slate-700">{row.ltRd || '—'}</td>
+                          <td className="px-3 py-2.5 font-mono text-[11px] text-slate-700">{row.rtRd || '—'}</td>
+                          <td className="px-3 py-2.5 font-semibold text-slate-700">{row.ltOvaryFollicle}</td>
+                          <td className="px-3 py-2.5 font-semibold text-slate-700">{row.rtOvaryFollicle}</td>
+                          <td className="max-w-xs px-3 py-2.5 text-slate-600">{row.remark || '—'}</td>
+                          <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingFollicleIdx(idx);
+                                  setFollicleModalOpen(true);
+                                }}
+                                className="rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleFollicleDelete(idx)}
+                                className="rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50"
+                              >
+                                Delete
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
                       ))}
-                    </select>
-                  </label>
-                  <label className={`${labelCls} md:col-span-2`}>
-                    Note
+                      {record.follicularRows.length === 0 && (
+                        <tr>
+                          <td colSpan={10} className="px-4 py-10 text-center text-slate-400">
+                            No follicular study entries yet. Click <strong>+ Add Scan Entry</strong> to record a scan.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </SectionCard>
+
+              <SectionCard title="Cycle Termination Status" accent="teal">
+                <div className="space-y-3">
+                  <label className={pillCls(record.follicularMeta.terminated, 'rose')}>
                     <input
-                      value={record.follicularMeta.note}
+                      type="checkbox"
+                      checked={record.follicularMeta.terminated}
                       onChange={(e) =>
                         setRecord((r) =>
                           r
                             ? {
                                 ...r,
-                                follicularMeta: { ...r.follicularMeta, note: e.target.value },
+                                follicularMeta: { ...r.follicularMeta, terminated: e.target.checked },
                               }
                             : r
                         )
                       }
-                      className={inputCls}
+                      className="h-3.5 w-3.5 accent-rose-600"
                     />
+                    Mark Cycle as Terminated
                   </label>
+
+                  <div className="grid gap-3 md:grid-cols-3">
+                    <label className={labelCls}>
+                      Termination Reason
+                      <select
+                        value={record.follicularMeta.termId}
+                        onChange={(e) =>
+                          setRecord((r) =>
+                            r
+                              ? {
+                                  ...r,
+                                  follicularMeta: {
+                                    ...r.follicularMeta,
+                                    termId: Number(e.target.value) || 0,
+                                  },
+                                }
+                              : r
+                          )
+                        }
+                        className={inputCls}
+                      >
+                        <option value={0}>Select reason…</option>
+                        {lookups.termination.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className={`${labelCls} md:col-span-2`}>
+                      Termination Note
+                      <input
+                        value={record.follicularMeta.note}
+                        onChange={(e) =>
+                          setRecord((r) =>
+                            r
+                              ? {
+                                  ...r,
+                                  follicularMeta: { ...r.follicularMeta, note: e.target.value },
+                                }
+                              : r
+                          )
+                        }
+                        placeholder="Clinical notes if cycle terminated…"
+                        className={inputCls}
+                      />
+                    </label>
+                  </div>
                 </div>
-              </div>
+              </SectionCard>
             </div>
           )}
 
           {/* TAB 3: ANALYSIS */}
           {activeTab === 'analysis' && (
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5">
-                <div className="flex flex-wrap items-center gap-4 text-xs font-semibold text-slate-700">
-                  {[
-                    { val: 'SQA', label: 'SQA' },
-                    { val: 'HSA', label: 'HSA' },
-                    { val: '0', label: 'Single I.U.I' },
-                    { val: '1', label: 'Double I.U.I' },
-                  ].map((opt) => (
-                    <label key={opt.val} className="flex items-center gap-1.5">
-                      <input
-                        type="radio"
-                        name="summaryMode"
-                        disabled={flow.lockAnalysis || !isNew}
-                        checked={flow.analysisNeeded && record.summaryMode === opt.val}
-                        onChange={() =>
-                          setRecord((r) => {
-                            if (!r) return r;
-                            const nextType = opt.val === 'SQA' ? 0 : opt.val === 'HSA' ? 1 : 2;
-                            return {
-                              ...r,
-                              summaryMode: opt.val as IuiFullRecord['summaryMode'],
-                              analysis1: { ...r.analysis1, type: nextType },
-                              analysis2: { ...r.analysis2, type: nextType },
-                            };
-                          })
-                        }
-                      />
-                      {opt.label}
-                    </label>
-                  ))}
-                </div>
-                {!flow.analysisNeeded && (
-                  <span className="rounded bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-800">
-                    FM / TIC Selected — Semen Analysis Not Required
-                  </span>
-                )}
-              </div>
+            <div className="space-y-3">
+              <SectionCard title="Semen Analysis Mode" accent="indigo">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap gap-2">
+                    {[
+                      { val: 'SQA', label: 'SQA' },
+                      { val: 'HSA', label: 'HSA' },
+                      { val: '0', label: 'Single I.U.I' },
+                      { val: '1', label: 'Double I.U.I' },
+                    ].map((opt) => {
+                      const active = flow.analysisNeeded && record.summaryMode === opt.val;
+                      const disabled = flow.lockAnalysis || !isNew;
+                      return (
+                        <label
+                          key={opt.val}
+                          className={`${pillCls(active, 'indigo')} ${disabled ? 'opacity-65 cursor-not-allowed' : ''}`}
+                        >
+                          <input
+                            type="radio"
+                            name="summaryMode"
+                            disabled={disabled}
+                            checked={active}
+                            onChange={() =>
+                              setRecord((r) => {
+                                if (!r) return r;
+                                const nextType = opt.val === 'SQA' ? 0 : opt.val === 'HSA' ? 1 : 2;
+                                return {
+                                  ...r,
+                                  summaryMode: opt.val as IuiFullRecord['summaryMode'],
+                                  analysis1: { ...r.analysis1, type: nextType },
+                                  analysis2: { ...r.analysis2, type: nextType },
+                                };
+                              })
+                            }
+                            className="h-3.5 w-3.5 accent-indigo-600"
+                          />
+                          {opt.label}
+                        </label>
+                      );
+                    })}
+                  </div>
 
-              <div className={`grid gap-4 ${showDoubleAnalysis ? 'lg:grid-cols-2' : 'max-w-2xl'}`}>
+                  {!flow.analysisNeeded && (
+                    <span className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800">
+                      FM / TIC Selected — Semen Analysis Not Required
+                    </span>
+                  )}
+                </div>
+              </SectionCard>
+
+              <div className={`grid gap-3 ${showDoubleAnalysis ? 'lg:grid-cols-2' : 'max-w-3xl'}`}>
                 <AnalysisSummaryCard
                   title={card1Title}
                   pairName={
@@ -969,34 +1159,36 @@ export function IuiEntryForm({ iuiId }: { iuiId?: string }) {
             </div>
           )}
 
-          {/* TAB 4: PROCEDURE DETAILS (Compact) */}
+          {/* TAB 4: PROCEDURE DETAILS */}
           {activeTab === 'procedure' && (
-            <section className="mx-auto max-w-4xl rounded-xl border border-amber-300 bg-white overflow-hidden">
-              <div className="bg-[#a66c18] px-3 py-1 text-[11px] font-bold uppercase text-white">
-                Procedure Details
-              </div>
-              <div className="grid grid-cols-1 gap-2.5 p-3 sm:grid-cols-3">
-                <div className="flex items-center gap-5 sm:col-span-3">
-                  <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+            <SectionCard title="Insemination Procedure Details" accent="violet" className="mx-auto max-w-4xl">
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+                  <label className={pillCls(pd.bleeding, 'rose')}>
                     <input
                       type="checkbox"
                       checked={pd.bleeding}
                       onChange={(e) => patchPd({ bleeding: e.target.checked })}
+                      className="h-3.5 w-3.5 accent-rose-600"
                     />
-                    Bleeding
+                    Bleeding Observed
                   </label>
-                  <div className="flex items-center gap-3 text-xs text-slate-700">
-                    <span className="font-semibold text-slate-600">Procedure:</span>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                      Procedure Ease:
+                    </span>
                     {[
-                      { val: 0, label: 'Easy' },
-                      { val: 1, label: 'Difficult' },
+                      { val: 0, label: 'Easy', tone: 'emerald' as const },
+                      { val: 1, label: 'Difficult', tone: 'rose' as const },
                     ].map((opt) => (
-                      <label key={opt.val} className="flex items-center gap-1">
+                      <label key={opt.val} className={pillCls(pd.procedure === opt.val, opt.tone)}>
                         <input
                           type="radio"
                           name="procDiff"
                           checked={pd.procedure === opt.val}
                           onChange={() => patchPd({ procedure: opt.val })}
+                          className="h-3.5 w-3.5 accent-indigo-600"
                         />
                         {opt.label}
                       </label>
@@ -1004,75 +1196,75 @@ export function IuiEntryForm({ iuiId }: { iuiId?: string }) {
                   </div>
                 </div>
 
-                <label className={labelCls}>
-                  Catheter
-                  <select
-                    value={pd.cathId}
-                    onChange={(e) => patchPd({ cathId: Number(e.target.value) || 0 })}
-                    className={inputCls}
-                  >
-                    <option value={0}>Select</option>
-                    {lookups.catheter.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <label className={labelCls}>
+                    Catheter
+                    <select
+                      value={pd.cathId}
+                      onChange={(e) => patchPd({ cathId: Number(e.target.value) || 0 })}
+                      className={inputCls}
+                    >
+                      <option value={0}>Select catheter…</option>
+                      {lookups.catheter.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className={labelCls}>
+                    Finding
+                    <select
+                      value={pd.finding}
+                      onChange={(e) => patchPd({ finding: e.target.value })}
+                      className={inputCls}
+                    >
+                      <option value="0">Select finding…</option>
+                      {lookups.finding.map((f) => (
+                        <option key={f.id} value={String(f.id)}>
+                          {f.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className={labelCls}>
+                    Done By
+                    <select
+                      value={pd.doneId}
+                      onChange={(e) => patchPd({ doneId: Number(e.target.value) || 0 })}
+                      className={inputCls}
+                    >
+                      <option value={0}>Select doctor…</option>
+                      {lookups.doneBy.map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
 
                 <label className={labelCls}>
-                  Finding
-                  <select
-                    value={pd.finding}
-                    onChange={(e) => patchPd({ finding: e.target.value })}
-                    className={inputCls}
-                  >
-                    <option value="0">Select</option>
-                    {lookups.finding.map((f) => (
-                      <option key={f.id} value={String(f.id)}>
-                        {f.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <label className={labelCls}>
-                  Done By
-                  <select
-                    value={pd.doneId}
-                    onChange={(e) => patchPd({ doneId: Number(e.target.value) || 0 })}
-                    className={inputCls}
-                  >
-                    <option value={0}>Select</option>
-                    {lookups.doneBy.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <label className={`${labelCls} sm:col-span-3`}>
-                  Remark
+                  Procedure Remark
                   <textarea
-                    rows={2}
+                    rows={3}
                     value={pd.remark}
                     onChange={(e) => patchPd({ remark: e.target.value })}
-                    className="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-800"
+                    placeholder="Notes about catheter passage, cervical position, or patient comfort…"
+                    className={textareaCls}
                   />
                 </label>
               </div>
-            </section>
+            </SectionCard>
           )}
 
-          {/* TAB 5: OUTCOME (Compact Side-by-Side) */}
+          {/* TAB 5: OUTCOME */}
           {activeTab === 'outcome' && (
-            <section className="rounded-xl border border-amber-300 bg-white overflow-hidden">
-              <div className="bg-[#a66c18] px-3 py-1 text-[11px] font-bold uppercase text-white">
-                Outcome &amp; Post IUI Treatment
-              </div>
-              <div className="space-y-2.5 p-3">
-                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <SectionCard title="Outcome & Post-IUI Treatment" accent="emerald">
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   <label className={labelCls}>
                     B-HCG Date
                     <input
@@ -1083,7 +1275,7 @@ export function IuiEntryForm({ iuiId }: { iuiId?: string }) {
                     />
                   </label>
                   <label className={labelCls}>
-                    Value
+                    B-HCG Value
                     <input
                       type="number"
                       value={oc.value}
@@ -1092,7 +1284,7 @@ export function IuiEntryForm({ iuiId }: { iuiId?: string }) {
                     />
                   </label>
                   <label className={labelCls}>
-                    No. Of Sac
+                    No. of Sac
                     <input
                       type="number"
                       value={oc.noOfSac}
@@ -1111,44 +1303,53 @@ export function IuiEntryForm({ iuiId }: { iuiId?: string }) {
                   </label>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-4 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700">
-                  <span className="font-bold text-slate-600">OutCome:</span>
-                  {[
-                    { val: 0, label: 'Pregnant' },
-                    { val: 1, label: 'Not Pregnant' },
-                    { val: 2, label: 'Not Known' },
-                  ].map((opt) => (
-                    <label key={opt.val} className="flex items-center gap-1">
-                      <input
-                        type="radio"
-                        name="iuiOutcome"
-                        checked={oc.outcome === opt.val}
-                        onChange={() =>
-                          patchOc({
-                            outcome: opt.val,
-                            pregOpt: 0,
-                            pregDelOpt: 0,
-                          })
-                        }
-                      />
-                      {opt.label}
-                    </label>
-                  ))}
+                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="mr-1 text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                      Outcome:
+                    </span>
+                    {[
+                      { val: 0, label: 'Pregnant', tone: 'emerald' as const },
+                      { val: 1, label: 'Not Pregnant', tone: 'rose' as const },
+                      { val: 2, label: 'Not Known', tone: 'indigo' as const },
+                    ].map((opt) => (
+                      <label key={opt.val} className={pillCls(oc.outcome === opt.val, opt.tone)}>
+                        <input
+                          type="radio"
+                          name="iuiOutcome"
+                          checked={oc.outcome === opt.val}
+                          onChange={() =>
+                            patchOc({
+                              outcome: opt.val,
+                              pregOpt: 0,
+                              pregDelOpt: 0,
+                            })
+                          }
+                          className="h-3.5 w-3.5 accent-indigo-600"
+                        />
+                        {opt.label}
+                      </label>
+                    ))}
+                  </div>
 
                   {oc.outcome === 0 && (
-                    <div className="flex flex-wrap items-center gap-3 border-l border-slate-300 pl-3">
+                    <div className="flex flex-wrap items-center gap-2 border-t border-slate-200/80 pt-2.5">
+                      <span className="mr-1 text-[11px] font-semibold text-emerald-800">
+                        Pregnancy Status:
+                      </span>
                       {[
                         { val: 0, label: 'Aborted' },
                         { val: 1, label: 'Ectopic' },
                         { val: 2, label: 'On Going' },
                         { val: 3, label: 'Delivered' },
                       ].map((opt) => (
-                        <label key={opt.val} className="flex items-center gap-1">
+                        <label key={opt.val} className={pillCls(oc.pregOpt === opt.val, 'emerald')}>
                           <input
                             type="radio"
                             name="iuiPregOpt"
                             checked={oc.pregOpt === opt.val}
                             onChange={() => patchOc({ pregOpt: opt.val })}
+                            className="h-3.5 w-3.5 accent-emerald-600"
                           />
                           {opt.label}
                         </label>
@@ -1158,7 +1359,7 @@ export function IuiEntryForm({ iuiId }: { iuiId?: string }) {
                         <select
                           value={oc.pregDelOpt}
                           onChange={(e) => patchOc({ pregDelOpt: Number(e.target.value) || 0 })}
-                          className="h-7 rounded border border-slate-300 bg-white px-2 text-xs"
+                          className="h-8 rounded-lg border border-emerald-300 bg-white px-2.5 text-xs font-semibold text-slate-800 focus:border-emerald-500 focus:outline-none"
                         >
                           <option value={0}>Singleton</option>
                           <option value={2}>Twin</option>
@@ -1170,66 +1371,89 @@ export function IuiEntryForm({ iuiId }: { iuiId?: string }) {
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                   <div>
                     <div className="flex items-center justify-between">
                       <span className={labelCls}>Post IUI Treatment</span>
                       <button
                         type="button"
                         onClick={() => setPrescriptionOpen(true)}
-                        className="rounded bg-[#123E73] px-2.5 py-0.5 text-[10px] font-bold text-white hover:bg-[#0d2e56]"
+                        className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1 text-[11px] font-bold text-white shadow-2xs transition hover:bg-indigo-700"
                       >
                         + Add Prescription
                       </button>
                     </div>
                     <textarea
-                      rows={3}
+                      rows={4}
                       value={oc.postTreat}
                       onChange={(e) => patchOc({ postTreat: e.target.value })}
-                      className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-800"
+                      placeholder="Prescribed luteal support / medications…"
+                      className={textareaCls}
                     />
                   </div>
 
                   <label className={labelCls}>
-                    Advice
+                    Patient Advice
                     <textarea
-                      rows={3}
+                      rows={4}
                       value={oc.advice}
                       onChange={(e) => patchOc({ advice: e.target.value })}
-                      className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-800"
+                      placeholder="Follow-up instructions & B-HCG date reminder…"
+                      className={textareaCls}
                     />
                   </label>
                 </div>
               </div>
-            </section>
+            </SectionCard>
           )}
 
           {/* Action Footer */}
-          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 pt-2.5">
-            <button
-              type="button"
-              onClick={() => router.push('/iui?status=cancelled')}
-              className="rounded-lg border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
-            >
-              Cancel
-            </button>
-            {isDeleteMode ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 shadow-2xs">
+            <div className="flex items-center gap-1.5">
               <button
-                type="submit"
-                disabled={saving || record.isLock}
-                className="rounded-lg bg-red-600 px-6 py-2 text-sm font-bold text-white hover:bg-red-700 disabled:opacity-50"
+                type="button"
+                disabled={activeTabIndex <= 0}
+                onClick={() => setActiveTab(TABS[activeTabIndex - 1].key)}
+                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
               >
-                {saving ? 'Deleting…' : 'Delete IUI'}
+                ← Prev
               </button>
-            ) : (
               <button
-                type="submit"
-                disabled={saving || record.isLock}
-                className="rounded-lg bg-brand-primary px-6 py-2 text-sm font-bold text-white hover:bg-brand-dark disabled:opacity-50"
+                type="button"
+                disabled={activeTabIndex >= TABS.length - 1}
+                onClick={() => setActiveTab(TABS[activeTabIndex + 1].key)}
+                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
               >
-                {saving ? 'Saving…' : isNew ? 'Submit' : 'Update'}
+                Next →
               </button>
-            )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => router.push('/iui?status=cancelled')}
+                className="rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              {isDeleteMode ? (
+                <button
+                  type="submit"
+                  disabled={saving || record.isLock}
+                  className="rounded-lg bg-rose-600 px-4 py-1.5 text-xs font-bold text-white shadow-2xs transition hover:bg-rose-700 disabled:opacity-50"
+                >
+                  {saving ? 'Deleting…' : 'Delete IUI'}
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={saving || record.isLock}
+                  className="rounded-lg bg-gradient-to-r from-indigo-600 to-ferti-purple px-5 py-1.5 text-xs font-bold text-white shadow-2xs transition hover:opacity-95 disabled:opacity-50"
+                >
+                  {saving ? 'Saving…' : isNew ? 'Submit Cycle' : 'Update Cycle'}
+                </button>
+              )}
+            </div>
           </div>
         </form>
 
@@ -1309,7 +1533,7 @@ export function IuiEntryForm({ iuiId }: { iuiId?: string }) {
             });
           }}
         />
-      </ModuleCard>
+      </div>
     </PatientRequired>
   );
 }

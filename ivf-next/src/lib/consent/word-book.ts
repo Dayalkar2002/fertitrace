@@ -273,15 +273,88 @@ function matchToken(forms: ConsentCatalogForm[], token: string) {
   return hits.find((f) => new RegExp(`Form\\s*${num}\\b(?!\\s*[A-Za-z])`, 'i').test(f.displayName)) || hits[0];
 }
 
+export function findGotenbergUrl(): string {
+  const raw =
+    process.env.GOTENBERG_URL ||
+    process.env.GOTENBERG_ENDPOINT ||
+    process.env.DOCX_PDF_CONVERTER_URL ||
+    '';
+  return raw.trim().replace(/\/+$/, '');
+}
+
+function buildGotenbergHeaders(): Record<string, string> {
+  const headers: Record<string, string> = {};
+  const apiKey = (process.env.GOTENBERG_API_KEY || '').trim();
+  const user = (process.env.GOTENBERG_USERNAME || '').trim();
+  const pass = process.env.GOTENBERG_PASSWORD || '';
+  if (apiKey) {
+    headers.Authorization = apiKey.toLowerCase().startsWith('bearer ') ? apiKey : `Bearer ${apiKey}`;
+  } else if (user) {
+    headers.Authorization = `Basic ${Buffer.from(`${user}:${pass}`).toString('base64')}`;
+  }
+  return headers;
+}
+
+async function convertWithGotenberg(
+  gotenbergUrl: string,
+  fileBuffer: Buffer,
+  fileName: string
+): Promise<Buffer> {
+  const form = new FormData();
+  form.append(
+    'files',
+    new Blob([new Uint8Array(fileBuffer)], {
+      type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    }),
+    fileName
+  );
+
+  const response = await fetch(`${gotenbergUrl}/forms/libreoffice/convert`, {
+    method: 'POST',
+    headers: buildGotenbergHeaders(),
+    body: form,
+    signal: AbortSignal.timeout(Number(process.env.GOTENBERG_TIMEOUT_MS) || 60000),
+  });
+
+  if (!response.ok) {
+    const errText = await response.text().catch(() => '');
+    throw new Error(
+      `Gotenberg conversion failed (${response.status}): ${errText.slice(0, 200) || response.statusText}`
+    );
+  }
+
+  return Buffer.from(await response.arrayBuffer());
+}
+
+async function mapWithConcurrency<T, R>(
+  items: T[],
+  limit: number,
+  fn: (item: T, index: number) => Promise<R>
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let cursor = 0;
+  const worker = async () => {
+    while (cursor < items.length) {
+      const idx = cursor;
+      cursor += 1;
+      results[idx] = await fn(items[idx], idx);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, () => worker()));
+  return results;
+}
+
 export async function buildConsentBookFromWord(
   relativePaths: string[],
   fields: ConsentFillFields,
   options?: { stampHeader?: boolean }
 ): Promise<{ buffer: Buffer; pageCount: number; convertedCount: number }> {
-  const soffice = findSoffice();
-  if (!soffice) {
+  const soffice = process.env.FORCE_GOTENBERG === 'true' ? '' : findSoffice();
+  const gotenbergUrl = soffice ? '' : findGotenbergUrl();
+
+  if (!soffice && !gotenbergUrl) {
     throw new Error(
-      'LibreOffice is not installed, so the Word forms cannot be converted to PDF. Install LibreOffice or set LIBREOFFICE_PATH.'
+      'LibreOffice is not installed and GOTENBERG_URL is not configured. Set GOTENBERG_URL in environment variables to convert Word forms to PDF.'
     );
   }
 
@@ -296,31 +369,51 @@ export async function buildConsentBookFromWord(
   const clinic = clinicProfile();
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'fertitrace-consent-'));
   try {
-    const pdfs: string[] = [];
-    for (let index = 0; index < sources.length; index += 1) {
-      const source = sources[index];
-      const ext = path.extname(source.full).toLowerCase();
-      const rawBuf = fs.readFileSync(source.full);
-      if (rawBuf.length === 0) continue;
-      if (ext === '.pdf') {
-        pdfs.push(source.full);
-        continue;
-      }
-      const isZip = rawBuf.length >= 2 && rawBuf[0] === 0x50 && rawBuf[1] === 0x4b;
-      const filled = path.join(work, `form-${index}${ext}`);
-      if (ext === '.docx' && isZip) {
-        await fillDocx(source.full, filled, fields, clinic, source.relativePath);
-      } else {
-        fs.copyFileSync(source.full, filled);
-      }
-      const pdf = path.join(work, `form-${index}.pdf`);
-      await convertWithLibreOffice(soffice, filled, pdf, work);
-      pdfs.push(pdf);
-    }
-    if (pdfs.length === 0) {
+    const prepared = await Promise.all(
+      sources.map(async (source, index) => {
+        const ext = path.extname(source.full).toLowerCase();
+        const rawBuf = fs.readFileSync(source.full);
+        if (rawBuf.length === 0) return null;
+        if (ext === '.pdf') {
+          return { index, ext, isPdf: true, buffer: rawBuf, filePath: source.full };
+        }
+        const isZip = rawBuf.length >= 2 && rawBuf[0] === 0x50 && rawBuf[1] === 0x4b;
+        const filled = path.join(work, `form-${index}${ext}`);
+        if (ext === '.docx' && isZip) {
+          await fillDocx(source.full, filled, fields, clinic, source.relativePath);
+        } else {
+          fs.copyFileSync(source.full, filled);
+        }
+        return {
+          index,
+          ext,
+          isPdf: false,
+          buffer: fs.readFileSync(filled),
+          filePath: filled,
+        };
+      })
+    );
+
+    const activeItems = prepared.filter((item): item is NonNullable<typeof item> => Boolean(item));
+    if (activeItems.length === 0) {
       throw new Error('None of the selected consent template files contained convertible content.');
     }
-    return await mergePdfs(pdfs, options?.stampHeader ? fields : undefined);
+
+    const pdfBuffers = await mapWithConcurrency(
+      activeItems,
+      gotenbergUrl ? 4 : 1,
+      async (item) => {
+        if (item.isPdf) return item.buffer;
+        if (gotenbergUrl) {
+          return convertWithGotenberg(gotenbergUrl, item.buffer, `form-${item.index}${item.ext}`);
+        }
+        const pdfPath = path.join(work, `form-${item.index}.pdf`);
+        await convertWithLibreOffice(soffice, item.filePath, pdfPath, work);
+        return fs.readFileSync(pdfPath);
+      }
+    );
+
+    return await mergePdfBuffers(pdfBuffers, options?.stampHeader ? fields : undefined);
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
   }
@@ -542,13 +635,13 @@ function convertWithLibreOffice(soffice: string, source: string, pdfPath: string
   });
 }
 
-async function mergePdfs(
-  files: string[],
+async function mergePdfBuffers(
+  buffers: Buffer[],
   stampFields?: ConsentFillFields
 ): Promise<{ buffer: Buffer; pageCount: number; convertedCount: number }> {
   const merged = await PDFDocument.create();
-  for (const file of files) {
-    const source = await PDFDocument.load(fs.readFileSync(file));
+  for (const buf of buffers) {
+    const source = await PDFDocument.load(buf);
     const pages = await merged.copyPages(source, source.getPageIndices());
     pages.forEach((page) => merged.addPage(page));
   }
@@ -573,6 +666,6 @@ async function mergePdfs(
   return {
     buffer: Buffer.from(await merged.save()),
     pageCount: merged.getPageCount(),
-    convertedCount: files.length,
+    convertedCount: buffers.length,
   };
 }
