@@ -5,7 +5,7 @@ import path from 'path';
 import JSZip from 'jszip';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { clinicProfile, type ConsentClinicProfile } from '@/lib/services-server/consent.service';
-import { type ConsentFillFields, consentFormsRoot, escapeXml } from './xml-helpers';
+import { applyBoldToFilledValues, type ConsentFillFields, consentFormsRoot, escapeXml, normalizePageMargins } from './xml-helpers';
 import { applyEllipsisAndBlankFills } from './ellipsis-fill';
 import {
   applyForm6Fills,
@@ -65,7 +65,7 @@ const PRESETS = [
   { id: '7', title: 'Oocyte Donor', art: '12,13', icmr: 'I', pcpndt: 'D', misc: '' },
   { id: '8', title: 'Donor Oocyte Freezing', art: '6,10', icmr: 'I', pcpndt: 'D', misc: '' },
   { id: '9', title: 'Oocyte Recipient', art: '6,9,AFFIDAVIT', icmr: 'I', pcpndt: 'D', misc: '' },
-  { id: '10', title: 'Donor Oocyte Thaw + Donor Sample + ET Recipient', art: '6,8', icmr: 'I', pcpndt: 'D', misc: 'Thaw Sheet' },
+  { id: '10', title: 'Donor Oocyte Thaw + Donor Sample + ET Thaw Embryo Recipient', art: '6,8', icmr: 'I', pcpndt: 'D', misc: 'Thaw Sheet' },
   { id: '11', title: 'Donor Oocyte Thaw + Husband Sample + ET Recipient', art: '6,8', icmr: 'I', pcpndt: 'D', misc: 'Thaw Sheet' },
 ];
 
@@ -236,125 +236,133 @@ function resolvePresetWithExtras(
   }
 
   if (/thaw/i.test(preset.misc)) {
-    const wantOocyte = /oocyte thaw/i.test(preset.title);
-    const wantEmbryo = /fet|embryo/i.test(preset.title);
+    let wantOocyte = /oocytes?\s*thaw|occytes?\s*thaw/i.test(preset.title);
+    let wantEmbryo = /\bfet\b|thaw\s*embryo|embryo/i.test(preset.title);
+    if (!wantOocyte && !wantEmbryo) {
+      wantOocyte = true;
+      wantEmbryo = true;
+    }
+    if (/\bfet\b/i.test(preset.title) && !wantOocyte) {
+      wantOocyte = false;
+      wantEmbryo = true;
+    }
     for (const form of all) {
       if (!/thaw/i.test(form.displayName)) continue;
       const oocyte = /oocyte|ooyte/i.test(form.displayName);
       const embryo = /embryo/i.test(form.displayName);
-      if ((wantOocyte && oocyte) || (wantEmbryo && embryo) || (!wantOocyte && !wantEmbryo)) {
-        if (seen.add(form.relativePath)) paths.push(form.relativePath);
+        if ((wantOocyte && oocyte) || (wantEmbryo && embryo)) {
+          if (seen.add(form.relativePath)) paths.push(form.relativePath);
+        }
       }
     }
+
+    return { id: preset.id, title: preset.title, paths, missing };
   }
 
-  return { id: preset.id, title: preset.title, paths, missing };
-}
-
-function split(csv: string) {
-  return csv
-    .split(',')
-    .map((part) => part.trim())
-    .filter(Boolean);
-}
-
-function matchToken(forms: ConsentCatalogForm[], token: string) {
-  if (token.toUpperCase() === 'AFFIDAVIT') return forms.find((f) => /affidavit/i.test(f.displayName));
-  if (/^[A-Za-z]$/.test(token)) {
-    const letter = token.toUpperCase();
-    return forms.find((f) => new RegExp(`\\bForm\\s*${letter}\\b`, 'i').test(f.displayName));
-  }
-  const numbered = token.match(/^(\d+)\s*([A-Za-z]?)$/);
-  if (!numbered) return forms.find((f) => f.displayName.toLowerCase().includes(token.toLowerCase()));
-  const num = numbered[1];
-  const suffix = (numbered[2] || '').toUpperCase();
-  const hits = forms.filter((f) => new RegExp(`Form\\s*${num}\\s*([A-Za-z]?)\\b`, 'i').test(f.displayName));
-  if (suffix) return hits.find((f) => new RegExp(`Form\\s*${num}\\s*${suffix}\\b`, 'i').test(f.displayName));
-  return hits.find((f) => new RegExp(`Form\\s*${num}\\b(?!\\s*[A-Za-z])`, 'i').test(f.displayName)) || hits[0];
-}
-
-export function findGotenbergUrl(): string {
-  const raw =
-    process.env.GOTENBERG_URL ||
-    process.env.GOTENBERG_ENDPOINT ||
-    process.env.DOCX_PDF_CONVERTER_URL ||
-    '';
-  return raw.trim().replace(/\/+$/, '');
-}
-
-function buildGotenbergHeaders(): Record<string, string> {
-  const headers: Record<string, string> = {};
-  const apiKey = (process.env.GOTENBERG_API_KEY || '').trim();
-  const user = (process.env.GOTENBERG_USERNAME || '').trim();
-  const pass = process.env.GOTENBERG_PASSWORD || '';
-  if (apiKey) {
-    headers.Authorization = apiKey.toLowerCase().startsWith('bearer ') ? apiKey : `Bearer ${apiKey}`;
-  } else if (user) {
-    headers.Authorization = `Basic ${Buffer.from(`${user}:${pass}`).toString('base64')}`;
-  }
-  return headers;
-}
-
-async function convertWithGotenberg(
-  gotenbergUrl: string,
-  fileBuffer: Buffer,
-  fileName: string
-): Promise<Buffer> {
-  const form = new FormData();
-  form.append(
-    'files',
-    new Blob([new Uint8Array(fileBuffer)], {
-      type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    }),
-    fileName
-  );
-
-  const response = await fetch(`${gotenbergUrl}/forms/libreoffice/convert`, {
-    method: 'POST',
-    headers: buildGotenbergHeaders(),
-    body: form,
-    signal: AbortSignal.timeout(Number(process.env.GOTENBERG_TIMEOUT_MS) || 60000),
-  });
-
-  if (!response.ok) {
-    const errText = await response.text().catch(() => '');
-    throw new Error(
-      `Gotenberg conversion failed (${response.status}): ${errText.slice(0, 200) || response.statusText}`
-    );
+  function split(csv: string) {
+    return csv
+      .split(',')
+      .map((part) => part.trim())
+      .filter(Boolean);
   }
 
-  return Buffer.from(await response.arrayBuffer());
-}
-
-async function mapWithConcurrency<T, R>(
-  items: T[],
-  limit: number,
-  fn: (item: T, index: number) => Promise<R>
-): Promise<R[]> {
-  const results = new Array<R>(items.length);
-  let cursor = 0;
-  const worker = async () => {
-    while (cursor < items.length) {
-      const idx = cursor;
-      cursor += 1;
-      results[idx] = await fn(items[idx], idx);
+  function matchToken(forms: ConsentCatalogForm[], token: string) {
+    if (token.toUpperCase() === 'AFFIDAVIT') return forms.find((f) => /affidavit/i.test(f.displayName));
+    if (/^[A-Za-z]$/.test(token)) {
+      const letter = token.toUpperCase();
+      return forms.find((f) => new RegExp(`\\bForm\\s*${letter}\\b`, 'i').test(f.displayName));
     }
-  };
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, () => worker()));
-  return results;
-}
+    const numbered = token.match(/^(\d+)\s*([A-Za-z]?)$/);
+    if (!numbered) return forms.find((f) => f.displayName.toLowerCase().includes(token.toLowerCase()));
+    const num = numbered[1];
+    const suffix = (numbered[2] || '').toUpperCase();
+    const hits = forms.filter((f) => new RegExp(`Form\\s*${num}\\s*([A-Za-z]?)\\b`, 'i').test(f.displayName));
+    if (suffix) return hits.find((f) => new RegExp(`Form\\s*${num}\\s*${suffix}\\b`, 'i').test(f.displayName));
+    return hits.find((f) => new RegExp(`Form\\s*${num}\\b(?!\\s*[A-Za-z])`, 'i').test(f.displayName)) || hits[0];
+  }
 
-export async function buildConsentBookFromWord(
-  relativePaths: string[],
-  fields: ConsentFillFields,
-  options?: { stampHeader?: boolean }
-): Promise<{ buffer: Buffer; pageCount: number; convertedCount: number }> {
+  export function findGotenbergUrl(): string {
+    const raw =
+      process.env.GOTENBERG_URL ||
+      process.env.GOTENBERG_ENDPOINT ||
+      process.env.DOCX_PDF_CONVERTER_URL ||
+      '';
+    return raw.trim().replace(/\/+$/, '');
+  }
+
+  function buildGotenbergHeaders(): Record<string, string> {
+    const headers: Record<string, string> = {};
+    const apiKey = (process.env.GOTENBERG_API_KEY || '').trim();
+    const user = (process.env.GOTENBERG_USERNAME || '').trim();
+    const pass = process.env.GOTENBERG_PASSWORD || '';
+    if (apiKey) {
+      headers.Authorization = apiKey.toLowerCase().startsWith('bearer ') ? apiKey : `Bearer ${apiKey}`;
+    } else if (user) {
+      headers.Authorization = `Basic ${Buffer.from(`${user}:${pass}`).toString('base64')}`;
+    }
+    return headers;
+  }
+
+  async function convertWithGotenberg(
+    gotenbergUrl: string,
+    fileBuffer: Buffer,
+    fileName: string
+  ): Promise<Buffer> {
+    const form = new FormData();
+    form.append(
+      'files',
+      new Blob([new Uint8Array(fileBuffer)], {
+        type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      }),
+      fileName
+    );
+
+    const response = await fetch(`${gotenbergUrl}/forms/libreoffice/convert`, {
+      method: 'POST',
+      headers: buildGotenbergHeaders(),
+      body: form,
+      signal: AbortSignal.timeout(Number(process.env.GOTENBERG_TIMEOUT_MS) || 60000),
+    });
+
+    if (!response.ok) {
+      const errText = await response.text().catch(() => '');
+      throw new Error(
+        `Gotenberg conversion failed (${response.status}): ${errText.slice(0, 200) || response.statusText}`
+      );
+    }
+
+    return Buffer.from(await response.arrayBuffer());
+  }
+
+  async function mapWithConcurrency<T, R>(
+    items: T[],
+    limit: number,
+    fn: (item: T, index: number) => Promise<R>
+  ): Promise<R[]> {
+    const results = new Array<R>(items.length);
+    let cursor = 0;
+    const worker = async () => {
+      while (cursor < items.length) {
+        const idx = cursor;
+        cursor += 1;
+        results[idx] = await fn(items[idx], idx);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(limit, items.length) }, () => worker()));
+    return results;
+  }
+
+  export async function buildConsentBookFromWord(
+    relativePaths: string[],
+    fields: ConsentFillFields,
+    options?: { stampHeader?: boolean }
+  ): Promise<{ buffer: Buffer; pageCount: number; convertedCount: number }> {
     const soffice = process.env.FORCE_GOTENBERG === 'true' ? '' : findSoffice();
     const gotenbergUrl = soffice ? '' : findGotenbergUrl();
 
     if (!soffice && !gotenbergUrl) {
       throw new Error(
-      'LibreOffice is not installed and GOTENBERG_URL is not configured. Set GOTENBERG_URL in environment variables to convert Word forms to PDF.'
+        'LibreOffice is not installed and GOTENBERG_URL is not configured. Set GOTENBERG_URL in environment variables to convert Word forms to PDF.'
       );
     }
 
@@ -369,302 +377,305 @@ export async function buildConsentBookFromWord(
     const clinic = clinicProfile();
     const work = fs.mkdtempSync(path.join(os.tmpdir(), 'fertitrace-consent-'));
     try {
-        const prepared = await Promise.all(
-          sources.map(async (source, index) => {
-            const ext = path.extname(source.full).toLowerCase();
-            const rawBuf = fs.readFileSync(source.full);
-            if (rawBuf.length === 0) return null;
-            if (ext === '.pdf') {
-              return { index, ext, isPdf: true, buffer: rawBuf, filePath: source.full };
-            }
-            const isZip = rawBuf.length >= 2 && rawBuf[0] === 0x50 && rawBuf[1] === 0x4b;
-            const filled = path.join(work, `form-${index}${ext}`);
-            if (ext === '.docx' && isZip) {
-              await fillDocx(source.full, filled, fields, clinic, source.relativePath);
-            } else {
-              fs.copyFileSync(source.full, filled);
-            }
-            return {
-              index,
-              ext,
-              isPdf: false,
-              buffer: fs.readFileSync(filled),
-              filePath: filled,
-            };
-          })
-        );
-
-        const activeItems = prepared.filter((item): item is NonNullable<typeof item> => Boolean(item));
-        if (activeItems.length === 0) {
-          throw new Error('None of the selected consent template files contained convertible content.');
-        }
-
-        const pdfBuffers = await mapWithConcurrency(
-          activeItems,
-          gotenbergUrl ? 4 : 1,
-          async (item) => {
-            if (item.isPdf) return item.buffer;
-            if (gotenbergUrl) {
-              return convertWithGotenberg(gotenbergUrl, item.buffer, `form-${item.index}${item.ext}`);
-            }
-            const pdfPath = path.join(work, `form-${item.index}.pdf`);
-            await convertWithLibreOffice(soffice, item.filePath, pdfPath, work);
-            return fs.readFileSync(pdfPath);
+      const prepared = await Promise.all(
+        sources.map(async (source, index) => {
+          const ext = path.extname(source.full).toLowerCase();
+          const rawBuf = fs.readFileSync(source.full);
+          if (rawBuf.length === 0) return null;
+          if (ext === '.pdf') {
+            return { index, ext, isPdf: true, buffer: rawBuf, filePath: source.full };
           }
-        );
-
-        return await mergePdfBuffers(pdfBuffers, options?.stampHeader ? fields : undefined);
-      } finally {
-        fs.rmSync(work, { recursive: true, force: true });
-      }
-    }
-
-export function findSoffice() {
-      const candidates = [
-        process.env.LIBREOFFICE_PATH || '',
-        'D:\\program\\soffice.com',
-        'D:\\program\\soffice.exe',
-        'D:\\LibreOffice\\program\\soffice.com',
-        'D:\\LibreOffice\\program\\soffice.exe',
-        'C:\\Program Files\\LibreOffice\\program\\soffice.com',
-        'C:\\Program Files\\LibreOffice\\program\\soffice.exe',
-        'C:\\Program Files (x86)\\LibreOffice\\program\\soffice.com',
-        'C:\\Program Files (x86)\\LibreOffice\\program\\soffice.exe',
-      ];
-      return candidates.find((candidate) => candidate && fs.existsSync(candidate)) || '';
-    }
-
-    async function fillDocx(
-      source: string,
-      dest: string,
-      fields: ConsentFillFields,
-      clinic: ConsentClinicProfile,
-      relativePath = ''
-    ) {
-      const zip = await JSZip.loadAsync(fs.readFileSync(source));
-      const xmlFiles = Object.keys(zip.files).filter(
-        (name) => name.startsWith('word/') && name.endsWith('.xml') && /document|header|footer/i.test(name)
+          const isZip = rawBuf.length >= 2 && rawBuf[0] === 0x50 && rawBuf[1] === 0x4b;
+          const filled = path.join(work, `form-${index}${ext}`);
+          if (ext === '.docx' && isZip) {
+            await fillDocx(source.full, filled, fields, clinic, source.relativePath);
+          } else {
+            fs.copyFileSync(source.full, filled);
+          }
+          return {
+            index,
+            ext,
+            isPdf: false,
+            buffer: fs.readFileSync(filled),
+            filePath: filled,
+          };
+        })
       );
-      const isMisc = /miscellaneous/i.test(relativePath) || /miscellaneous/i.test(source);
-      for (const name of xmlFiles) {
-        const entry = zip.file(name);
-        if (!entry) continue;
-        const raw = await entry.async('string');
-        const updated = fillDocumentXml(raw, fields, clinic, isMisc, name, source);
-        zip.file(name, updated);
+
+      const activeItems = prepared.filter((item): item is NonNullable<typeof item> => Boolean(item));
+      if (activeItems.length === 0) {
+        throw new Error('None of the selected consent template files contained convertible content.');
       }
-      fs.writeFileSync(dest, await zip.generateAsync({ type: 'nodebuffer' }));
+
+      const pdfBuffers = await mapWithConcurrency(
+        activeItems,
+        gotenbergUrl ? 4 : 1,
+        async (item) => {
+          if (item.isPdf) return item.buffer;
+          if (gotenbergUrl) {
+            return convertWithGotenberg(gotenbergUrl, item.buffer, `form-${item.index}${item.ext}`);
+          }
+          const pdfPath = path.join(work, `form-${item.index}.pdf`);
+          await convertWithLibreOffice(soffice, item.filePath, pdfPath, work);
+          return fs.readFileSync(pdfPath);
+        }
+      );
+
+      return await mergePdfBuffers(pdfBuffers, options?.stampHeader ? fields : undefined);
+    } finally {
+      fs.rmSync(work, { recursive: true, force: true });
+    }
+  }
+
+  export function findSoffice() {
+    const candidates = [
+      process.env.LIBREOFFICE_PATH || '',
+      'D:\\program\\soffice.com',
+      'D:\\program\\soffice.exe',
+      'D:\\LibreOffice\\program\\soffice.com',
+      'D:\\LibreOffice\\program\\soffice.exe',
+      'C:\\Program Files\\LibreOffice\\program\\soffice.com',
+      'C:\\Program Files\\LibreOffice\\program\\soffice.exe',
+      'C:\\Program Files (x86)\\LibreOffice\\program\\soffice.com',
+      'C:\\Program Files (x86)\\LibreOffice\\program\\soffice.exe',
+    ];
+    return candidates.find((candidate) => candidate && fs.existsSync(candidate)) || '';
+  }
+
+  async function fillDocx(
+    source: string,
+    dest: string,
+    fields: ConsentFillFields,
+    clinic: ConsentClinicProfile,
+    relativePath = ''
+  ) {
+    const zip = await JSZip.loadAsync(fs.readFileSync(source));
+    const xmlFiles = Object.keys(zip.files).filter(
+      (name) => name.startsWith('word/') && name.endsWith('.xml') && /document|header|footer/i.test(name)
+    );
+    const isMisc = /miscellaneous/i.test(relativePath) || /miscellaneous/i.test(source);
+    for (const name of xmlFiles) {
+      const entry = zip.file(name);
+      if (!entry) continue;
+      const raw = await entry.async('string');
+      const updated = fillDocumentXml(raw, fields, clinic, isMisc, name, source);
+      zip.file(name, updated);
+    }
+    fs.writeFileSync(dest, await zip.generateAsync({ type: 'nodebuffer' }));
+  }
+
+  function buildTokenMap(fields: ConsentFillFields, clinic: ConsentClinicProfile): Array<[string, string]> {
+    const clinicNameAddress = [clinic.name, clinic.address].filter(Boolean).join(', ');
+    const witnessCombined = [clinic.witnessName, clinic.witnessAddress].filter(Boolean).join(', ');
+    const indoorLine =
+      fields.uhid && fields.registrationNo && fields.uhid.toLowerCase() !== fields.registrationNo.toLowerCase()
+        ? `smART: ${fields.uhid} / UHID: ${fields.registrationNo}`
+        : fields.uhid || fields.registrationNo;
+
+    return [
+      ['<<PatientName>>', fields.patientName],
+      ['<<Patient Name>>', fields.patientName],
+      ['<<FemaleName>>', fields.patientName],
+      ['<<WifeName>>', fields.patientName],
+      ['<<HusbandName>>', fields.partnerName],
+      ['<<PartnerName>>', fields.partnerName],
+      ['<<MaleName>>', fields.partnerName],
+      ['<<UHID>>', fields.uhid],
+      ['<<PatientId>>', fields.uhid],
+      ['<<smARTNo>>', fields.uhid],
+      ['<<RegistrationNo>>', fields.registrationNo],
+      ['<<ARTRegistrationNumber>>', clinic.artRegNo],
+      ['<<ARTClinicRegNo>>', clinic.artRegNo],
+      ['<<PCPNDTRegistrationNo>>', clinic.pcpndtRegNo],
+      ['<<PCPNDT>>', clinic.pcpndtRegNo],
+      ['<<Doctor>>', fields.doctor || clinic.doctorConsentForms || clinic.consultant1],
+      ['<<DoctorName>>', fields.doctor || clinic.doctorConsentForms || clinic.consultant1],
+      ['<<Address>>', fields.address],
+      ['<<ResidenceAddress>>', fields.address],
+      ['<<Mobile>>', fields.mobile],
+      ['<<ContactNumber>>', fields.mobile],
+      ['<<Diagnosis>>', fields.diagnosis],
+      ['<<CycleNo>>', fields.cycleNo],
+      ['<<CycleId>>', fields.cycleNo],
+      ['<<CycleID>>', fields.cycleNo],
+      ['<<Age>>', fields.age],
+      ['<<DateOfBirth>>', fields.dob],
+      ['<<DOB>>', fields.dob],
+      ['<<Email>>', fields.email],
+      ['<<Consultant>>', fields.referredBy || clinic.consultant1],
+      ['<<ConsultantName>>', fields.referredBy || clinic.consultant1],
+      ['<<ReferredBy>>', fields.referredBy],
+      ['<<Consultant1>>', clinic.consultant1],
+      ['<<Consultant2>>', clinic.consultant2],
+      ['<<Consultant1RegistrationNo>>', clinic.consultant1Reg],
+      ['<<Consultant2RegistrationNo>>', clinic.consultant2Reg],
+      ['<<ConsultantAddress>>', clinic.consultantAddress],
+      ['<<ConsultantRegistrationNo>>', clinic.consultantReg],
+      ['<<ClinicAddress>>', clinic.address],
+      ['<<ClinicName>>', clinic.name],
+      ['<<ClinicNameAndAddress>>', clinicNameAddress],
+      ['<<FacilityType>>', clinic.facilityType],
+      ['<<TypeOfFacility>>', clinic.facilityType],
+      ['<<WitnessNameAddress>>', witnessCombined],
+      ['<<Witness>>', witnessCombined],
+      ['<<FemaleAadhar>>', fields.femaleAadhar],
+      ['<<MaleAadhar>>', fields.maleAadhar],
+      ['<<PatientAadhar>>', fields.femaleAadhar],
+      ['<<HusbandAadhar>>', fields.maleAadhar],
+      ['<<ParentGuardian>>', fields.parentGuardian || ''],
+      ['<<IndependentCounsellor>>', fields.independentCounsellor || clinic.independentCounsellor || ''],
+      ['<<Date>>', fields.consentDate],
+      ['<<Today>>', fields.consentDate],
+      ['Dated: ........', fields.consentDate ? `Dated: ${fields.consentDate}` : 'Dated: ........'],
+      ['Dated:........', fields.consentDate ? `Dated: ${fields.consentDate}` : 'Dated:........'],
+      ['Dated: ..........', fields.consentDate ? `Dated: ${fields.consentDate}` : 'Dated: ..........'],
+      ['Age: ..........', fields.age ? `Age: ${fields.age}` : 'Age: ..........'],
+      ['Age:..........', fields.age ? `Age: ${fields.age}` : 'Age:..........'],
+      ['Cycle No: ___________', fields.cycleNo ? `Cycle No: ${fields.cycleNo}` : 'Cycle No: ___________'],
+      ['smART NO: _____________________________', fields.uhid ? `smART NO: ${fields.uhid}` : 'smART NO: _____________________________'],
+      ['INDOOR NO / smART NO: _____________________________', indoorLine ? `INDOOR NO / smART NO: ${indoorLine}` : 'INDOOR NO / smART NO: _____________________________'],
+      ['INDOOR NO / smART NO:_____________________________', indoorLine ? `INDOOR NO / smART NO: ${indoorLine}` : 'INDOOR NO / smART NO:_____________________________'],
+    ];
+  }
+
+  function fillDocumentXml(
+    xml: string,
+    fields: ConsentFillFields,
+    clinic: ConsentClinicProfile,
+    isMisc = false,
+    entryName = 'word/document.xml',
+    sourcePath = ''
+  ) {
+    let out = xml;
+    for (const [token, val] of buildTokenMap(fields, clinic)) {
+      if (token && out.includes(token)) {
+        out = out.split(token).join(escapeXml(val || ''));
+      }
     }
 
-    function buildTokenMap(fields: ConsentFillFields, clinic: ConsentClinicProfile): Array<[string, string]> {
-      const clinicNameAddress = [clinic.name, clinic.address].filter(Boolean).join(', ');
-      const witnessCombined = [clinic.witnessName, clinic.witnessAddress].filter(Boolean).join(', ');
-      const indoorLine =
-        fields.uhid && fields.registrationNo && fields.uhid.toLowerCase() !== fields.registrationNo.toLowerCase()
-          ? `smART: ${fields.uhid} / UHID: ${fields.registrationNo}`
-          : fields.uhid || fields.registrationNo;
-
-      return [
-        ['<<PatientName>>', fields.patientName],
-        ['<<Patient Name>>', fields.patientName],
-        ['<<FemaleName>>', fields.patientName],
-        ['<<WifeName>>', fields.patientName],
-        ['<<HusbandName>>', fields.partnerName],
-        ['<<PartnerName>>', fields.partnerName],
-        ['<<MaleName>>', fields.partnerName],
-        ['<<UHID>>', fields.uhid],
-        ['<<PatientId>>', fields.uhid],
-        ['<<smARTNo>>', fields.uhid],
-        ['<<RegistrationNo>>', fields.registrationNo],
-        ['<<ARTRegistrationNumber>>', clinic.artRegNo],
-        ['<<ARTClinicRegNo>>', clinic.artRegNo],
-        ['<<PCPNDTRegistrationNo>>', clinic.pcpndtRegNo],
-        ['<<PCPNDT>>', clinic.pcpndtRegNo],
-        ['<<Doctor>>', fields.doctor || clinic.doctorConsentForms || clinic.consultant1],
-        ['<<DoctorName>>', fields.doctor || clinic.doctorConsentForms || clinic.consultant1],
-        ['<<Address>>', fields.address],
-        ['<<ResidenceAddress>>', fields.address],
-        ['<<Mobile>>', fields.mobile],
-        ['<<ContactNumber>>', fields.mobile],
-        ['<<Diagnosis>>', fields.diagnosis],
-        ['<<CycleNo>>', fields.cycleNo],
-        ['<<CycleId>>', fields.cycleNo],
-        ['<<CycleID>>', fields.cycleNo],
-        ['<<Age>>', fields.age],
-        ['<<DateOfBirth>>', fields.dob],
-        ['<<DOB>>', fields.dob],
-        ['<<Email>>', fields.email],
-        ['<<Consultant>>', fields.referredBy || clinic.consultant1],
-        ['<<ConsultantName>>', fields.referredBy || clinic.consultant1],
-        ['<<ReferredBy>>', fields.referredBy],
-        ['<<Consultant1>>', clinic.consultant1],
-        ['<<Consultant2>>', clinic.consultant2],
-        ['<<Consultant1RegistrationNo>>', clinic.consultant1Reg],
-        ['<<Consultant2RegistrationNo>>', clinic.consultant2Reg],
-        ['<<ConsultantAddress>>', clinic.consultantAddress],
-        ['<<ConsultantRegistrationNo>>', clinic.consultantReg],
-        ['<<ClinicAddress>>', clinic.address],
-        ['<<ClinicName>>', clinic.name],
-        ['<<ClinicNameAndAddress>>', clinicNameAddress],
-        ['<<FacilityType>>', clinic.facilityType],
-        ['<<TypeOfFacility>>', clinic.facilityType],
-        ['<<WitnessNameAddress>>', witnessCombined],
-        ['<<Witness>>', witnessCombined],
-        ['<<FemaleAadhar>>', fields.femaleAadhar],
-        ['<<MaleAadhar>>', fields.maleAadhar],
-        ['<<PatientAadhar>>', fields.femaleAadhar],
-        ['<<HusbandAadhar>>', fields.maleAadhar],
-        ['<<ParentGuardian>>', fields.parentGuardian || ''],
-        ['<<IndependentCounsellor>>', fields.independentCounsellor || clinic.independentCounsellor || ''],
-        ['<<Date>>', fields.consentDate],
-        ['<<Today>>', fields.consentDate],
-        ['Dated: ........', fields.consentDate ? `Dated: ${fields.consentDate}` : 'Dated: ........'],
-        ['Dated:........', fields.consentDate ? `Dated: ${fields.consentDate}` : 'Dated:........'],
-        ['Dated: ..........', fields.consentDate ? `Dated: ${fields.consentDate}` : 'Dated: ..........'],
-        ['Age: ..........', fields.age ? `Age: ${fields.age}` : 'Age: ..........'],
-        ['Age:..........', fields.age ? `Age: ${fields.age}` : 'Age:..........'],
-        ['Cycle No: ___________', fields.cycleNo ? `Cycle No: ${fields.cycleNo}` : 'Cycle No: ___________'],
-        ['smART NO: _____________________________', fields.uhid ? `smART NO: ${fields.uhid}` : 'smART NO: _____________________________'],
-        ['INDOOR NO / smART NO: _____________________________', indoorLine ? `INDOOR NO / smART NO: ${indoorLine}` : 'INDOOR NO / smART NO: _____________________________'],
-        ['INDOOR NO / smART NO:_____________________________', indoorLine ? `INDOOR NO / smART NO: ${indoorLine}` : 'INDOOR NO / smART NO:_____________________________'],
-      ];
-    }
-
-    function fillDocumentXml(
-      xml: string,
-      fields: ConsentFillFields,
-      clinic: ConsentClinicProfile,
-      isMisc = false,
-      entryName = 'word/document.xml',
-      sourcePath = ''
-    ) {
-      let out = xml;
-      for (const [token, val] of buildTokenMap(fields, clinic)) {
-        if (token && out.includes(token)) {
-          out = out.split(token).join(escapeXml(val || ''));
-        }
+    if (isMisc) {
+      if (entryName.toLowerCase() === 'word/document.xml') {
+        out = applyMiscFormsFill(out, fields, clinic, sourcePath);
+        out = applyBoldToFilledValues(out, fields, clinic);
       }
-
-      if (isMisc) {
-        if (entryName.toLowerCase() === 'word/document.xml') {
-          out = applyMiscFormsFill(out, fields, clinic, sourcePath);
-        }
-        return out;
-      }
-
-      if (/Form\s*14B|Oocyte-Embryo Record/i.test(out)) {
-        return applyForm14BFills(out, fields);
-      }
-      if (/Form\s*14\s*A|For Oocyte Donors AADHAR card no/i.test(out)) {
-        return applyForm14AFills(out, fields);
-      }
-      if (/\bFORM\s*D\b/i.test(out) && /GENETIC COUNSELLING CENTRE/i.test(out)) {
-        return applyFormDFills(out, fields, clinic);
-      }
-      if (/CONSENT FORM FOR WITHDRAWAL/i.test(out) || (/\bFORM\s*18\b/i.test(out) && /For Commissioning Couple/i.test(out))) {
-        return applyForm18Fills(out, fields, clinic);
-      }
-      if (!/Donor of Oocytes/i.test(out) && (/Consent Form for the Donor of Sperm/i.test(out) || (/\bFORM\s*15\b/i.test(out) && /Donor of Sperm/i.test(out)))) {
-        return applyForm15Fills(out, fields, clinic);
-      }
-
-      out = applyRegexFills(out, fields, clinic);
-      out = applyInlineLabelUnderscoreFills(out, fields, clinic);
-      out = applyEllipsisAndBlankFills(out, fields, clinic);
-      out = applyArtFormParagraphFills(out, fields, clinic);
-      out = applyForm7Fills(out, fields, clinic);
-      out = applyForm8Fills(out, fields, clinic);
-      out = applyFormHFills(out, fields, clinic);
-      out = applyFormIFills(out, fields, clinic);
-      out = applyIndoorConsentFormFills(out, fields, clinic);
-      out = applyPreparationSheetFills(out, fields);
-
-      const isPrep = /PREPARATION AT THE TIME OF IVF BATCH/i.test(out);
-      const isFormD = /\bFORM\s*D\b/i.test(out) || /GENETIC COUNSELLING CENTRE/i.test(out);
-      if (!isPrep && !isFormD) {
-        out = fillSameParagraphLabels(out, fields, clinic);
-        out = fillParagraphsAfterLabels(out, fields, clinic);
-      }
-
-      out = applyForm6Fills(out, fields, clinic);
-      out = applyForm9Fills(out, fields, clinic);
-      out = applyForm10Fills(out, fields, clinic);
-      out = applyForm11Fills(out, fields, clinic);
-      out = applyForm12Fills(out, fields, clinic);
-      out = applyForm13Fills(out, fields, clinic);
-
       return out;
     }
 
-    function convertWithLibreOffice(soffice: string, source: string, pdfPath: string, work: string) {
-      const outDir = path.join(work, `out-${path.basename(source, path.extname(source))}`);
-      fs.mkdirSync(outDir, { recursive: true });
-      const profile = path.join(outDir, 'profile');
-      fs.mkdirSync(profile, { recursive: true });
-      const profileUri = `file:///${profile.replace(/\\/g, '/')}`;
-      const args = [
-        '--headless',
-        '--nologo',
-        '--nolockcheck',
-        '--nodefault',
-        '--nofirststartwizard',
-        '--norestore',
-        `-env:UserInstallation=${profileUri}`,
-        '--convert-to',
-        'pdf',
-        '--outdir',
-        outDir,
-        source,
-      ];
-      return new Promise<void>((resolve, reject) => {
-        const child = spawn(soffice, args, { cwd: work, windowsHide: true });
-        let stderr = '';
-        child.stderr.on('data', (chunk) => {
-          stderr += String(chunk);
-        });
-        child.on('error', reject);
-        child.on('close', (code) => {
-          const produced = path.join(outDir, `${path.basename(source, path.extname(source))}.pdf`);
-          if (code !== 0 || !fs.existsSync(produced)) {
-            reject(new Error(stderr.trim() || 'LibreOffice could not convert the Word form.'));
-            return;
-          }
-          fs.copyFileSync(produced, pdfPath);
-          resolve();
-        });
-      });
+    if (/Form\s*14B|Oocyte-Embryo Record/i.test(out)) {
+      return normalizePageMargins(applyForm14BFills(out, fields));
+    }
+    if (/Form\s*14\s*A|For Oocyte Donors AADHAR card no/i.test(out)) {
+      return normalizePageMargins(applyForm14AFills(out, fields));
+    }
+    if (/\bFORM\s*D\b/i.test(out) && /GENETIC COUNSELLING CENTRE/i.test(out)) {
+      return normalizePageMargins(applyFormDFills(out, fields, clinic));
+    }
+    if (/CONSENT FORM FOR WITHDRAWAL/i.test(out) || (/\bFORM\s*18\b/i.test(out) && /For Commissioning Couple/i.test(out))) {
+      return normalizePageMargins(applyForm18Fills(out, fields, clinic));
+    }
+    if (!/Donor of Oocytes/i.test(out) && (/Consent Form for the Donor of Sperm/i.test(out) || (/\bFORM\s*15\b/i.test(out) && /Donor of Sperm/i.test(out)))) {
+      return normalizePageMargins(applyForm15Fills(out, fields, clinic));
     }
 
-      async function mergePdfBuffers(
-        buffers: Buffer[],
-        stampFields?: ConsentFillFields
-      ): Promise<{ buffer: Buffer; pageCount: number; convertedCount: number }> {
-      const merged = await PDFDocument.create();
-        for (const buf of buffers) {
-          const source = await PDFDocument.load(buf);
-          const pages = await merged.copyPages(source, source.getPageIndices());
-          pages.forEach((page) => merged.addPage(page));
-        }
+    out = applyRegexFills(out, fields, clinic);
+    out = applyInlineLabelUnderscoreFills(out, fields, clinic);
+    out = applyEllipsisAndBlankFills(out, fields, clinic);
+    out = applyArtFormParagraphFills(out, fields, clinic);
+    out = applyForm7Fills(out, fields, clinic);
+    out = applyForm8Fills(out, fields, clinic);
+    out = applyFormHFills(out, fields, clinic);
+    out = applyFormIFills(out, fields, clinic);
+    out = applyIndoorConsentFormFills(out, fields, clinic);
+    out = applyPreparationSheetFills(out, fields);
 
-        if (stampFields) {
-          const font = await merged.embedFont(StandardFonts.Helvetica);
-          const stampText = `${stampFields.patientName}  |  UHID: ${stampFields.uhid}${stampFields.cycleNo ? `  |  Cycle: ${stampFields.cycleNo}` : ''
-            }  |  Date: ${stampFields.consentDate}`;
-          for (const page of merged.getPages()) {
-            const { height } = page.getSize();
-            page.drawText(stampText, {
-              x: 34,
-              y: height - 20,
-              size: 7.5,
-              font,
-              color: rgb(0.32, 0.36, 0.42),
-            });
-          }
-        }
+    const isPrep = /PREPARATION AT THE TIME OF IVF BATCH/i.test(out);
+    const isFormD = /\bFORM\s*D\b/i.test(out) || /GENETIC COUNSELLING CENTRE/i.test(out);
+    if (!isPrep && !isFormD) {
+      out = fillSameParagraphLabels(out, fields, clinic);
+      out = fillParagraphsAfterLabels(out, fields, clinic);
+    }
 
-        return {
-          buffer: Buffer.from(await merged.save()),
-          pageCount: merged.getPageCount(),
-          convertedCount: buffers.length,
-        };
+    out = applyBoldToFilledValues(out, fields, clinic);
+
+    out = applyForm6Fills(out, fields, clinic);
+    out = applyForm9Fills(out, fields, clinic);
+    out = applyForm10Fills(out, fields, clinic);
+    out = applyForm11Fills(out, fields, clinic);
+    out = applyForm12Fills(out, fields, clinic);
+    out = applyForm13Fills(out, fields, clinic);
+
+    return normalizePageMargins(out);
+  }
+
+  function convertWithLibreOffice(soffice: string, source: string, pdfPath: string, work: string) {
+    const outDir = path.join(work, `out-${path.basename(source, path.extname(source))}`);
+    fs.mkdirSync(outDir, { recursive: true });
+    const profile = path.join(outDir, 'profile');
+    fs.mkdirSync(profile, { recursive: true });
+    const profileUri = `file:///${profile.replace(/\\/g, '/')}`;
+    const args = [
+      '--headless',
+      '--nologo',
+      '--nolockcheck',
+      '--nodefault',
+      '--nofirststartwizard',
+      '--norestore',
+      `-env:UserInstallation=${profileUri}`,
+      '--convert-to',
+      'pdf',
+      '--outdir',
+      outDir,
+      source,
+    ];
+    return new Promise<void>((resolve, reject) => {
+      const child = spawn(soffice, args, { cwd: work, windowsHide: true });
+      let stderr = '';
+      child.stderr.on('data', (chunk) => {
+        stderr += String(chunk);
+      });
+      child.on('error', reject);
+      child.on('close', (code) => {
+        const produced = path.join(outDir, `${path.basename(source, path.extname(source))}.pdf`);
+        if (code !== 0 || !fs.existsSync(produced)) {
+          reject(new Error(stderr.trim() || 'LibreOffice could not convert the Word form.'));
+          return;
+        }
+        fs.copyFileSync(produced, pdfPath);
+        resolve();
+      });
+    });
+  }
+
+  async function mergePdfBuffers(
+    buffers: Buffer[],
+    stampFields?: ConsentFillFields
+  ): Promise<{ buffer: Buffer; pageCount: number; convertedCount: number }> {
+    const merged = await PDFDocument.create();
+    for (const buf of buffers) {
+      const source = await PDFDocument.load(buf);
+      const pages = await merged.copyPages(source, source.getPageIndices());
+      pages.forEach((page) => merged.addPage(page));
+    }
+
+    if (stampFields) {
+      const font = await merged.embedFont(StandardFonts.Helvetica);
+      const stampText = `${stampFields.patientName}  |  UHID: ${stampFields.uhid}${stampFields.cycleNo ? `  |  Cycle: ${stampFields.cycleNo}` : ''
+        }  |  Date: ${stampFields.consentDate}`;
+      for (const page of merged.getPages()) {
+        const { height } = page.getSize();
+        page.drawText(stampText, {
+          x: 34,
+          y: height - 20,
+          size: 7.5,
+          font,
+          color: rgb(0.32, 0.36, 0.42),
+        });
       }
+    }
+
+    return {
+      buffer: Buffer.from(await merged.save()),
+      pageCount: merged.getPageCount(),
+      convertedCount: buffers.length,
+    };
+  }

@@ -13,6 +13,7 @@ import {
   savePatientParentGuardian,
 } from '@/lib/services-server/consent.service';
 import { buildConsentBookFromWord, type ConsentFillFields } from '@/lib/consent/word-book';
+import { populateConsentCycleData } from '@/lib/services-server/consent-cycle-loader.service';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -169,6 +170,7 @@ export async function POST(req: NextRequest) {
       patientName?: string;
       cycleId?: string;
       patientType?: string;
+      strictCycleSelection?: boolean;
       parentGuardian?: string;
       independentCounsellor?: string;
       stampHeader?: boolean;
@@ -207,6 +209,24 @@ export async function POST(req: NextRequest) {
 
     const patientName = (p?.name || body.patientName || 'Patient').trim();
     const uhid = (p?.uhid || (patId > 0 ? `IVF${patId}` : 'UNASSIGNED')).trim();
+    const resolvedSatId = Number(p?.satelliteId || satId || 1);
+    const cycleNo = String(body.cycleId || '').trim();
+    const strictCycleSelection = Boolean(body.strictCycleSelection && cycleNo);
+    const rawPatientType = String(body.patientType || '').trim();
+    const resolvedPatientType =
+      rawPatientType && !/^(ivf|iui|self)$/i.test(rawPatientType)
+        ? rawPatientType
+        : p?.category || rawPatientType;
+
+    const cycleData =
+      patId > 0
+        ? await populateConsentCycleData({
+            patId,
+            satId: resolvedSatId,
+            cycleNo,
+            strictCycleSelection,
+          })
+        : null;
 
     const fields: ConsentFillFields = {
       patientName,
@@ -221,7 +241,7 @@ export async function POST(req: NextRequest) {
       address: p?.address || '',
       registrationNo: p?.registrationNo || uhid,
       diagnosis: p?.diagnosis || '',
-      cycleNo: String(body.cycleId || '').trim(),
+      cycleNo,
       consentDate: todayDdMmmYyyy,
       referredBy: p?.referredBy || clinic.consultant1 || '',
       parentGuardian:
@@ -232,10 +252,13 @@ export async function POST(req: NextRequest) {
         typeof body.independentCounsellor === 'string' && body.independentCounsellor.trim()
           ? body.independentCounsellor.trim()
           : clinic.independentCounsellor || '',
-      doctor: p?.doctor || clinic.doctorConsentForms || clinic.consultant1 || '',
+      doctor: p?.doctor || clinic.doctorConsentForms || clinic.consultant1 || clinic.consultant2 || '',
       partnerAge: p?.partnerAge || '',
       partnerDob: p?.partnerDob || '',
-      category: p?.category || '',
+      category: resolvedPatientType,
+      patientType: resolvedPatientType,
+      strictCycleSelection,
+      cycleData,
     };
 
     const { buffer, pageCount, convertedCount } = await buildConsentBookFromWord(paths, fields, {

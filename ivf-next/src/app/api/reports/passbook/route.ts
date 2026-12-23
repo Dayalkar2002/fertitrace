@@ -28,7 +28,12 @@ export async function GET(req: NextRequest) {
     }
 
     if (mode === 'samples') {
-      const samples = await smartReports.listSemenSelfSamples(patId > 0 ? patId : 0, satId);
+      const scope = searchParams.get('scope') === 'all' ? 'all' : 'self';
+      const samples = await smartReports.listSemenSelfSamples(
+        patId > 0 ? patId : 0,
+        satId,
+        scope
+      );
       return NextResponse.json({ success: true, data: samples });
     }
 

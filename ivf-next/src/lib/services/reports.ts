@@ -125,10 +125,11 @@ export async function fetchPassbookPatients(
 export async function fetchSemenSelfSamples(
   token: string,
   patId = 0,
-  satId = 0
+  satId = 0,
+  scope: 'self' | 'all' = 'self'
 ): Promise<SemenSelfSampleRow[]> {
   const res = await apiFetch<{ success: boolean; data: SemenSelfSampleRow[] }>(
-    `/reports/passbook?mode=samples&patId=${patId}&satId=${satId}`,
+    `/reports/passbook?mode=samples&patId=${patId}&satId=${satId}&scope=${scope}`,
     {},
     token
   );

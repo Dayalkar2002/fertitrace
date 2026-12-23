@@ -38,10 +38,66 @@ function normalizeCycleType(raw: string): string {
   return t;
 }
 
+const MONTH_ABBR: Record<string, number> = {
+  jan: 0,
+  feb: 1,
+  mar: 2,
+  apr: 3,
+  may: 4,
+  jun: 5,
+  jul: 6,
+  aug: 7,
+  sep: 8,
+  oct: 9,
+  nov: 10,
+  dec: 11,
+};
+
+function makeValidSqlDate(year: number, monthIndex: number, day: number): Date | null {
+  if (year < 1753 || year > 9999 || monthIndex < 0 || monthIndex > 11 || day < 1 || day > 31) {
+    return null;
+  }
+  const dt = new Date(Date.UTC(year, monthIndex, day));
+  if (
+    dt.getUTCFullYear() !== year ||
+    dt.getUTCMonth() !== monthIndex ||
+    dt.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return dt;
+}
+
 function toSqlDateInput(dateStr: string | undefined, fallback: Date): Date {
-  if (!dateStr) return fallback;
-  const parsed = new Date(dateStr);
-  return Number.isNaN(parsed.getTime()) ? fallback : parsed;
+  const raw = (dateStr || '').trim();
+  if (!raw) return fallback;
+
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(raw);
+  if (iso) {
+    const dt = makeValidSqlDate(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]));
+    if (dt) return dt;
+  }
+
+  const dMmmY = /^(\d{1,2})[\/\- ]+([A-Za-z]{3,})[\/\- ]+(\d{4})/.exec(raw);
+  if (dMmmY) {
+    const mIdx = MONTH_ABBR[dMmmY[2].slice(0, 3).toLowerCase()];
+    if (mIdx !== undefined) {
+      const dt = makeValidSqlDate(Number(dMmmY[3]), mIdx, Number(dMmmY[1]));
+      if (dt) return dt;
+    }
+  }
+
+  const dmy = /^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/.exec(raw);
+  if (dmy) {
+    const dt = makeValidSqlDate(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1]));
+    if (dt) return dt;
+  }
+
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return fallback;
+  const yr = parsed.getUTCFullYear();
+  if (yr < 1753 || yr > 9999) return fallback;
+  return parsed;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -76,9 +132,18 @@ export async function getQrPatientOptions(patId = 0, satId = 0): Promise<QrPatie
 /* 2. Passbooks (rptSemonSelf, rptSemonDonor, rptEmbroys)                     */
 /* -------------------------------------------------------------------------- */
 
-export async function listSemenSelfSamples(patId = 0, satId = 0): Promise<SemenSelfSampleRow[]> {
+export async function listSemenSelfSamples(
+  patId = 0,
+  satId = 0,
+  scope: 'self' | 'all' = 'self'
+): Promise<SemenSelfSampleRow[]> {
+  const effectivePatId = scope === 'all' ? 0 : patId > 0 ? patId : 0;
+  if (scope === 'self' && effectivePatId <= 0) {
+    return [];
+  }
+
   if (!isDbConfigured()) {
-    return [
+    const demoRows: SemenSelfSampleRow[] = [
       {
         patId: 561,
         patName: 'Farah Mohammed Khan',
@@ -112,6 +177,7 @@ export async function listSemenSelfSamples(patId = 0, satId = 0): Promise<SemenS
         status: 'Thawed',
       },
     ];
+    return scope === 'all' ? demoRows : demoRows.filter((r) => r.patId === effectivePatId);
   }
 
   const baseQuery = `
@@ -135,18 +201,11 @@ export async function listSemenSelfSamples(patId = 0, satId = 0): Promise<SemenS
     ORDER BY ss.CycSSCreationDate DESC, pm.PatName`;
 
   try {
-    let res = await executeText<Record<string, unknown>>(baseQuery, [
+    const res = await executeText<Record<string, unknown>>(baseQuery, [
       { name: '@SatID', value: satId || 0 },
-      { name: '@PatID', value: patId || 0 },
+      { name: '@PatID', value: effectivePatId },
     ]);
-    let rows = rowsFrom<Record<string, unknown>>(res);
-    if (!rows.length && patId > 0) {
-      res = await executeText<Record<string, unknown>>(baseQuery, [
-        { name: '@SatID', value: satId || 0 },
-        { name: '@PatID', value: 0 },
-      ]);
-      rows = rowsFrom<Record<string, unknown>>(res);
-    }
+    const rows = rowsFrom<Record<string, unknown>>(res);
 
     return rows.map((r) => {
       const discardRaw = rowVal(r, 'DiscardFlag').trim().toLowerCase();

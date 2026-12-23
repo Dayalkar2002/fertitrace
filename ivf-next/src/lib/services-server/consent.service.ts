@@ -1,12 +1,12 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { consentFormsRoot } from '@/lib/consent/xml-helpers';
 import { isDbConfigured } from '@/lib/db/pool';
-import { executeDRL, executeText, buildParams } from '@/lib/db/spExecutor';
+import { executeDRL, executeText } from '@/lib/db/spExecutor';
 import * as patientService from './patient.service';
 import * as masterService from './master.service';
 import { getDemoPatients } from '@/lib/data/demoClinic';
+import { loadSavedCyclesForConsent } from './consent-cycle-loader.service';
 
 export interface ConsentClinicProfile {
   name: string;
@@ -60,7 +60,7 @@ const PRESETS = [
   { id: '7', title: 'Oocyte Donor', art: '12,13', icmr: 'I', pcpndt: 'D' },
   { id: '8', title: 'Donor Oocyte Freezing', art: '6,10', icmr: 'I', pcpndt: 'D' },
   { id: '9', title: 'Oocyte Recipient', art: '6,9,AFFIDAVIT', icmr: 'I', pcpndt: 'D' },
-  { id: '10', title: 'Donor Oocyte Thaw + Donor Sample + ET Recipient', art: '6,8', icmr: 'I', pcpndt: 'D', misc: 'Thaw Sheet' },
+  { id: '10', title: 'Donor Oocyte Thaw + Donor Sample + ET Thaw Embryo Recipient', art: '6,8', icmr: 'I', pcpndt: 'D', misc: 'Thaw Sheet' },
   { id: '11', title: 'Donor Oocyte Thaw + Husband Sample + ET Recipient', art: '6,8', icmr: 'I', pcpndt: 'D', misc: 'Thaw Sheet' },
 ];
 
@@ -302,18 +302,6 @@ function calcAgeDisplay(rawAge: unknown, dobObj: unknown): string {
   return '';
 }
 
-function formatDateDdMmmYyyy(val: unknown): string {
-  if (!val) return '';
-  const str = String(val).trim();
-  if (!str) return '';
-  const dt = new Date(str);
-  if (!Number.isNaN(dt.getTime()) && dt.getFullYear() > 1900) {
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return `${String(dt.getDate()).padStart(2, '0')}/${months[dt.getMonth()]}/${dt.getFullYear()}`;
-  }
-  return str;
-}
-
 function formatDobDdMmYyyy(val: unknown): string {
   if (!val) return '';
   const dt = new Date(String(val));
@@ -448,26 +436,6 @@ export async function savePatientParentGuardian(patId: number, parentGuardian: s
     // Saved in local override JSON even if SQL role restricts direct UPDATE
   }
   return true;
-}
-
-function inferIvfPresetId(cat: string): string {
-  const c = (cat || '').toLowerCase();
-  if (c.includes('donor') && c.includes('oocyte') && c.includes('thaw') && c.includes('donor')) return '10';
-  if (c.includes('donor') && c.includes('oocyte') && c.includes('thaw')) return '11';
-  if (c.includes('recipient')) return '9';
-  if (c.includes('donor') && c.includes('oocyte') && c.includes('freez')) return '8';
-  if (c.includes('donor') && c.includes('oocyte')) return '7';
-  if (c.includes('oocyte') && c.includes('thaw') && c.includes('donor')) return '6';
-  if (c.includes('oocyte') && c.includes('thaw')) return '5';
-  if (c.includes('oocyte') && c.includes('freez')) return '4';
-  if (c.includes('fet') || (c.includes('frozen') && c.includes('embryo'))) return '3';
-  if (c.includes('freeze all')) return '2';
-  return '1';
-}
-
-function addIfExists(list: string[], relPath: string) {
-  const full = path.join(consentFormsRoot(), relPath.replace(/\//g, path.sep));
-  if (fs.existsSync(full) && !list.includes(relPath)) list.push(relPath);
 }
 
 export async function searchConsentPatients({
@@ -636,79 +604,9 @@ export async function getPatientConsentContext({ patId, satId }: { patId: number
 
   const resolvedSatId = Number(identity.satelliteId || fallbackPatient?.satelliteId || satId || 1);
 
-  const savedCycles: ConsentSavedCycle[] = [];
-  const cycles: Array<{ cycleId: string; id: string; date: unknown; type: string }> = [];
-
-  if (isDbConfigured()) {
-    try {
-      const result = await executeDRL<Record<string, unknown>>(
-        'spCycOutComeExtDRL',
-        buildParams('@PatID,@SatID,@QueryIndex,@UserId', [Number(patId), resolvedSatId, 1, 0])
-      );
-      const ivfRows = [...(result.recordset || [])].sort((a, b) => {
-        const da = new Date(String(a.CycODate ?? a.CycODateOfCreation ?? 0)).getTime() || 0;
-        const db = new Date(String(b.CycODate ?? b.CycODateOfCreation ?? 0)).getTime() || 0;
-        if (db !== da) return db - da;
-        return Number(b.CycOID ?? 0) - Number(a.CycOID ?? 0);
-      });
-
-      for (const row of ivfRows.slice(0, 20)) {
-        const cid = String(row.CycID ?? row.CycleID ?? '').trim();
-        if (!cid) continue;
-        const dateVal = row.CycODate ?? row.CycODateOfCreation ?? row.CycDateOfCreation ?? row.CycDate ?? null;
-        const cat = String(row.CycOType ?? row.CycType ?? row.CycleType ?? 'IVF Cycle').trim() || 'IVF Cycle';
-        const dtStr = formatDateDdMmmYyyy(dateVal);
-        cycles.push({ cycleId: cid, id: cid, date: dateVal, type: cat });
-
-        const extra: string[] = [];
-        addIfExists(extra, 'IVF/H. Miscellaneous/1.Monitoring Chart Beige.docx');
-        if (cat.toLowerCase().includes('fet') || cat.toLowerCase().includes('frozen')) {
-          addIfExists(extra, 'IVF/H. Miscellaneous/8.1st Thaw Details of Frozen Embryos Light Violet.docx');
-        }
-        savedCycles.push({
-          module: 'IVF',
-          cycleId: cid,
-          cycleDate: dtStr,
-          categoryDisplay: cat,
-          displayText: `[IVF] ${cid}${dtStr ? ` - ${dtStr}` : ''} (${cat})`,
-          presetId: inferIvfPresetId(cat),
-          extraFormPaths: extra,
-        });
-      }
-    } catch {
-      // keep empty
-    }
-
-    try {
-      const iuiRes = await executeDRL<Record<string, unknown>>(
-        'spIUIOutComeExtDRL',
-        buildParams('@PatID,@SatID,@QueryIndex,@UserId', [Number(patId), resolvedSatId, 1, 0])
-      );
-      for (const row of (iuiRes.recordset || []).slice(0, 20)) {
-        const iid = String(row.IUIID ?? '').trim();
-        if (!iid) continue;
-        const ind = String(row.Indication ?? 'IUI').trim();
-        const dtStr = formatDateDdMmmYyyy(row.IUIODateOfCreation ?? row.IUIODate);
-        const isDonor = ind.toLowerCase().includes('donor');
-        const extra: string[] = [];
-        addIfExists(
-          extra,
-          isDonor ? 'IUI/IUI FORMS/ART ACT 2022 FORM 8 D IUI.docx' : 'IUI/IUI FORMS/ART ACT 2022 FORM 7 SELF IUI.docx'
-        );
-        savedCycles.push({
-          module: 'IUI',
-          cycleId: iid,
-          cycleDate: dtStr,
-          categoryDisplay: ind,
-          displayText: `[IUI] ${iid}${dtStr ? ` - ${dtStr}` : ''} (${ind})`,
-          presetId: '',
-          extraFormPaths: extra,
-        });
-      }
-    } catch {
-      // keep empty
-    }
-  }
+  const { savedCycles, cycles } = isDbConfigured()
+    ? await loadSavedCyclesForConsent({ patId: Number(patId), satId: resolvedSatId })
+    : { savedCycles: [] as ConsentSavedCycle[], cycles: [] as Array<{ cycleId: string; id: string; date: unknown; type: string }> };
 
   const clinic = clinicProfile();
 
@@ -735,7 +633,12 @@ export async function getPatientConsentContext({ patId, satId }: { patId: number
       partnerAge: identity.partnerAge,
       partnerDob: identity.partnerDob,
       maritalStatus: identity.maritalStatus,
-      doctor: clinic.doctorConsentForms || identity.doctorName || clinic.consultant1,
+      doctor:
+        clinic.doctorConsentForms ||
+        identity.doctorName ||
+        identity.referredBy ||
+        clinic.consultant1 ||
+        clinic.consultant2,
     },
     cycles,
     savedCycles,

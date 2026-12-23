@@ -633,9 +633,10 @@ async function enrichAspiratedTotal(sections: ReportSection[], cycId: string): P
   const ret = await tryText(
     `SELECT TOP 1 ISNULL(TotalEggCount,0) AS TotalEggCount,
             ISNULL(CycRFDLOvary,0)+ISNULL(CycRFDROvary,0) AS OvaryTotal,
-            ISNULL(CycRIVF,0)+ISNULL(CycRICSI,0) AS SplitTotal
+            ISNULL(CycRIVF,0)+ISNULL(CycRICSI,0)+ISNULL(CycRGift,0)+ISNULL(CycRZift,0)+ISNULL(CycRDamaged,0) AS SplitTotal
      FROM CycRetrieval
-     WHERE PatID = @PatID AND LTRIM(RTRIM(CycID)) = LTRIM(RTRIM(@CycID))`,
+     WHERE PatID = @PatID AND LTRIM(RTRIM(CycID)) = LTRIM(RTRIM(@CycID))
+     ORDER BY CASE WHEN ISNULL(CycRUToRcpt,0)=0 THEN 0 ELSE 1 END, CycRID DESC`,
     [{ name: '@PatID', value: patId }, { name: '@CycID', value: cycId }]
   );
   let total = 0;
@@ -1173,19 +1174,36 @@ async function applyDonorOrRecipientGametes(sections: ReportSection[], patId: nu
   if (kind === 'OD') {
     const ret = await tryText(
       `SELECT CycRUSelf, CycRUToRcpt, ISNULL(TotalEggCount,0) AS TotalEggCount,
-              ISNULL(CycRFDLOvary,0) AS LOvary, ISNULL(CycRFDROvary,0) AS ROvary
+              ISNULL(CycRFDLOvary,0) AS LOvary, ISNULL(CycRFDROvary,0) AS ROvary,
+              ISNULL(CycRIVF,0) AS CycRIVF, ISNULL(CycRICSI,0) AS CycRICSI,
+              ISNULL(CycRGift,0) AS CycRGift, ISNULL(CycRZift,0) AS CycRZift,
+              ISNULL(CycRDamaged,0) AS CycRDamaged,
+              ISNULL(DonorFreezeMII,0) AS DonorFreezeMII,
+              ISNULL(DonorFreezeMI,0) AS DonorFreezeMI,
+              ISNULL(DonorFreezeGV,0) AS DonorFreezeGV
        FROM CycRetrieval
        WHERE PatID = @PatID AND LTRIM(RTRIM(CycID)) = LTRIM(RTRIM(@CycID))`,
       [{ name: '@PatID', value: patId }, { name: '@CycID', value: cycId }]
     );
     let aspirated = 0;
+    let fresh = 0;
+    let freeze = 0;
     for (const r of ret) {
-      const selfUse = isTrue(r.CycRUSelf);
       const toRecipient = isTrue(r.CycRUToRcpt);
       const total = countOf(r.TotalEggCount) || countOf(r.LOvary) + countOf(r.ROvary);
-      if (selfUse && !toRecipient) aspirated += total;
+      const frz = countOf(r.DonorFreezeMII) + countOf(r.DonorFreezeMI) + countOf(r.DonorFreezeGV);
+      if (!toRecipient) aspirated += total;
+      if (toRecipient) {
+        fresh += countOf(r.CycRIVF) + countOf(r.CycRICSI) + countOf(r.CycRGift) + countOf(r.CycRZift) + countOf(r.CycRDamaged);
+        freeze += frz;
+      }
     }
-    for (const r of summary.rows) r.AspTotal = String(aspirated);
+    if (aspirated <= 0 && (fresh > 0 || freeze > 0)) aspirated = fresh + freeze;
+    for (const r of summary.rows) {
+      r.AspTotal = String(aspirated);
+      r.FreshAllotted = String(fresh);
+      r.OocytesFrozen = String(freeze);
+    }
     return;
   }
 
@@ -1502,6 +1520,15 @@ async function fillFrozenOocyteSections(summaryRows: ReportRow[], patId: number,
         donMI = countOf(donRet[0].MI);
         donGV = countOf(donRet[0].GV);
         donTotal = donMII + donMI + donGV;
+        if (donFresh <= 0) {
+          const donAllFresh = await tryText(
+            `SELECT SUM(ISNULL(CycRIVF,0)+ISNULL(CycRICSI,0)+ISNULL(CycRGift,0)+ISNULL(CycRZift,0)+ISNULL(CycRDamaged,0)) AS FreshAll
+             FROM CycRetrieval
+             WHERE LTRIM(RTRIM(CycID))=LTRIM(RTRIM(@DonorCyc)) AND ISNULL(CycRUToRcpt,0)=1`,
+            [{ name: '@DonorCyc', value: linkedDonorCyc }]
+          );
+          if (donAllFresh[0]) donFresh = countOf(donAllFresh[0].FreshAll);
+        }
       }
     }
 
@@ -1574,12 +1601,34 @@ async function fillFrozenOocyteSections(summaryRows: ReportRow[], patId: number,
     if (byDiff > 0 && (showFrozen <= 0 || showFrozen === showAsp)) showFrozen = byDiff;
   }
 
+  let freshMii = 0;
+  let freshMi = 0;
+  let freshGv = 0;
+  if (showFresh > 0 && resolvedPatId > 0) {
+    const fMat = await tryText(
+      `SELECT
+          ISNULL((SELECT TOP 1 ISNULL(ICSIOIMetaII,0) FROM ICSI WHERE PatID=@PatID AND LTRIM(RTRIM(CycID))=LTRIM(RTRIM(@CycID))),0)
+          + ISNULL((SELECT TOP 1 ISNULL(IVFOIMetaII,0) FROM IVF WHERE PatID=@PatID AND LTRIM(RTRIM(CycID))=LTRIM(RTRIM(@CycID))),0) AS MII,
+          ISNULL((SELECT TOP 1 ISNULL(ICSIOIMetaI,0) FROM ICSI WHERE PatID=@PatID AND LTRIM(RTRIM(CycID))=LTRIM(RTRIM(@CycID))),0)
+          + ISNULL((SELECT TOP 1 ISNULL(IVFOIMetaI,0) FROM IVF WHERE PatID=@PatID AND LTRIM(RTRIM(CycID))=LTRIM(RTRIM(@CycID))),0) AS MI,
+          ISNULL((SELECT TOP 1 ISNULL(ICSIOIGV,0) FROM ICSI WHERE PatID=@PatID AND LTRIM(RTRIM(CycID))=LTRIM(RTRIM(@CycID))),0)
+          + ISNULL((SELECT TOP 1 ISNULL(IVFOIGV,0) FROM IVF WHERE PatID=@PatID AND LTRIM(RTRIM(CycID))=LTRIM(RTRIM(@CycID))),0) AS GV`,
+      [{ name: '@PatID', value: resolvedPatId }, { name: '@CycID', value: resolvedCycId }]
+    );
+    if (fMat[0]) {
+      freshMii = countOf(fMat[0].MII);
+      freshMi = countOf(fMat[0].MI);
+      freshGv = countOf(fMat[0].GV);
+    }
+  }
+  const hasFreshBreakup = freshMii + freshMi + freshGv > 0;
+
   gameteDist.push(
     { Stage: 'Oocytes Aspirated', TotalCount: String(showAsp) },
     { Stage: 'Fresh Oocytes Allotted', TotalCount: String(showFresh) },
-    { Stage: '    Metaphase II', TotalCount: donorScope ? '0' : '-' },
-    { Stage: '    Metaphase I', TotalCount: donorScope ? '0' : '-' },
-    { Stage: '    Germinal Vesicle', TotalCount: donorScope ? '0' : '-' },
+    { Stage: '    Metaphase II', TotalCount: hasFreshBreakup ? String(freshMii) : donorScope ? '0' : '-' },
+    { Stage: '    Metaphase I', TotalCount: hasFreshBreakup ? String(freshMi) : donorScope ? '0' : '-' },
+    { Stage: '    Germinal Vesicle', TotalCount: hasFreshBreakup ? String(freshGv) : donorScope ? '0' : '-' },
     { Stage: 'Total Oocytes Frozen', TotalCount: String(showFrozen) },
     { Stage: '    Metaphase II', TotalCount: String(showMii) },
     { Stage: '    Metaphase I', TotalCount: String(showMi) },
@@ -1699,6 +1748,15 @@ async function enrichArtCycleHormones(sections: ReportSection[], cycId: string) 
       dbValue: 'CycMCRDFE2',
       dbThird: 'CycMCRDFProg',
     },
+    {
+      label: 'Conversion',
+      colors: ['Violet', '#ce93d8'],
+      dateCol: 'ConversionDate',
+      valueCol: 'ConversionE2',
+      thirdCol: 'ConversionProg',
+      dbValue: 'CycMCRDFE2',
+      dbThird: 'CycMCRDFProg',
+    },
   ];
 
   for (const band of bands) {
@@ -1739,8 +1797,79 @@ async function enrichArtCycleHormones(sections: ReportSection[], cycId: string) 
     }
   }
 
+  if (!row.ConversionDate && row.Greendate) {
+    row.ConversionDate = row.Greendate;
+    row.ConversionE2 = row.GreenE2;
+    row.ConversionProg = row.GreenProlactin;
+  }
+
+  if (!parseSummaryDate(row.ETDate)) {
+    const etGrid = await tryText(
+      `SELECT MAX(ETEDDateOfCreation) AS ETDate
+       FROM ETEmbryoDetailsGrid
+       WHERE PatID = @PatID AND LTRIM(RTRIM(CycID)) = LTRIM(RTRIM(@CycID)) AND ISNULL(ETEDAction, 0) = 1`,
+      [{ name: '@PatID', value: patId }, { name: '@CycID', value: cycId }]
+    );
+    if (etGrid[0]?.ETDate) row.ETDate = etGrid[0].ETDate;
+  }
+  if (!parseSummaryDate(row.BTDate)) {
+    const btGrid = await tryText(
+      `SELECT MAX(BTBDDateOfCreation) AS BTDate
+       FROM BTBlastocystDetailsGrid
+       WHERE PatID = @PatID AND LTRIM(RTRIM(CycID)) = LTRIM(RTRIM(@CycID)) AND ISNULL(BTBDAction, 0) = 1`,
+      [{ name: '@PatID', value: patId }, { name: '@CycID', value: cycId }]
+    );
+    if (btGrid[0]?.BTDate) row.BTDate = btGrid[0].BTDate;
+  }
+
+  await enrichOpuDayProg(row, patId, cycId);
+  row.ETProg = null;
+  row.BTProg = null;
   await enrichTransferDayProg(row, patId, cycId, 'ETDate', 'ETProg');
   await enrichTransferDayProg(row, patId, cycId, 'BTDate', 'BTProg');
+}
+
+async function enrichOpuDayProg(row: ReportRow, patId: number, cycId: string) {
+  row.OPUDate = null;
+  row.OPUE2 = null;
+  row.OPUProg = null;
+  const opuDoneOn = parseSummaryDate(row.OPUDoneOn);
+  try {
+    const params: Array<{ name: string; value: unknown }> = [
+      { name: '@PatID', value: patId },
+      { name: '@CycID', value: cycId },
+    ];
+    let sql: string;
+    if (opuDoneOn) {
+      params.push({ name: '@OpuDate', value: opuDoneOn });
+      sql = `SELECT TOP 1 CycMCRDDate, CycMCRDFE2, CycMCRDFProg
+             FROM CycMonitoringChartRemDay
+             WHERE PatID = @PatID AND LTRIM(RTRIM(CycID)) = LTRIM(RTRIM(@CycID))
+               AND (CycMCRDOvum = 1 OR CycMCRDColor IN ('Red', '#ef5350') OR CAST(CycMCRDDate AS DATE) = CAST(@OpuDate AS DATE))
+             ORDER BY CASE WHEN ISNULL(CycMCRDFProg, 0) <> 0 THEN 0 ELSE 1 END,
+                      CASE WHEN CAST(CycMCRDDate AS DATE) = CAST(@OpuDate AS DATE) THEN 0 ELSE 1 END,
+                      CycMCRDDate DESC`;
+    } else {
+      sql = `SELECT TOP 1 CycMCRDDate, CycMCRDFE2, CycMCRDFProg
+             FROM CycMonitoringChartRemDay
+             WHERE PatID = @PatID AND LTRIM(RTRIM(CycID)) = LTRIM(RTRIM(@CycID))
+               AND (CycMCRDOvum = 1 OR CycMCRDColor IN ('Red', '#ef5350'))
+             ORDER BY CASE WHEN ISNULL(CycMCRDFProg, 0) <> 0 THEN 0 ELSE 1 END,
+                      CycMCRDDate DESC`;
+    }
+    const found = await executeText<ReportRow>(sql, params);
+    const src = found.recordset?.[0];
+    if (src) {
+      if (opuDoneOn) row.OPUDate = opuDoneOn;
+      else if (src.CycMCRDDate != null) row.OPUDate = src.CycMCRDDate;
+      if (!isMissingHormone(src.CycMCRDFE2)) row.OPUE2 = src.CycMCRDFE2;
+      if (!isMissingHormone(src.CycMCRDFProg)) row.OPUProg = src.CycMCRDFProg;
+    } else if (opuDoneOn) {
+      row.OPUDate = opuDoneOn;
+    }
+  } catch {
+    if (opuDoneOn) row.OPUDate = opuDoneOn;
+  }
 }
 
 async function enrichTransferDayProg(

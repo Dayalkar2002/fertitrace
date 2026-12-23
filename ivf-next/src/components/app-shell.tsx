@@ -548,13 +548,13 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
           {/* Top Navbar */}
           <header className="sticky top-0 z-20 border-b border-slate-200 bg-white shadow-sm print:hidden">
-            <div className="flex items-center justify-between px-3 py-2 sm:px-4 sm:py-2.5 md:px-5">
+            <div className="flex items-center justify-between gap-2 px-3 py-2 sm:px-4 sm:py-2.5 md:px-5">
               {/* Left Side: Logo & Menu Toggle */}
               <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3 md:gap-4">
                 <button
                   type="button"
                   onClick={() => dispatch(toggleSidebar())}
-                  className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 transition active:scale-95"
+                  className="shrink-0 rounded-lg p-2 text-slate-600 hover:bg-slate-100 transition active:scale-95"
                   aria-label="Toggle sidebar"
                 >
                   <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -579,7 +579,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 )}
 
                 {/* Logo Brand */}
-                <Link href="/dashboard" className="flex items-center gap-2">
+                <Link href="/dashboard" className="flex shrink-0 items-center gap-2">
                   <SmartLogo className="h-8 w-8 sm:h-9 sm:w-9 shrink-0" />
                   <div>
                     <div className="flex items-center gap-1">
@@ -600,7 +600,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               </div>
 
               {/* Right Side Tools & User Profile */}
-              <div className="flex items-center gap-2 sm:gap-3">
+              <div className="flex shrink-0 items-center gap-2 sm:gap-3">
                 <button
                   type="button"
                   onClick={() => dispatch(setShowPatientModal(true))}
@@ -608,7 +608,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   title={selectedPatient ? `Active Patient: ${selectedPatient.name}` : 'Select Patient'}
                 >
                   <span className="text-xs">👤</span>
-                  <span className="hidden sm:inline">
+                  <span className="hidden sm:inline max-w-[160px] xl:max-w-[190px] truncate">
                     {selectedPatient ? selectedPatient.name : 'Select Patient'}
                   </span>
                   <span className="sm:hidden text-[10px] font-bold max-w-[80px] truncate">

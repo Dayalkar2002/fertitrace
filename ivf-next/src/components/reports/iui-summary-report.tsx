@@ -43,6 +43,21 @@ function reportVariant(indication: string): ReportVariant {
   return 'IUI';
 }
 
+function buildIuiMainTitle(indication: string, spermName: string, isDouble: boolean): string {
+  const text = (indication || '').trim();
+  const sperm = (spermName || '').trim();
+  const isThaw = /thaw/i.test(text);
+  const dbl = isDouble || /double/i.test(text);
+  const isDonor = /donor/i.test(text) || /donor/i.test(sperm);
+  const isHusband = /husband/i.test(text) || (!isDonor && (/husband/i.test(sperm) || /self/i.test(sperm)));
+  const tags: string[] = [];
+  if (isThaw) tags.push('THAW');
+  tags.push(dbl ? 'DOUBLE' : 'SINGLE');
+  if (isDonor) tags.push('DONOR');
+  else if (isHusband) tags.push('HUSBAND');
+  return `INTRAUTERINE INSEMINATION (IUI) - ${tags.join(' ')}`;
+}
+
 function n(row: ReportRow | undefined, ...keys: string[]): number | null {
   return toNumber(val(row, ...keys));
 }
@@ -889,14 +904,8 @@ function IuiPage({
   const isThaw = summary.indication.toUpperCase().includes('THAW');
   const isDouble = pageCount > 1;
   const doubleLabel = pageNo === 1 ? 'IUI-A / 1st' : 'IUI-B / 2nd';
-
-  const headerTitle = isDouble
-    ? isThaw
-      ? 'INTRAUTERINE INSEMINATION (IUI) - THAW DOUBLE IUI'
-      : 'INTRAUTERINE INSEMINATION (IUI) - DOUBLE IUI'
-    : isThaw
-      ? 'INTRAUTERINE INSEMINATION (IUI) - THAW'
-      : 'INTRAUTERINE INSEMINATION (IUI)';
+  const spermName = val(analysis, 'SpermName');
+  const headerTitle = buildIuiMainTitle(summary.indication, spermName, isDouble);
 
   const headerSubtitle = isDouble
     ? `${isThaw ? 'THAW SPERM PREPARATION REPORT' : 'SPERM PREPARATION REPORT'} (${doubleLabel})`

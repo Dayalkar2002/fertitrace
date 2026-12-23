@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { type ReactNode, useMemo, useState } from 'react';
-import { useParams, usePathname } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import { ModuleRunner } from '@/components/module-runner';
 import { ArtCycleReport } from '@/components/reports/art-cycle-report';
 import { IuiSummaryReport } from '@/components/reports/iui-summary-report';
@@ -21,15 +21,6 @@ import {
 } from '@/components/reports/statistics-pictures-reports';
 import { REPORT_MENU_GROUPS } from '@/lib/nav-config';
 import { getModuleDefinition, titleFromSlug } from '@/lib/module-registry';
-
-const QUICK_REPORT_TABS = [
-  { label: 'ART Cycle', route: '/reports/art-cycle' },
-  { label: 'IUI', route: '/reports/andrology/iui' },
-  { label: 'Valid Till', route: '/reports/andrology/semen-valid-till' },
-  { label: 'Statistics', route: '/reports/statistics/fresh-cycles' },
-  { label: 'Pictures', route: '/reports/pictures' },
-  { label: 'Reports Hub', route: '/reports' },
-];
 
 const REPORT_DESCRIPTIONS: Record<string, string> = {
   '/reports/art-cycle': 'OP+ET, FET, THO, ER, OD & OR cycle clinical summaries',
@@ -108,20 +99,7 @@ function ReportCategoryIcon({ group }: { group: string }) {
   );
 }
 
-function isReportTabActive(pathname: string, route: string) {
-  if (pathname === route) return true;
-  if (route === '/reports/andrology/iui' && (pathname === '/reports/iui' || pathname.startsWith('/reports/andrology/iui'))) {
-    return true;
-  }
-  if (route === '/reports/statistics/fresh-cycles' && pathname.startsWith('/reports/statistics/')) {
-    return true;
-  }
-  if (route === '/reports') return pathname === '/reports';
-  return pathname.startsWith(`${route}/`);
-}
-
 function ReportScreenHeader({ title }: { title: string }) {
-  const pathname = usePathname();
   return (
     <div className="print:hidden mb-3 flex flex-wrap items-center justify-between gap-2">
       <div className="flex items-center gap-2.5">
@@ -136,24 +114,6 @@ function ReportScreenHeader({ title }: { title: string }) {
             Clinical Lab Reports
           </span>
         </div>
-      </div>
-      <div className="inline-flex flex-wrap rounded-xl border border-slate-200/90 bg-slate-100/80 p-1 shadow-xs">
-        {QUICK_REPORT_TABS.map((tab) => {
-          const active = isReportTabActive(pathname, tab.route);
-          return (
-            <Link
-              key={tab.route}
-              href={tab.route}
-              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                active
-                  ? 'bg-[#6345A6] text-white shadow-sm'
-                  : 'text-slate-600 hover:bg-white/70 hover:text-slate-900'
-              }`}
-            >
-              {tab.label}
-            </Link>
-          );
-        })}
       </div>
     </div>
   );
