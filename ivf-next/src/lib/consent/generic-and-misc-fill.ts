@@ -1,5 +1,5 @@
-import path from 'path';
 import type { ConsentClinicProfile } from '@/lib/services-server/consent.service';
+import { applySmartMiscFormsFill } from './misc-forms-fill';
 import {
   buildClinicNameAddress,
   buildCoupleSignatureLine,
@@ -276,101 +276,11 @@ export function fillParagraphsAfterLabels(
   return out;
 }
 
-function replaceUnderscoreSlot(text: string, labelPattern: RegExp, value: string, trailing = ''): string {
-  if (!value || !value.trim()) return text;
-  return text.replace(
-    new RegExp(`(${labelPattern.source})\\s*[_.\\u2026]{2,}`, 'gi'),
-    `$1 ${value.trim()}${trailing}`
-  );
-}
-
 export function applyMiscFormsFill(
   xml: string,
   fields: ConsentFillFields,
   clinic: ConsentClinicProfile,
   sourcePath: string
 ): string {
-  if (!xml) return xml;
-  const fileName = path.basename(sourcePath, path.extname(sourcePath)).toUpperCase();
-  const wife = (fields.patientName || '').trim();
-  const husband = (fields.partnerName || '').trim();
-  const uhid = (fields.uhid || '').trim();
-  const cycleNo = (fields.cycleNo || '').trim();
-  const dob = compactDob(fields.dob);
-  const addr = normalizeAddress(fields.address);
-  const mob = (fields.mobile || '').trim();
-  const email = (fields.email || '').trim();
-  const diag = (fields.diagnosis || '').trim();
-  const docTitle = resolveDoctorWithTitle(fields, clinic);
-  const docNoTitle = resolveDoctorWithoutTitle(fields, clinic);
-  const consultant = (fields.referredBy || clinic.consultant1 || '').trim();
-  const clinicStr = buildClinicNameAddress(clinic);
-  const date = formatConsentDate(fields.consentDate);
-  const ageNum = (fields.age || '').replace(/[^\d]/g, '');
-
-  const isHeaderSheet =
-    /MONITORING|FOLLICLE|ART LAB|EMBRYO TRANSFER|THAW|OOCYTE FREEZING|HISTORY SHEET|TEST REQUISITION/i.test(fileName) ||
-    /Smart ID:|Name of Patient:/i.test(xml);
-
-  return xml.replace(/<w:p\b[^>]*(?<!\/)>[\s\S]*?<\/w:p>/g, (para) => {
-    const plain = paragraphPlainText(para);
-    if (!plain) return para;
-    let filled = plain;
-
-    if (isHeaderSheet) {
-      if (/Smart ID:/i.test(filled)) {
-        filled = replaceUnderscoreSlot(filled, /Smart ID:/i, uhid, '  ');
-        filled = replaceUnderscoreSlot(filled, /Cycle ID:/i, cycleNo, '  ');
-        if (fields.category) filled = replaceUnderscoreSlot(filled, /Category:/i, fields.category, '');
-      }
-      if (/Name\s+of\s+Pat\s*ient:/i.test(filled)) {
-        if (wife) filled = filled.replace(/Name\s+of\s+Pat\s*ient:\s*_{2,}/gi, `Name of Patient: ${wife}  `);
-        filled = replaceUnderscoreSlot(filled, /Husband Name:/i, husband, '  ');
-      }
-      if (/Patient DOB:/i.test(filled)) {
-        filled = replaceUnderscoreSlot(filled, /Patient DOB:/i, dob, '  ');
-        let ageCount = 0;
-        filled = filled.replace(/Age:\s*[._\u2026]{2,}/gi, (match) => {
-          ageCount += 1;
-          if (ageCount === 1) return fields.age ? `Age: ${fields.age.trim()}  ` : match;
-          return fields.partnerAge ? `Age: ${fields.partnerAge.trim()}` : match;
-        });
-        filled = replaceUnderscoreSlot(filled, /Husband DOB:/i, compactDob(fields.partnerDob || ''), '  ');
-      }
-      if (addr && /^\s*Address:\s*_{2,}/i.test(filled)) {
-        filled = filled.replace(/Address:\s*_{2,}/gi, `Address: ${addr}`);
-      }
-      if (/Pin Code:|Mobile:/i.test(filled)) {
-        filled = replaceUnderscoreSlot(filled, /Mobile:/i, mob, '');
-      }
-      if (/Email id:/i.test(filled) && /Referring Consultant:/i.test(filled)) {
-        filled = `Email id: ${email}        Referring Consultant: ${consultant}`;
-      }
-      if (/DIAGNOSIS:/i.test(filled) && /MONITORING CHART DATE:/i.test(filled)) {
-        filled = replaceUnderscoreSlot(filled, /DIAGNOSIS:/i, diag, '    ');
-        filled = replaceUnderscoreSlot(filled, /MONITORING CHART DATE:/i, date, '');
-      }
-    }
-
-    // Generic Patient Informed Consent / PCPNDT Form E, F, G / ICMR M1..V / Grievance forms
-    if (wife && paragraphIsLabelOnly(filled, 'Name of the Patient:')) filled = `Name of the Patient: ${wife}`;
-    else if (wife && paragraphIsLabelOnly(filled, "Patient's Name:")) filled = `Patient's Name: ${wife}`;
-    else if (husband && paragraphIsLabelOnly(filled, "Husband's Name:")) filled = `Husband's Name: ${husband}`;
-    else if (ageNum && paragraphIsLabelOnly(filled, 'Age:')) filled = `Age: ${ageNum} Years`;
-    else if (mob && paragraphIsLabelOnly(filled, 'Mobile No.:')) filled = `Mobile No.: ${mob}`;
-    else if (addr && paragraphIsLabelOnly(filled, 'Address:')) filled = `Address: ${addr}`;
-    else if (clinicStr && paragraphIsLabelOnly(filled, 'Name and address of Clinic:')) filled = `Name and address of Clinic: ${clinicStr}`;
-    else if (docTitle && paragraphIsLabelOnly(filled, 'Name of Doctor:')) filled = `Name of Doctor: ${docTitle}`;
-    else if (docNoTitle && /explained to me by Dr\.?[\s._]{2,}/i.test(filled)) {
-      filled = filled.replace(/explained to me by Dr\.?[\s._]{2,}/gi, `explained to me by Dr. ${docNoTitle} `);
-    }
-
-    // Fill inline underscores in Misc sentences
-    if (clinic.artRegNo && /Reg\.?\s*No\.?/i.test(filled) && /^[Reg.\sNo:._-]+$/i.test(filled)) {
-      filled = `Reg. No. ${clinic.artRegNo}`;
-    }
-
-    if (filled === plain) return para;
-    return rebuildWholeParagraph(para, escapeXml(filled.replace(/\s{2,}/g, ' ').trim()));
-  });
+  return applySmartMiscFormsFill(xml, fields, clinic, sourcePath);
 }

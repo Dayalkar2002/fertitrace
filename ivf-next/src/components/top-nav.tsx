@@ -107,7 +107,7 @@ export function TopNav() {
       {TOP_NAV_MENUS.map((menu) => {
         const currentChild = activeChildLabel(menu);
         return (
-        <div key={menu.label} className="relative">
+        <div key={menu.label} className={`relative ${currentChild ? 'min-w-0 shrink' : 'shrink-0'}`}>
           {menu.route && !hasDropdown(menu) ? (
             <Link
               href={menu.route}
@@ -124,20 +124,23 @@ export function TopNav() {
               <button
                 type="button"
                 onClick={() => setOpenMenu(openMenu === menu.label ? null : menu.label)}
-                className={`whitespace-nowrap inline-flex items-center gap-1 rounded-xl px-2.5 py-2 text-xs font-bold transition-all ${
+                className={`max-w-full min-w-0 whitespace-nowrap inline-flex items-center gap-1 rounded-xl px-2.5 py-2 text-xs font-bold transition-all ${
                   openMenu === menu.label || isActive(menu)
                     ? 'bg-purple-100 text-[#6345A6] shadow-2xs font-extrabold'
                     : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                 }`}
               >
-                <span>{menu.label}</span>
+                <span className="shrink-0">{menu.label}</span>
                 {currentChild && (
-                  <span className="rounded-md bg-[#6345A6] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-white">
+                  <span
+                    title={currentChild}
+                    className="hidden xl:inline-block min-w-0 max-w-[130px] 2xl:max-w-[190px] truncate rounded-md bg-[#6345A6] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-white align-middle"
+                  >
                     {currentChild}
                   </span>
                 )}
                 <span
-                  className={`text-[10px] transition-transform duration-200 ${
+                  className={`shrink-0 text-[10px] transition-transform duration-200 ${
                     openMenu === menu.label ? 'rotate-180 text-[#6345A6]' : 'opacity-60'
                   }`}
                 >

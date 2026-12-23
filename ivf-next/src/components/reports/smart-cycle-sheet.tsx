@@ -441,12 +441,26 @@ function OocyteFreezeBlock({
             </tr>
           </thead>
           <tbody>
-            {gameteRows.map((item, idx) => (
-              <tr key={`${item.label}-${idx}`}>
-                <td style={{ textAlign: 'left', fontWeight: 700, whiteSpace: 'pre' }}>{item.label}</td>
-                <td>{item.value}</td>
-              </tr>
-            ))}
+            {gameteRows.map((item, idx) => {
+              const isSub = item.label.startsWith('    ') || item.label.startsWith('\t');
+              return (
+                <tr key={`${item.label}-${idx}`}>
+                  <td
+                    style={{
+                      textAlign: 'left',
+                      paddingLeft: isSub ? 22 : undefined,
+                      fontWeight: isSub ? 500 : 700,
+                      color: isSub ? '#475569' : undefined,
+                    }}
+                  >
+                    {item.label.trim()}
+                  </td>
+                  <td style={{ fontWeight: isSub ? 400 : 700, color: isSub ? '#475569' : undefined }}>
+                    {item.value}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </Card>
@@ -597,13 +611,34 @@ function TransferRows({ rows, blast }: { rows: ReportRow[]; blast?: boolean }) {
   );
 }
 
-function HormoneTable({ row }: { row: ReportRow | undefined }) {
-  const bands: Array<[string, string, string, string, string]> = [
-    ['pinkdate', 'pinkE2', 'pinkLH', '', ''],
-    ['yellodate', 'yellowE2', '', 'yellowProlactin', ''],
-    ['Greendate', 'GreenE2', '', '', 'GreenProlactin'],
-    ['ETDate', '', '', '', 'ETProg'],
-    ['BTDate', '', '', '', 'BTProg'],
+function sumPair(ivf: string, icsi: string): string {
+  const aRaw = (ivf || '').trim();
+  const bRaw = (icsi || '').trim();
+  const hasA = aRaw !== '' && !Number.isNaN(Number(aRaw));
+  const hasB = bRaw !== '' && !Number.isNaN(Number(bRaw));
+  if (!hasA && !hasB) return '-';
+  return showNum(String((hasA ? Number(aRaw) : 0) + (hasB ? Number(bRaw) : 0)));
+}
+
+function HormoneTable({ row, hasOpu }: { row: ReportRow | undefined; hasOpu: boolean }) {
+  const convDateCol = fieldDate(row, 'ConversionDate') ? 'ConversionDate' : 'Greendate';
+  const convE2Col = fieldDate(row, 'ConversionDate') ? 'ConversionE2' : 'GreenE2';
+  const convProgCol = fieldDate(row, 'ConversionDate') ? 'ConversionProg' : 'GreenProlactin';
+  const opuDateCol = fieldDate(row, 'OPUDate') ? 'OPUDate' : 'OPUDoneOn';
+
+  const bands: Array<[string, string, string, string, string, string]> = [
+    ['pinkdate', 'pinkE2', 'pinkLH', '', '', ''],
+    ['yellodate', 'yellowE2', '', 'yellowProlactin', '', ''],
+    ...(hasOpu
+      ? ([
+          ['Greendate', 'GreenE2', '', '', 'GreenProlactin', 'Trigger / HCG'],
+          [opuDateCol, 'OPUE2', '', '', 'OPUProg', 'OPU Day'],
+        ] as Array<[string, string, string, string, string, string]>)
+      : ([
+          [convDateCol, convE2Col, '', '', convProgCol, 'Conversion Day'],
+        ] as Array<[string, string, string, string, string, string]>)),
+    ['ETDate', '', '', '', 'ETProg', 'Day of ET'],
+    ['BTDate', '', '', '', 'BTProg', 'Day of BT'],
   ];
   const present = bands.filter(([date]) => fieldDate(row, date));
   return (
@@ -614,7 +649,7 @@ function HormoneTable({ row }: { row: ReportRow | undefined }) {
           <th>E2 (pg/ml)</th>
           <th>LH (IU/ml)</th>
           <th>PRL (ng/ml)</th>
-          <th>Prog (ng/ml)</th>
+          <th>Prog / P4 (ng/ml)</th>
         </tr>
       </thead>
       <tbody>
@@ -623,9 +658,17 @@ function HormoneTable({ row }: { row: ReportRow | undefined }) {
             <td colSpan={5}>-</td>
           </tr>
         ) : (
-          present.map(([date, e2, lh, prl, prog]) => (
-            <tr key={date}>
-              <td>{fieldDate(row, date)}</td>
+          present.map(([date, e2, lh, prl, prog, dayLabel], idx) => (
+            <tr key={`${date}-${idx}`}>
+              <td>
+                {fieldDate(row, date)}
+                {dayLabel ? (
+                  <>
+                    <br />
+                    <span style={{ fontSize: 8.5, color: '#64748b', fontWeight: 600 }}>{dayLabel}</span>
+                  </>
+                ) : null}
+              </td>
               <td>{showNum(val(row, e2))}</td>
               <td>{showNum(val(row, lh))}</td>
               <td>{showNum(val(row, prl))}</td>
@@ -639,8 +682,16 @@ function HormoneTable({ row }: { row: ReportRow | undefined }) {
 }
 
 function GameteTable({ row, allotted }: { row: ReportRow | undefined; allotted?: boolean }) {
+  const rivf = val(row, 'RIVF');
+  const ricsi = val(row, 'RICSI');
+  const aspTotal =
+    val(row, 'AspTotal', 'TotalEggCount') ||
+    String((Number(rivf) || 0) + (Number(ricsi) || 0) || val(row, 'GameteA') || '0');
+  const freshAllot = val(row, 'FreshAllotted', 'FreshTotal');
+  const oocFrozen = val(row, 'OocytesFrozen', 'FrzTotal');
+  const showOocSplit = !allotted && ((Number(freshAllot) || 0) > 0 || (Number(oocFrozen) || 0) > 0);
+
   const pairs: Array<[string, string, string]> = [
-    [allotted ? 'Total Oocytes Allotted' : 'Total Oocytes Aspirated', 'RIVF', 'RICSI'],
     ['Metaphase II', 'IVFMPhaseII', 'ICSIMPhaseII'],
     ['Oocytes Fertilised', 'IVF2PN', 'ICSI2PN'],
     ['Embryos Cleaved', 'IVFICleaved', 'ICSICleaved'],
@@ -654,29 +705,52 @@ function GameteTable({ row, allotted }: { row: ReportRow | undefined; allotted?:
       <thead>
         <tr>
           <th style={{ textAlign: 'left' }}>Parameter</th>
+          <th>Total</th>
           <th>IVF</th>
           <th>ICSI</th>
         </tr>
       </thead>
       <tbody>
-        {pairs.map(([label, ivf, icsi], index) => (
-          <tr key={label}>
-            <td style={{ textAlign: 'left', fontWeight: 700 }}>{label}</td>
-            {index === 0 && !allotted ? (
-              <td colSpan={2}>
-                {showNum(
-                  val(row, 'AspTotal', 'TotalEggCount') ||
-                    String((Number(val(row, ivf)) || 0) + (Number(val(row, icsi)) || 0) || val(row, 'GameteA'))
-                )}
+        <tr>
+          <td style={{ textAlign: 'left', fontWeight: 700 }}>
+            {allotted ? 'Total Oocytes Allotted' : 'Total Oocytes Aspirated'}
+          </td>
+          <td style={{ fontWeight: 700 }}>{showNum(aspTotal)}</td>
+          <td>{allotted ? showNum(rivf) : '-'}</td>
+          <td>{allotted ? showNum(ricsi) : '-'}</td>
+        </tr>
+        {showOocSplit ? (
+          <>
+            <tr>
+              <td style={{ textAlign: 'left', paddingLeft: 18, fontWeight: 600, color: '#334155' }}>
+                Fresh Oocytes Allotted
               </td>
-            ) : (
-              <>
-                <td>{showNum(val(row, ivf))}</td>
-                <td>{showNum(val(row, icsi))}</td>
-              </>
-            )}
-          </tr>
-        ))}
+              <td style={{ fontWeight: 600 }}>{showNum(freshAllot)}</td>
+              <td>-</td>
+              <td>-</td>
+            </tr>
+            <tr>
+              <td style={{ textAlign: 'left', paddingLeft: 18, fontWeight: 600, color: '#334155' }}>
+                Total Oocytes Frozen
+              </td>
+              <td style={{ fontWeight: 600 }}>{showNum(oocFrozen)}</td>
+              <td>-</td>
+              <td>-</td>
+            </tr>
+          </>
+        ) : null}
+        {pairs.map(([label, ivf, icsi]) => {
+          const iv = val(row, ivf);
+          const ic = val(row, icsi);
+          return (
+            <tr key={label}>
+              <td style={{ textAlign: 'left', fontWeight: 700 }}>{label}</td>
+              <td style={{ fontWeight: 700 }}>{sumPair(iv, ic)}</td>
+              <td>{showNum(iv)}</td>
+              <td>{showNum(ic)}</td>
+            </tr>
+          );
+        })}
       </tbody>
     </table>
   );
@@ -688,18 +762,30 @@ function StageTable({ rows }: { rows: ReportRow[] }) {
       <thead>
         <tr>
           <th style={{ textAlign: 'left' }}>Parameter</th>
+          <th>Total</th>
           <th>IVF</th>
           <th>ICSI</th>
         </tr>
       </thead>
       <tbody>
-        {(rows.length ? rows : [{ Stage: '-' }]).map((row, index) => (
-          <tr key={`${val(row, 'Stage')}-${index}`}>
-            <td style={{ textAlign: 'left', fontWeight: 700 }}>{show(val(row, 'Stage'))}</td>
-            <td>{showNum(val(row, 'IVF'))}</td>
-            <td>{showNum(val(row, 'ICSI'))}</td>
+        {rows.length === 0 ? (
+          <tr>
+            <td colSpan={4}>-</td>
           </tr>
-        ))}
+        ) : (
+          rows.map((row, index) => {
+            const iv = val(row, 'IVF');
+            const ic = val(row, 'ICSI');
+            return (
+              <tr key={`${val(row, 'Stage')}-${index}`}>
+                <td style={{ textAlign: 'left', fontWeight: 700 }}>{show(val(row, 'Stage'))}</td>
+                <td style={{ fontWeight: 700 }}>{sumPair(iv, ic)}</td>
+                <td>{showNum(iv)}</td>
+                <td>{showNum(ic)}</td>
+              </tr>
+            );
+          })
+        )}
       </tbody>
     </table>
   );
@@ -906,7 +992,8 @@ export function SmartArtSheet({
   const opu = formatSmartDateTime(activePatient, 'OPUDoneOn');
   const advice = linesOf(val(patient, 'CycOAdvice'));
   const postTreat = val(patient, 'CycOPostTreat');
-  const showOpu = opu !== '-' || (!isFet && !isEr);
+  const hasOpu = !isFet && !isEr && !isOr && !isTho;
+  const showOpu = hasOpu || (opu !== '-' && !isFet && !isEr);
   const leftTitle = isFet ? 'Embryo Thawing Outcome' : isTho ? 'Thawing Outcome' : 'Gamete Distribution';
   const embryoOrigin = val(patient, 'EmbryoOrigin', 'Origin');
 
@@ -987,7 +1074,7 @@ export function SmartArtSheet({
                     </Card>
                   )}
                   <Card title="Hormone Assays" flush>
-                    <HormoneTable row={patient} />
+                    <HormoneTable row={patient} hasOpu={hasOpu} />
                   </Card>
                   {isFet && (fetEtCount > 0 || fetBtCount > 0) && (
                     <Card title="Frozen Transfer Details" flush>

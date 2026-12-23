@@ -316,10 +316,17 @@ export function ConsentFormBook() {
         if (first) {
           setSelectedSavedCycleKey(`${first.module}::${first.cycleId}`);
           setCycleNo(first.cycleId);
-          await loadCatalog(first.module, false, false);
+          const catalog = await loadCatalog(first.module, false, false);
+          if (first.module === 'IVF' && first.presetId) {
+            applyPresetSelection(first.presetId, catalog?.presets || [], first.extraFormPaths || []);
+          } else {
+            setSelectedPresetId('');
+            setSelectedPaths(Array.from(new Set(first.extraFormPaths || [])));
+          }
+        } else {
+          setSelectedPresetId('');
+          setSelectedPaths([]);
         }
-        setSelectedPresetId('');
-        setSelectedPaths([]);
         showBanner('success', `Loaded ${ctx.patient.name} (${ctx.patient.uhid})`);
       } catch (err) {
         showBanner('error', err instanceof Error ? err.message : 'Could not load patient context.');
@@ -394,9 +401,17 @@ export function ConsentFormBook() {
     );
     if (!found) return;
     setCycleNo(found.cycleId);
-    await loadCatalog(found.module, false, false);
-    setSelectedPresetId('');
-    setSelectedPaths([]);
+    const catalog = await loadCatalog(found.module, false, false);
+    if (found.module === 'IVF' && found.presetId) {
+      applyPresetSelection(found.presetId, catalog?.presets || [], found.extraFormPaths || []);
+    } else {
+      setSelectedPresetId('');
+      setSelectedPaths(Array.from(new Set(found.extraFormPaths || [])));
+    }
+    showBanner(
+      'info',
+      `Cycle ${found.cycleId} (${found.categoryDisplay || found.module}) selected with matching forms.`
+    );
   };
 
   const handlePresetChange = (presetId: string) => {
@@ -632,6 +647,9 @@ export function ConsentFormBook() {
     }
 
     setBuildingAction(mode);
+    const activeSavedCycle = patientCtx?.savedCycles.find(
+      (c) => `${c.module}::${c.cycleId}` === selectedSavedCycleKey
+    );
     try {
       const result = await generateConsentBookJob(token, {
         patId: patientCtx?.patient.id || 0,
@@ -639,7 +657,8 @@ export function ConsentFormBook() {
         paths: selectedPaths,
         patientName: patientCtx?.patient.name || 'Patient',
         cycleId: cycleNo,
-        patientType: moduleName,
+        patientType: activeSavedCycle?.categoryDisplay || '',
+        strictCycleSelection: Boolean(selectedSavedCycleKey && cycleNo),
         parentGuardian: parentGuardian.trim(),
         independentCounsellor: independentCounsellor.trim(),
         stampHeader: false,

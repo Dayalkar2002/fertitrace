@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import type { ConsentClinicProfile } from '@/lib/services-server/consent.service';
+import type { ConsentCycleData } from './cycle-data';
 
 /**
  * Resolves the root folder containing consent form templates (IVF/ and IUI/).
@@ -40,6 +41,9 @@ export interface ConsentFillFields {
   partnerAge?: string;
   partnerDob?: string;
   category?: string;
+  patientType?: string;
+  strictCycleSelection?: boolean;
+  cycleData?: ConsentCycleData | null;
 }
 
 export function decodeXml(value: string): string {
@@ -399,4 +403,132 @@ export function buildModuleLabelRules(fields: ConsentFillFields, clinic: Consent
   ];
 
   return rules.filter(([, val]) => Boolean(val && val.trim()));
+}
+
+export function normalizePageMargins(xml: string): string {
+  if (!xml) return xml;
+  return xml.replace(
+    /<w:pgMar\b[^>]*\/>/g,
+    '<w:pgMar w:top="1440" w:right="1083" w:bottom="1440" w:left="1083" w:header="720" w:footer="720" w:gutter="0"/>'
+  );
+}
+
+/**
+ * Bolds filled patient/clinic/cycle values inside non-bold runs while preserving existing formatting.
+ * Mirrors smart ConsentDocxOpenXmlFill.ApplyBoldToFilledValues.
+ */
+export function applyBoldToFilledValues(
+  xml: string,
+  fields: ConsentFillFields,
+  clinic: ConsentClinicProfile
+): string {
+  if (!xml) return xml;
+  const isForm6 =
+    (/\bFORM\s*6\b/i.test(xml) || /I\/We have requested the clinic/i.test(xml)) &&
+    /Consent Form to be Signed by the Couple or Woman/i.test(xml);
+
+  const doctorRaw = (fields.doctor || '').trim();
+  const resolvedDoc = resolveDoctorWithTitle(fields, clinic);
+  const clinicStr = buildClinicNameAddress(clinic);
+  const witness = buildWitnessNameAndAddress(clinic);
+  const { witnessName, witnessAddress } = getWitnessParts(clinic);
+
+  const rawValues = [
+    fields.patientName,
+    fields.partnerName,
+    fields.uhid,
+    fields.registrationNo,
+    normalizeAddress(fields.address),
+    fields.mobile,
+    fields.email,
+    fields.diagnosis,
+    fields.cycleNo,
+    compactDob(fields.dob),
+    compactDob(fields.partnerDob || ''),
+    fields.femaleAadhar,
+    fields.maleAadhar,
+    fields.parentGuardian || '',
+    fields.independentCounsellor || clinic.independentCounsellor || '',
+    fields.referredBy || '',
+    clinicStr,
+    clinic.name,
+    clinic.address,
+    clinic.artRegNo,
+    clinic.pcpndtRegNo,
+    clinic.consultant1,
+    clinic.consultant2,
+    clinic.consultantReg,
+    witness,
+    witnessName,
+    witnessAddress,
+    formatConsentDate(fields.consentDate),
+    ...(isForm6 ? [] : [doctorRaw, resolvedDoc]),
+  ];
+
+  const seen = new Set<string>();
+  const values: string[] = [];
+  for (const v of rawValues) {
+    const t = (v || '').trim();
+    if (t.length < 3) continue;
+    const key = t.toLowerCase();
+    if (seen.has(key)) continue;
+    if (isForm6 && (key === doctorRaw.toLowerCase() || key === resolvedDoc.toLowerCase())) continue;
+    seen.add(key);
+    values.push(t);
+  }
+  values.sort((a, b) => b.length - a.length);
+  if (!values.length) return xml;
+
+  return xml.replace(/<w:r\b([^>]*)>([\s\S]*?)<\/w:r>/g, (fullRun, rAttrs: string, inner: string) => {
+    if (/<w:drawing|<w:pict|<w:tab|<w:br|<w:b\s*\/>|<w:b\s+|<w:b>|<w:bCs\s*\/>/i.test(inner)) {
+      return fullRun;
+    }
+    const textMatches = [...inner.matchAll(/<w:t(\s+xml:space="preserve")?>([\s\S]*?)<\/w:t>/g)];
+    if (!textMatches.length) return fullRun;
+
+    const plain = textMatches.map((m) => decodeXml(m[2])).join('');
+    if (!plain.trim() || plain.length < 3) return fullRun;
+
+    const plainLower = plain.toLowerCase();
+    const spans: Array<[number, number]> = [];
+    for (const v of values) {
+      const vl = v.toLowerCase();
+      let start = 0;
+      while (start < plainLower.length) {
+        const idx = plainLower.indexOf(vl, start);
+        if (idx < 0) break;
+        const end = idx + v.length;
+        if (!spans.some(([s, e]) => idx < e && end > s)) {
+          spans.push([idx, end]);
+        }
+        start = end;
+      }
+    }
+    if (!spans.length) return fullRun;
+    spans.sort((a, b) => a[0] - b[0]);
+
+    const rPrMatch = inner.match(/<w:rPr[\s\S]*?<\/w:rPr>/i);
+    const baseRPr = rPrMatch
+      ? rPrMatch[0].replace(/<w:b\s*\/>|<w:b>[\s\S]*?<\/w:b>|<w:bCs\s*\/>/gi, '')
+      : '';
+    const boldRPr = !baseRPr
+      ? '<w:rPr><w:b/></w:rPr>'
+      : /<w:b/i.test(baseRPr)
+      ? baseRPr
+      : baseRPr.replace(/<\/w:rPr>/i, '<w:b/></w:rPr>');
+
+    let out = '';
+    let pos = 0;
+    for (const [s, e] of spans) {
+      if (s > pos) {
+        out += `<w:r${rAttrs}>${baseRPr}<w:t xml:space="preserve">${escapeXml(plain.slice(pos, s))}</w:t></w:r>`;
+      }
+      out += `<w:r${rAttrs}>${boldRPr}<w:t xml:space="preserve">${escapeXml(plain.slice(s, e))}</w:t></w:r>`;
+      pos = e;
+    }
+    if (pos < plain.length) {
+      out += `<w:r${rAttrs}>${baseRPr}<w:t xml:space="preserve">${escapeXml(plain.slice(pos))}</w:t></w:r>`;
+    }
+    return out;
+  });
 }

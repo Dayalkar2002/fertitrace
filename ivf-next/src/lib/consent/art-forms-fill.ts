@@ -1388,7 +1388,7 @@ export function applyFormIFills(xml: string, fields: ConsentFillFields, clinic: 
   const date = formatConsentDate(fields.consentDate);
   const husbandLine = buildNameAddress(husband, fields.address);
 
-  return xml.replace(/<w:p\b[^>]*(?<!\/)>[\s\S]*?<\/w:p>/g, (para) => {
+  let out = xml.replace(/<w:p\b[^>]*(?<!\/)>[\s\S]*?<\/w:p>/g, (para) => {
     const plain = paragraphPlainText(para);
     if (!plain) return para;
     let filled = plain;
@@ -1399,10 +1399,10 @@ export function applyFormIFills(xml: string, fields: ConsentFillFields, clinic: 
         paragraphIsLabelOnly(filled, l)
       )
     ) {
-      let blocks = docPara(docPPr(TNR_12_FONTS, 'left', 0, 40, 240), docRun(TNR_12_FONTS, 'Name(s) and address(es) of commissioning person(s):', false));
-      if (wife) blocks += docPara(docPPr(TNR_12_FONTS, 'left', 0, 40, 240), docRun(TNR_12_FONTS, `Wife: ${wife}`, true));
-      if (husband) blocks += docPara(docPPr(TNR_12_FONTS, 'left', 0, 40, 240), docRun(TNR_12_FONTS, `Husband: ${husband}`, true));
-      if (normAddr) blocks += docPara(docPPr(TNR_12_FONTS, 'left', 0, 120, 240), docRun(TNR_12_FONTS, `Address: ${normAddr}`, true));
+      let blocks = docPara(docPPr(TNR_12_FONTS, 'left', 0, 40, 240, '<w:ind w:left="251" w:right="387"/>'), docRun(TNR_12_FONTS, 'Name(s) and address(es) of commissioning person(s):', false));
+      if (wife) blocks += docPara(docPPr(TNR_12_FONTS, 'left', 0, 40, 240, '<w:ind w:left="251" w:right="387"/>'), docRun(TNR_12_FONTS, `Wife: ${wife}`, true));
+      if (husband) blocks += docPara(docPPr(TNR_12_FONTS, 'left', 0, 40, 240, '<w:ind w:left="251" w:right="387"/>'), docRun(TNR_12_FONTS, `Husband: ${husband}`, true));
+      if (normAddr) blocks += docPara(docPPr(TNR_12_FONTS, 'left', 0, 120, 240, '<w:ind w:left="251" w:right="387"/>'), docRun(TNR_12_FONTS, `Address: ${normAddr}`, true));
       return blocks;
     }
 
@@ -1431,6 +1431,160 @@ export function applyFormIFills(xml: string, fields: ConsentFillFields, clinic: 
     if (filled === plain) return para;
     return rebuildWholeParagraph(para, escapeXml(filled));
   });
+
+  // Replace floating VML <v:rect> checkboxes with an aligned table so boxes never overlap text (smart f7a5a01).
+  out = out.replace(
+    /<w:p\b[^>]*(?<!\/)>(?:(?!<\/w:p>)[\s\S])*?My[\s\S]*?oocytes[\s\S]*?the\s+sperm\s+of\s+my[\s\S]*?husband[\s\S]*?<\/w:p>(?:\s*<w:p\b[^>]*(?<!\/)>(?:(?!<\/w:p>)(?!<w:t\b)[\s\S])*?<\/w:p>){0,2}\s*<w:p\b[^>]*(?<!\/)>(?:(?!<\/w:p>)[\s\S])*?Anonymous[\s\S]*?donor[\s\S]*?oocyte[\s\S]*?anonymous\s+donor[\s\S]*?sperm[\s\S]*?<\/w:p>/i,
+    () => buildFormIGameteCheckboxTable()
+  );
+
+  // Remove mid-document section breaks and excess OCR spacer paragraphs on Form I page 2 (smart f7a5a01).
+  out = cleanFormISectionAndParagraphGaps(out);
+  return out;
+}
+
+function applyNormalizedSpacing(para: string, beforeTwips: number, afterTwips: number, lineTwips: number): string {
+  const spacingTag = `<w:spacing w:before="${beforeTwips}" w:after="${afterTwips}" w:line="${lineTwips}" w:lineRule="auto"/>`;
+  if (/<w:pPr\b[^>]*>/i.test(para)) {
+    if (/<w:spacing\b[^>]*\/>/i.test(para)) return para.replace(/<w:spacing\b[^>]*\/>/i, spacingTag);
+    return para.replace(/(<w:pPr\b[^>]*>)/i, `$1${spacingTag}`);
+  }
+  return para.replace(/(<w:p\b[^>]*>)/i, `$1<w:pPr>${spacingTag}</w:pPr>`);
+}
+
+function applyFormIPage2Layout(para: string, beforeTwips: number, afterTwips: number): string {
+  let out = applyNormalizedSpacing(para, beforeTwips, afterTwips, 240);
+  if (/<w:ind\b[^>]*\/>/i.test(out)) {
+    out = out.replace(/<w:ind\b[^>]*\/>/i, '<w:ind w:left="251" w:right="387"/>');
+  } else {
+    out = out.replace(/(<w:pPr\b[^>]*>)/i, '$1<w:ind w:left="251" w:right="387"/>');
+  }
+  if (/<w:jc\b[^>]*\/>/i.test(out)) {
+    out = out.replace(/<w:jc\b[^>]*\/>/i, '<w:jc w:val="left"/>');
+  }
+  return out;
+}
+
+function cleanFormISectionAndParagraphGaps(xml: string): string {
+  if (!xml) return xml;
+  const cleanedXml = xml.replace(
+    /(<w:pPr\b(?:(?!<\/w:pPr>)[\s\S])*?)<w:sectPr\b[\s\S]*?<\/w:sectPr>((?:(?!<\/w:pPr>)[\s\S])*?<\/w:pPr>)/gi,
+    '$1$2'
+  );
+  const paras = [...cleanedXml.matchAll(/<w:p\b[^>]*\/>|<w:p\b[^>]*(?<!\/)>[\s\S]*?<\/w:p>/gi)];
+  if (!paras.length) return cleanedXml;
+
+  const tableRanges: Array<[number, number]> = [...cleanedXml.matchAll(/<w:tbl\b[\s\S]*?<\/w:tbl>/gi)].map((t) => [
+    t.index || 0,
+    (t.index || 0) + t[0].length,
+  ]);
+  const inTable = (idx: number) => tableRanges.some(([s, e]) => idx >= s && idx < e);
+  const getPlain = (idx: number) => (paras[idx][0].endsWith('/>') ? '' : paragraphPlainText(paras[idx][0]).trim());
+
+  let out = '';
+  let pos = 0;
+
+  for (let i = 0; i < paras.length; i++) {
+    const m = paras[i];
+    const mIdx = m.index || 0;
+    out += cleanedXml.slice(pos, mIdx);
+    pos = mIdx + m[0].length;
+
+    let para = m[0];
+    if (inTable(mIdx)) {
+      out += para;
+      continue;
+    }
+
+    const plain = getPlain(i);
+    if (!plain && !/<w:drawing|<w:pict/i.test(para)) {
+      let prevPlain = '';
+      for (let p = i - 1; p >= 0; p--) {
+        const pt = getPlain(p);
+        if (pt) {
+          prevPlain = pt;
+          break;
+        }
+      }
+      let nextPlain = '';
+      for (let n = i + 1; n < paras.length; n++) {
+        const nt = getPlain(n);
+        if (nt) {
+          nextPlain = nt;
+          break;
+        }
+      }
+      const dropGap =
+        (/about the above procedures/i.test(prevPlain) && /legal parent\(s\)/i.test(nextPlain)) ||
+        (/legal parent\(s\)/i.test(prevPlain) && /suitable opportunity to take part in counselling/i.test(nextPlain)) ||
+        (/anesthetic proposed/i.test(prevPlain) && /Endorsement by the ART Clinic/i.test(nextPlain)) ||
+        (/Endorsement by the ART Clinic/i.test(prevPlain) && /personally explained to/i.test(nextPlain)) ||
+        (/^(Address:|Wife:|Husband:)|commissioning person/i.test(prevPlain) && /Name and address of the Clinic/i.test(nextPlain)) ||
+        (/Name and address of the Clinic/i.test(prevPlain) && /I have asked the Clinic/i.test(nextPlain)) ||
+        i > paras.length - 34;
+
+      if (dropGap) continue;
+    }
+
+    if (paragraphIsLabelOnly(plain, 'Name, and signature')) continue;
+
+    if (/about the above procedures|legal parent\(s\)|suitable opportunity to take part in counselling|anesthetic proposed/i.test(plain)) {
+      para = applyNormalizedSpacing(para, 0, 100, 240);
+    } else if (/^Endorsement by the ART Clinic$/i.test(plain)) {
+      para = applyNormalizedSpacing(para, 140, 80, 240);
+    } else if (/personally explained to/i.test(plain)) {
+      para = applyFormIPage2Layout(para, 0, 140);
+    } else if (
+      /^(Signature of Commissioning Person|Signature of the Witness from the Clinic)/i.test(plain) ||
+      (/Name, and signature/i.test(plain) && /Husband/i.test(plain))
+    ) {
+      para = applyFormIPage2Layout(para, 0, 440);
+    } else if (/^Name and Signature of the Doctor/i.test(plain)) {
+      para = applyFormIPage2Layout(para, 0, 360);
+    } else if (/^Consent of Husband \/ Partner/i.test(plain)) {
+      para = applyFormIPage2Layout(para, 80, 100);
+    } else if (/^As the husband\/partner/i.test(plain)) {
+      para = applyFormIPage2Layout(para, 0, 140);
+    } else if (/^Name:/i.test(plain)) {
+      para = applyFormIPage2Layout(para, 0, 40);
+    } else if (/^Address:/i.test(plain) && i > paras.length - 34) {
+      para = applyFormIPage2Layout(para, 0, 140);
+    } else if (/^Name and address of the clinic/i.test(plain)) {
+      para = applyFormIPage2Layout(para, 0, 180);
+    } else if (/^Dated:/i.test(plain)) {
+      para = applyFormIPage2Layout(para, 0, 0);
+    }
+
+    out += para;
+  }
+
+  out += cleanedXml.slice(pos);
+  return out;
+}
+
+function buildFormIGameteCheckboxTable(): string {
+  const rPr = `<w:rPr>${TNR_12_FONTS}</w:rPr>`;
+  const noBorders =
+    '<w:tcBorders><w:top w:val="none" w:sz="0" w:space="0" w:color="auto"/><w:left w:val="none" w:sz="0" w:space="0" w:color="auto"/><w:bottom w:val="none" w:sz="0" w:space="0" w:color="auto"/><w:right w:val="none" w:sz="0" w:space="0" w:color="auto"/></w:tcBorders>';
+  const boxBorders =
+    '<w:tcBorders><w:top w:val="single" w:sz="8" w:space="0" w:color="000000"/><w:left w:val="single" w:sz="8" w:space="0" w:color="000000"/><w:bottom w:val="single" w:sz="8" w:space="0" w:color="000000"/><w:right w:val="single" w:sz="8" w:space="0" w:color="000000"/></w:tcBorders>';
+  const zeroMargins =
+    '<w:tcMar><w:top w:w="0" w:type="dxa"/><w:left w:w="0" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tcMar>';
+  const labelCell = (w: number, text: string) =>
+    `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${noBorders}${zeroMargins}<w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:r>${rPr}<w:t xml:space="preserve">${escapeXml(text)}</w:t></w:r></w:p></w:tc>`;
+  const boxOrBlank = (w: number, bordered: boolean) =>
+    `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${bordered ? boxBorders : noBorders}${zeroMargins}<w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:p></w:tc>`;
+
+  return (
+    '<w:tbl><w:tblPr><w:tblW w:w="7780" w:type="dxa"/><w:tblInd w:w="540" w:type="dxa"/>' +
+    '<w:tblBorders><w:top w:val="none" w:sz="0" w:space="0" w:color="auto"/><w:left w:val="none" w:sz="0" w:space="0" w:color="auto"/><w:bottom w:val="none" w:sz="0" w:space="0" w:color="auto"/><w:right w:val="none" w:sz="0" w:space="0" w:color="auto"/><w:insideH w:val="none" w:sz="0" w:space="0" w:color="auto"/><w:insideV w:val="none" w:sz="0" w:space="0" w:color="auto"/></w:tblBorders>' +
+    '<w:tblLayout w:type="fixed"/></w:tblPr>' +
+    '<w:tblGrid><w:gridCol w:w="3100"/><w:gridCol w:w="440"/><w:gridCol w:w="700"/><w:gridCol w:w="3100"/><w:gridCol w:w="440"/></w:tblGrid>' +
+    `<w:tr><w:trPr><w:trHeight w:val="440" w:hRule="exact"/></w:trPr>${labelCell(3100, 'My oocytes')}${boxOrBlank(440, true)}${boxOrBlank(700, false)}${labelCell(3100, 'the sperm of my husband')}${boxOrBlank(440, true)}</w:tr>` +
+    `<w:tr><w:trPr><w:trHeight w:val="180" w:hRule="exact"/></w:trPr>${boxOrBlank(3100, false)}${boxOrBlank(440, false)}${boxOrBlank(700, false)}${boxOrBlank(3100, false)}${boxOrBlank(440, false)}</w:tr>` +
+    `<w:tr><w:trPr><w:trHeight w:val="440" w:hRule="exact"/></w:trPr>${labelCell(3100, 'Anonymous donor oocyte')}${boxOrBlank(440, true)}${boxOrBlank(700, false)}${labelCell(3100, 'anonymous donor sperm')}${boxOrBlank(440, true)}</w:tr>` +
+    '</w:tbl>'
+  );
 }
 
 export function applyFormDFills(xml: string, fields: ConsentFillFields, clinic: ConsentClinicProfile): string {

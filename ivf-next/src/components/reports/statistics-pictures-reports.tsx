@@ -300,6 +300,16 @@ export function PicturesReport() {
   }
 
   const pictures = printData?.pictures ?? [];
+  const pictureHeading = (() => {
+    if (!pictures.length) return 'EMBRYOS PICTURES REPORT';
+    const allSemen = pictures.every((pic) => Number(pic.catId) === 2);
+    if (allSemen) return 'SEMEN PICTURES REPORT';
+    const allSemenOrIui = pictures.every((pic) => Number(pic.catId) === 2 || Number(pic.catId) === 9);
+    if (allSemenOrIui || (selectedCycle || '').trim().toUpperCase().startsWith('IUI')) {
+      return 'SEMEN / IUI PICTURES REPORT';
+    }
+    return 'EMBRYOS PICTURES REPORT';
+  })();
 
   return (
     <div className="space-y-4">
@@ -358,7 +368,7 @@ export function PicturesReport() {
           <CraftPage>
             <div className="space-y-3">
               <CraftHeader
-                title="CLINICAL PICTURES REPORT"
+                title={pictureHeading}
                 subtitle={`${printData.patient.patName} · Cycle ${printData.cycle.cycId}`}
                 reportNo={printData.cycle.cycId}
                 reportedOn={prettyDate(new Date().toISOString().slice(0, 10))}

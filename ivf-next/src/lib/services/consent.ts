@@ -126,6 +126,7 @@ export interface ConsentBookJobPayload {
   patientName?: string;
   cycleId?: string;
   patientType?: string;
+  strictCycleSelection?: boolean;
   parentGuardian?: string;
   independentCounsellor?: string;
   stampHeader?: boolean;

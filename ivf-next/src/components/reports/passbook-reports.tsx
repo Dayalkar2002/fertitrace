@@ -48,6 +48,73 @@ function defaultRange(yearsBack = 3) {
   };
 }
 
+const MONTH_ABBR: Record<string, number> = {
+  jan: 0,
+  feb: 1,
+  mar: 2,
+  apr: 3,
+  may: 4,
+  jun: 5,
+  jul: 6,
+  aug: 7,
+  sep: 8,
+  oct: 9,
+  nov: 10,
+  dec: 11,
+};
+
+function toIsoDate(raw: string | undefined, fallback: string): string {
+  const text = (raw || '').trim();
+  if (!text) return fallback;
+
+  let year = 0;
+  let monthIndex = -1;
+  let day = 0;
+
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(text);
+  const dMmmY = !iso ? /^(\d{1,2})[\/\- ]+([A-Za-z]{3,})[\/\- ]+(\d{4})/.exec(text) : null;
+  const dmy = !iso && !dMmmY ? /^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/.exec(text) : null;
+
+  if (iso) {
+    year = Number(iso[1]);
+    monthIndex = Number(iso[2]) - 1;
+    day = Number(iso[3]);
+  } else if (dMmmY) {
+    const mIdx = MONTH_ABBR[dMmmY[2].slice(0, 3).toLowerCase()];
+    if (mIdx !== undefined) {
+      year = Number(dMmmY[3]);
+      monthIndex = mIdx;
+      day = Number(dMmmY[1]);
+    }
+  } else if (dmy) {
+    year = Number(dmy[3]);
+    monthIndex = Number(dmy[2]) - 1;
+    day = Number(dmy[1]);
+  } else {
+    const parsed = new Date(text);
+    if (!Number.isNaN(parsed.getTime())) {
+      year = parsed.getUTCFullYear();
+      monthIndex = parsed.getUTCMonth();
+      day = parsed.getUTCDate();
+    }
+  }
+
+  if (year < 1753 || year > 9999 || monthIndex < 0 || monthIndex > 11 || day < 1 || day > 31) {
+    return fallback;
+  }
+  const dt = new Date(Date.UTC(year, monthIndex, day));
+  if (
+    dt.getUTCFullYear() !== year ||
+    dt.getUTCMonth() !== monthIndex ||
+    dt.getUTCDate() !== day
+  ) {
+    return fallback;
+  }
+  const mm = String(monthIndex + 1).padStart(2, '0');
+  const dd = String(day).padStart(2, '0');
+  return `${year}-${mm}-${dd}`;
+}
+
 /* -------------------------------------------------------------------------- */
 /* 1. Frozen Semen Self Passbook (rptSemonSelf.aspx)                          */
 /* -------------------------------------------------------------------------- */
@@ -58,9 +125,10 @@ export function PassbookSemenSelfReport() {
   const defaults = useMemo(() => defaultRange(5), []);
 
   const [mode, setMode] = useState<'samples' | 'report'>('samples');
+  const [scope, setScope] = useState<'self' | 'all'>(() => (patId > 0 ? 'self' : 'all'));
   const [samples, setSamples] = useState<SemenSelfSampleRow[]>([]);
   const [patients, setPatients] = useState<QrPatientOption[]>([]);
-  const [selectedPatId, setSelectedPatId] = useState<number>(patId || -1);
+  const [selectedPatId, setSelectedPatId] = useState<number>(patId > 0 ? patId : -1);
   const [viewMode, setViewMode] = useState<'Detailed' | 'Summary'>('Detailed');
   const [fromDate, setFromDate] = useState(defaults.fromDate);
   const [toDate, setToDate] = useState(defaults.toDate);
@@ -70,11 +138,17 @@ export function PassbookSemenSelfReport() {
   const [error, setError] = useState('');
 
   useEffect(() => {
+    setScope(patId > 0 ? 'self' : 'all');
+    setSelectedPatId(patId > 0 ? patId : -1);
+    setSelectedFreezeLabel('');
+  }, [patId]);
+
+  useEffect(() => {
     if (!token) return;
     setLoading(true);
     setError('');
     Promise.all([
-      fetchSemenSelfSamples(token, patId, satId),
+      fetchSemenSelfSamples(token, scope === 'all' ? 0 : patId, satId, scope),
       fetchPassbookPatients(token, satId),
     ])
       .then(([sList, patList]) => {
@@ -83,10 +157,14 @@ export function PassbookSemenSelfReport() {
       })
       .catch((err) => setError(err instanceof ApiError ? err.message : 'Failed to load frozen semen samples.'))
       .finally(() => setLoading(false));
-  }, [token, patId, satId]);
+  }, [token, patId, satId, scope]);
 
   async function runReport(targetPatId: number, fDate = fromDate, tDate = toDate) {
     if (!token) return;
+    const safeFrom = toIsoDate(fDate, defaults.fromDate);
+    const safeTo = toIsoDate(tDate, defaults.toDate);
+    if (safeFrom !== fDate) setFromDate(safeFrom);
+    if (safeTo !== tDate) setToDate(safeTo);
     setLoading(true);
     setError('');
     try {
@@ -94,8 +172,8 @@ export function PassbookSemenSelfReport() {
         kind: 'semen-self',
         patId: targetPatId,
         satId,
-        fromDate: fDate,
-        toDate: tDate,
+        fromDate: safeFrom,
+        toDate: safeTo,
       });
       setRows(data);
       setMode('report');
@@ -107,13 +185,22 @@ export function PassbookSemenSelfReport() {
   }
 
   function handleSelectSample(s: SemenSelfSampleRow) {
-    const fDate = s.frozenDate && s.frozenDate.length >= 10 ? s.frozenDate.slice(0, 10) : defaults.fromDate;
+    const fDate = toIsoDate(s.frozenDate, defaults.fromDate);
     const tDate = new Date().toISOString().slice(0, 10);
     setSelectedPatId(s.patId);
     setFromDate(fDate);
     setToDate(tDate);
     setSelectedFreezeLabel(`${s.freezingId} — ${s.patName}`);
     void runReport(s.patId, fDate, tDate);
+  }
+
+  function handleAllPatientsPassbook() {
+    const tenYearsAgo = defaultRange(10);
+    setSelectedPatId(-1);
+    setFromDate(tenYearsAgo.fromDate);
+    setToDate(tenYearsAgo.toDate);
+    setSelectedFreezeLabel('All Patients Passbook Report');
+    void runReport(-1, tenYearsAgo.fromDate, tenYearsAgo.toDate);
   }
 
   const headers = [
@@ -247,11 +334,39 @@ export function PassbookSemenSelfReport() {
 
       {mode === 'samples' ? (
         <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs">
-          <div className="border-b border-slate-100 bg-slate-50 px-4 py-2.5 flex items-center justify-between">
+          <div className="border-b border-slate-100 bg-slate-50 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-extrabold uppercase tracking-wide text-slate-700">
-              Semen Self Frozen Samples {patientName ? `· ${patientName}` : ''}
+              Semen Self Frozen Samples ·{' '}
+              {scope === 'all' ? 'All Patients' : patientName || 'No Patient Selected'}
             </span>
-            <span className="text-xs text-slate-500">{samples.length} sample(s)</span>
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="inline-flex items-center gap-2.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700">
+                {(['self', 'all'] as const).map((s) => (
+                  <label key={s} className="inline-flex items-center gap-1 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="semenSelfSampleScope"
+                      checked={scope === s}
+                      onChange={() => {
+                        setScope(s);
+                        setSelectedFreezeLabel('');
+                      }}
+                    />
+                    <span>{s === 'self' ? 'Self' : 'All Patients'}</span>
+                  </label>
+                ))}
+              </div>
+              {scope === 'all' && (
+                <button
+                  type="button"
+                  onClick={handleAllPatientsPassbook}
+                  className="rounded-lg border border-[#6345A6]/30 bg-purple-50 px-2.5 py-1 text-[11px] font-bold text-[#6345A6] hover:bg-purple-100"
+                >
+                  All Patients Passbook
+                </button>
+              )}
+              <span className="text-xs text-slate-500">{samples.length} sample(s)</span>
+            </div>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
@@ -271,7 +386,13 @@ export function PassbookSemenSelfReport() {
                 {samples.length === 0 ? (
                   <tr>
                     <td colSpan={8} className="px-4 py-8 text-center text-slate-400">
-                      {loading ? 'Loading frozen semen samples...' : 'No frozen semen self samples found.'}
+                      {loading
+                        ? 'Loading frozen semen samples...'
+                        : scope === 'self' && patId <= 0
+                          ? 'No patient selected. Select a patient or switch to All Patients to view passbook data.'
+                          : scope === 'self'
+                            ? 'No semen self samples available for the selected patient. Switch to All Patients to view all passbook records.'
+                            : 'No semen self samples available for this clinic.'}
                     </td>
                   </tr>
                 ) : (
