@@ -334,6 +334,41 @@ function applyMonitoringChart(xml: string, m: MonitoringChartData): string {
     out = updateTableCells(out, 0, updates, 14);
   }
 
+  return fitMonitoringChartToOnePage(out);
+}
+
+function fitMonitoringChartToOnePage(xml: string): string {
+  // Remove stale manual/cached page break markers before LibreOffice reflows.
+  let out = xml.replace(/<w:lastRenderedPageBreak\/>/g, '');
+
+  // Scale table row heights slightly (~82%) so all 34 rows + signature line fit on one landscape page.
+  out = out.replace(/<w:trHeight\b([^>]*?)\bw:val="(\d+)"([^>]*?)\/>/g, (_m, before, valStr, after) => {
+    const val = Number(valStr);
+    if (!Number.isFinite(val) || val <= 0) return _m;
+    const scaled = val >= 500 ? Math.round(val * 0.72) : Math.round(val * 0.84);
+    const next = Math.max(120, scaled);
+    return `<w:trHeight${before}w:val="${next}"${after}/>`;
+  });
+
+  // Tighten top spacing of the trailing "Data Entered By / Data Checked By" line.
+  out = out.replace(
+    /(<w:p\b(?:(?!<\/w:p>)[\s\S])*?Data Entered[\s\S]*?<\/w:p>)/i,
+    (p) =>
+      p
+        .replace(/<w:spacing\b[^>]*\/>/g, '<w:spacing w:before="80" w:after="0" w:line="220" w:lineRule="auto"/>')
+  );
+
+  // Ensure empty header/footer reservations don't push the signature line onto a blank page 2.
+  out = out.replace(
+    /<w:pgMar\b([^>]*?)\/>/,
+    (m) =>
+      m
+        .replace(/\bw:top="\d+"/, 'w:top="180"')
+        .replace(/\bw:bottom="\d+"/, 'w:bottom="180"')
+        .replace(/\bw:header="\d+"/, 'w:header="180"')
+        .replace(/\bw:footer="\d+"/, 'w:footer="180"')
+  );
+
   return out;
 }
 

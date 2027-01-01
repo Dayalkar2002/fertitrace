@@ -4,6 +4,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -38,6 +39,32 @@ interface PatientContextValue {
   clearPatient: () => void;
 }
 
+const SELECTED_PATIENT_KEY = 'smart_ivf_selected_patient';
+const SELECTED_SATELLITE_KEY = 'smart_ivf_selected_satellite';
+
+function readStoredJson<T>(key: string): T | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredJson(key: string, value: unknown | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (value === null || value === undefined) {
+      localStorage.removeItem(key);
+    } else {
+      localStorage.setItem(key, JSON.stringify(value));
+    }
+  } catch {
+    // ignore storage quota/privacy errors
+  }
+}
+
 const PatientContext = createContext<PatientContextValue | null>(null);
 
 export function PatientProvider({ children }: { children: ReactNode }) {
@@ -49,6 +76,19 @@ export function PatientProvider({ children }: { children: ReactNode }) {
   const [patients, setPatients] = useState<Patient[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const storedSatellite = readStoredJson<Satellite>(SELECTED_SATELLITE_KEY);
+    if (storedSatellite && storedSatellite.id) {
+      setSelectedSatellite(storedSatellite);
+      dispatch(setReduxSatellite(storedSatellite));
+    }
+    const storedPatient = readStoredJson<Patient>(SELECTED_PATIENT_KEY);
+    if (storedPatient && storedPatient.id) {
+      setSelectedPatient(storedPatient);
+      dispatch(setReduxPatient(storedPatient));
+    }
+  }, [dispatch]);
 
   const loadSatellites = useCallback(async () => {
     if (!token) return;
@@ -92,6 +132,7 @@ export function PatientProvider({ children }: { children: ReactNode }) {
     (satellite: Satellite) => {
       setSelectedSatellite(satellite);
       dispatch(setReduxSatellite(satellite));
+      writeStoredJson(SELECTED_SATELLITE_KEY, satellite);
     },
     [dispatch]
   );
@@ -104,6 +145,7 @@ export function PatientProvider({ children }: { children: ReactNode }) {
       };
       setSelectedPatient(fullPatient);
       dispatch(setReduxPatient(fullPatient));
+      writeStoredJson(SELECTED_PATIENT_KEY, fullPatient);
 
       if (patient.id) {
         apiFetch<{ success: boolean; data: Record<string, unknown> }>(
@@ -133,6 +175,7 @@ export function PatientProvider({ children }: { children: ReactNode }) {
               };
               setSelectedPatient(enriched);
               dispatch(setReduxPatient(enriched));
+              writeStoredJson(SELECTED_PATIENT_KEY, enriched);
             }
           })
           .catch(() => {});
@@ -144,6 +187,7 @@ export function PatientProvider({ children }: { children: ReactNode }) {
   const clearPatient = useCallback(() => {
     setSelectedPatient(null);
     dispatch(clearReduxPatient());
+    writeStoredJson(SELECTED_PATIENT_KEY, null);
   }, [dispatch]);
 
   const value = useMemo(

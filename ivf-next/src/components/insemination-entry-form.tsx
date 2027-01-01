@@ -659,7 +659,7 @@ export function InseminationEntryForm({ initialModule = 'ivf' }: { initialModule
                 value={form.cycId ? String(form.cycId) : ''}
                 onChange={(e) => void loadCycle(e.target.value)}
                 disabled={loading || cycleLoading}
-                className="h-10 min-w-56 rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 shadow-2xs focus:border-purple-500 focus:outline-none"
+                className="h-10 min-w-[260px] sm:min-w-[420px] max-w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 shadow-sm focus:border-purple-500 focus:outline-none"
               >
                 <option value="">Select Cycle Date</option>
                 {cycleDates.map((c) => (

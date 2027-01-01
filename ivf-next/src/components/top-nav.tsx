@@ -103,7 +103,7 @@ export function TopNav() {
   }, [filteredColumns, masterFilter, filteredQrTables]);
 
   return (
-    <nav ref={navRef} className="flex min-w-0 flex-1 items-center gap-1">
+    <nav ref={navRef} className="flex min-w-0 flex-1 items-center gap-0.5 xl:gap-1">
       {TOP_NAV_MENUS.map((menu) => {
         const currentChild = activeChildLabel(menu);
         return (
@@ -111,9 +111,9 @@ export function TopNav() {
           {menu.route && !hasDropdown(menu) ? (
             <Link
               href={menu.route}
-              className={`whitespace-nowrap inline-flex items-center rounded-xl px-2.5 py-2 text-xs font-bold transition-all ${
+              className={`whitespace-nowrap inline-flex items-center rounded-lg px-1.5 xl:px-2 py-1 text-[11px] xl:text-xs font-bold transition-all ${
                 isActive(menu)
-                  ? 'bg-purple-100 text-[#6345A6] shadow-2xs font-extrabold'
+                  ? 'bg-purple-100 text-[#6345A6] shadow-sm font-extrabold'
                   : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
               }`}
             >
@@ -124,9 +124,9 @@ export function TopNav() {
               <button
                 type="button"
                 onClick={() => setOpenMenu(openMenu === menu.label ? null : menu.label)}
-                className={`max-w-full min-w-0 whitespace-nowrap inline-flex items-center gap-1 rounded-xl px-2.5 py-2 text-xs font-bold transition-all ${
+                className={`max-w-full min-w-0 whitespace-nowrap inline-flex items-center gap-0.5 rounded-lg px-1.5 xl:px-2 py-1 text-[11px] xl:text-xs font-bold transition-all ${
                   openMenu === menu.label || isActive(menu)
-                    ? 'bg-purple-100 text-[#6345A6] shadow-2xs font-extrabold'
+                    ? 'bg-purple-100 text-[#6345A6] shadow-sm font-extrabold'
                     : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                 }`}
               >
@@ -134,7 +134,7 @@ export function TopNav() {
                 {currentChild && (
                   <span
                     title={currentChild}
-                    className="hidden xl:inline-block min-w-0 max-w-[130px] 2xl:max-w-[190px] truncate rounded-md bg-[#6345A6] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-white align-middle"
+                    className="hidden 2xl:inline-block min-w-0 max-w-[160px] truncate rounded-md bg-[#6345A6] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-white align-middle"
                   >
                     {currentChild}
                   </span>

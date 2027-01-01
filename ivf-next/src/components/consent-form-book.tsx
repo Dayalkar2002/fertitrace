@@ -193,6 +193,8 @@ export function ConsentFormBook() {
     printUrl: string;
     fileName: string;
     blobUrl?: string;
+    loading?: boolean;
+    error?: string;
   } | null>(null);
   const [recentBooks, setRecentBooks] = useState<ConsentRecentBook[]>([]);
   const sessionBlobUrlsRef = useRef<Record<string, string>>({});
@@ -310,23 +312,9 @@ export function ConsentFormBook() {
         setIndependentCounsellor(ctx.clinic.independentCounsellor || '');
         setSelectedSavedCycleKey('');
         setCycleNo(ctx.cycles?.[0]?.cycleId || '');
+        setSelectedPresetId('');
+        setSelectedPaths([]);
         markDirty();
-
-        const first = ctx.savedCycles?.[0];
-        if (first) {
-          setSelectedSavedCycleKey(`${first.module}::${first.cycleId}`);
-          setCycleNo(first.cycleId);
-          const catalog = await loadCatalog(first.module, false, false);
-          if (first.module === 'IVF' && first.presetId) {
-            applyPresetSelection(first.presetId, catalog?.presets || [], first.extraFormPaths || []);
-          } else {
-            setSelectedPresetId('');
-            setSelectedPaths(Array.from(new Set(first.extraFormPaths || [])));
-          }
-        } else {
-          setSelectedPresetId('');
-          setSelectedPaths([]);
-        }
         showBanner('success', `Loaded ${ctx.patient.name} (${ctx.patient.uhid})`);
       } catch (err) {
         showBanner('error', err instanceof Error ? err.message : 'Could not load patient context.');
@@ -334,16 +322,23 @@ export function ConsentFormBook() {
         setLoadingContext(false);
       }
     },
-    [token, loadCatalog, applyPresetSelection, markDirty, showBanner]
+    [token, markDirty, showBanner]
   );
 
-  const didAutoLoadRef = useRef(false);
+  const lastSyncedPatientKeyRef = useRef('');
   useEffect(() => {
-    if (!didAutoLoadRef.current && selectedPatient?.id) {
-      didAutoLoadRef.current = true;
+    if (!selectedPatient?.id) {
+      if (lastSyncedPatientKeyRef.current) {
+        lastSyncedPatientKeyRef.current = '';
+      }
+      return;
+    }
+    const nextKey = `${selectedPatient.id}:${selectedPatient.satelliteId || 0}`;
+    if (lastSyncedPatientKeyRef.current !== nextKey) {
+      lastSyncedPatientKeyRef.current = nextKey;
       void loadPatientById(selectedPatient.id, selectedPatient.satelliteId || 0);
     }
-  }, [selectedPatient, loadPatientById]);
+  }, [selectedPatient?.id, selectedPatient?.satelliteId, loadPatientById]);
 
   const handleSearch = async () => {
     setSearching(true);
@@ -385,6 +380,10 @@ export function ConsentFormBook() {
   const handleModuleSwitch = async (nextMod: 'IVF' | 'IUI') => {
     if (nextMod === moduleName) return;
     setSelectedPresetId('');
+    if (selectedSavedCycleKey && !selectedSavedCycleKey.startsWith(`${nextMod}::`)) {
+      setSelectedSavedCycleKey('');
+      setCycleNo('');
+    }
     await loadCatalog(nextMod, false, false);
     markDirty();
   };
@@ -554,6 +553,81 @@ export function ConsentFormBook() {
     }
   };
 
+  const ensureBlobUrl = async (fileName: string, fetchUrl: string, pdfBase64?: string): Promise<string> => {
+    const cached = getOrCreateBlobUrl(fileName, pdfBase64);
+    if (cached) return cached;
+
+    const headers: Record<string, string> = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const res = await fetch(fetchUrl, { headers });
+    if (!res.ok) {
+      throw new Error(`Unable to load PDF (${res.status}).`);
+    }
+    const contentType = (res.headers.get('content-type') || '').toLowerCase();
+    if (!contentType.includes('application/pdf')) {
+      throw new Error('Server did not return a PDF document.');
+    }
+    const buf = await res.arrayBuffer();
+    const blob = new Blob([buf], { type: 'application/pdf' });
+    const url = URL.createObjectURL(blob);
+    sessionBlobUrlsRef.current[fileName] = url;
+    return url;
+  };
+
+  const openPreviewWithBlob = async (opts: {
+    fileName: string;
+    title: string;
+    fetchUrl: string;
+    downloadUrl: string;
+    printUrl: string;
+    pdfBase64?: string;
+  }) => {
+    const cached = getOrCreateBlobUrl(opts.fileName, opts.pdfBase64);
+    if (cached) {
+      setPreviewModal({
+        url: cached,
+        title: opts.title,
+        downloadUrl: cached,
+        printUrl: opts.printUrl,
+        fileName: opts.fileName,
+        blobUrl: cached,
+        loading: false,
+      });
+      return;
+    }
+
+    setPreviewModal({
+      url: '',
+      title: opts.title,
+      downloadUrl: opts.downloadUrl,
+      printUrl: opts.printUrl,
+      fileName: opts.fileName,
+      loading: true,
+    });
+
+    try {
+      const resolvedBlob = await ensureBlobUrl(opts.fileName, opts.fetchUrl, opts.pdfBase64);
+      setPreviewModal((prev) =>
+        prev && prev.fileName === opts.fileName
+          ? {
+              ...prev,
+              url: resolvedBlob,
+              downloadUrl: resolvedBlob,
+              blobUrl: resolvedBlob,
+              loading: false,
+            }
+          : prev
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to load PDF preview.';
+      setPreviewModal((prev) =>
+        prev && prev.fileName === opts.fileName
+          ? { ...prev, loading: false, error: msg }
+          : prev
+      );
+    }
+  };
+
   const openPrintView = (printUrl: string, blobUrl: string | undefined, title: string, fileName: string) => {
     if (!blobUrl) {
       window.open(printUrl, '_blank', 'noopener,noreferrer');
@@ -623,7 +697,6 @@ export function ConsentFormBook() {
     if (!isDirty && lastBuilt) {
       const cachedBlob = getOrCreateBlobUrl(lastBuilt.fileName, lastBuilt.pdfBase64);
       const effectiveDownload = cachedBlob || lastBuilt.downloadUrl;
-      const effectivePreview = cachedBlob || lastBuilt.previewUrl;
       const title = `${lastBuilt.patientName} (${lastBuilt.uhid}) — ${lastBuilt.formsCount} forms, ${lastBuilt.pageCount} pg`;
 
       if (mode === 'Generate') {
@@ -632,17 +705,19 @@ export function ConsentFormBook() {
         return;
       }
       if (mode === 'Preview') {
-        setPreviewModal({
-          url: effectivePreview,
+        void openPreviewWithBlob({
+          fileName: lastBuilt.fileName,
           title,
+          fetchUrl: `${lastBuilt.previewUrl}&raw=1`,
           downloadUrl: effectiveDownload,
           printUrl: lastBuilt.printUrl,
-          fileName: lastBuilt.fileName,
-          blobUrl: cachedBlob,
+          pdfBase64: lastBuilt.pdfBase64,
         });
         return;
       }
-      openPrintView(lastBuilt.printUrl, cachedBlob, title, lastBuilt.fileName);
+      const printBlob =
+        cachedBlob || (await ensureBlobUrl(lastBuilt.fileName, `${lastBuilt.previewUrl}&raw=1`, lastBuilt.pdfBase64).catch(() => undefined));
+      openPrintView(lastBuilt.printUrl, printBlob, title, lastBuilt.fileName);
       return;
     }
 
@@ -667,7 +742,6 @@ export function ConsentFormBook() {
 
       const blobUrl = getOrCreateBlobUrl(result.fileName, result.pdfBase64);
       const effectiveDownload = blobUrl || result.downloadUrl;
-      const effectivePreview = blobUrl || result.previewUrl;
       const title = `${result.patientName} (${result.uhid}) — ${result.formsCount} forms, ${result.pageCount} pages`;
 
       setLastBuilt(result);
@@ -678,17 +752,19 @@ export function ConsentFormBook() {
         triggerDownload(effectiveDownload, result.fileName);
         showBanner('success', `Generated & downloaded ${result.fileName} (${result.pageCount} pages).`);
       } else if (mode === 'Preview') {
-        setPreviewModal({
-          url: effectivePreview,
+        void openPreviewWithBlob({
+          fileName: result.fileName,
           title,
+          fetchUrl: `${result.previewUrl}&raw=1`,
           downloadUrl: effectiveDownload,
           printUrl: result.printUrl,
-          fileName: result.fileName,
-          blobUrl,
+          pdfBase64: result.pdfBase64,
         });
         showBanner('success', `Built ${result.fileName} (${result.pageCount} pages).`);
       } else {
-        openPrintView(result.printUrl, blobUrl, title, result.fileName);
+        const printBlob =
+          blobUrl || (await ensureBlobUrl(result.fileName, `${result.previewUrl}&raw=1`, result.pdfBase64).catch(() => undefined));
+        openPrintView(result.printUrl, printBlob, title, result.fileName);
         showBanner('success', `Opened print dialog for ${result.fileName}.`);
       }
     } catch (err) {
@@ -1388,13 +1464,12 @@ export function ConsentFormBook() {
                         <button
                           type="button"
                           onClick={() =>
-                            setPreviewModal({
-                              url: pvUrl,
+                            void openPreviewWithBlob({
+                              fileName: b.fileName,
                               title: modalTitle,
+                              fetchUrl: pvUrl,
                               downloadUrl: dlUrl,
                               printUrl: prUrl,
-                              fileName: b.fileName,
-                              blobUrl: sessionBlob,
                             })
                           }
                           title="View"
@@ -1610,11 +1685,23 @@ export function ConsentFormBook() {
                 </button>
               </div>
             </div>
-            <iframe
-              src={previewModal.url}
-              title="Consent Book PDF Preview"
-              className="flex-1 w-full bg-white border-0"
-            />
+            {previewModal.loading ? (
+              <div className="flex flex-1 flex-col items-center justify-center gap-2 bg-slate-950 text-xs text-slate-300">
+                <Loader2 className="h-5 w-5 text-indigo-400" />
+                <span>Loading PDF preview…</span>
+              </div>
+            ) : previewModal.error ? (
+              <div className="flex flex-1 flex-col items-center justify-center gap-2 bg-slate-950 px-6 text-center text-xs text-rose-300">
+                <AlertCircle className="h-5 w-5 text-rose-400" />
+                <span>{previewModal.error}</span>
+              </div>
+            ) : (
+              <iframe
+                src={previewModal.url}
+                title="Consent Book PDF Preview"
+                className="flex-1 w-full bg-white border-0"
+              />
+            )}
           </div>
         </div>
       )}

@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
   }
 
   if (action === 'cycle-dates') {
-    const data = await getClinicalCycleDates(patId, satId);
+    const data = await getClinicalCycleDates(patId, satId, { includeMonitoringCycles: true });
     return NextResponse.json({ success: true, data });
   }
 

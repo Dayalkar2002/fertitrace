@@ -550,7 +550,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <header className="sticky top-0 z-20 border-b border-slate-200 bg-white shadow-sm print:hidden">
             <div className="flex items-center justify-between gap-2 px-3 py-2 sm:px-4 sm:py-2.5 md:px-5">
               {/* Left Side: Logo & Menu Toggle */}
-              <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3 md:gap-4">
+              <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
                 <button
                   type="button"
                   onClick={() => dispatch(toggleSidebar())}
@@ -587,14 +587,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                         FERTITRACE
                       </span>
                     </div>
-                    <div className="hidden sm:block text-[10px] font-medium text-slate-500 leading-none">
+                    <div className="hidden 2xl:block text-[10px] font-medium text-slate-500 leading-none">
                       IVF Laboratory Management System
                     </div>
                   </div>
                 </Link>
 
                 {/* Top Navigation Bar (desktop) */}
-                <div className="ml-2 hidden min-w-0 flex-1 lg:flex">
+                <div className="ml-1 hidden min-w-0 flex-1 lg:flex">
                   <TopNav />
                 </div>
               </div>
@@ -608,7 +608,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   title={selectedPatient ? `Active Patient: ${selectedPatient.name}` : 'Select Patient'}
                 >
                   <span className="text-xs">👤</span>
-                  <span className="hidden sm:inline max-w-[160px] xl:max-w-[190px] truncate">
+                  <span className="hidden sm:inline max-w-[140px] xl:max-w-[180px] truncate">
                     {selectedPatient ? selectedPatient.name : 'Select Patient'}
                   </span>
                   <span className="sm:hidden text-[10px] font-bold max-w-[80px] truncate">

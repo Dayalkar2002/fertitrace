@@ -265,7 +265,7 @@ export function CycleCreationForm() {
           notes: row.advice || row.postTreatment || '',
         })
       );
-    } catch {}
+    } catch { }
 
     if (redirect) {
       router.push(`/cycle/entry?cycleId=${encodeURIComponent(row.cycleId)}`);
@@ -298,7 +298,7 @@ export function CycleCreationForm() {
   return (
     <PatientRequired>
       <div className="mx-auto max-w-6xl space-y-2.5 pb-4">
-        
+
         {/* Floating Toast Notification */}
         {toastMessage && (
           <div className="fixed top-20 right-6 z-50 flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-white px-4 py-3 shadow-xl ring-1 ring-emerald-500/20 animate-in fade-in slide-in-from-top-4">
@@ -347,49 +347,49 @@ export function CycleCreationForm() {
               </span>
             </div>
             <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => router.push('/cycle/summary')}
-              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-purple-300 hover:text-[#6345A6] transition shadow-2xs"
-            >
-              Cycle Summary
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (patId && token) {
-                  previewCycleId(token, patId, satId)
-                    .then(setCycleId)
-                    .catch(() => setCycleId(`C${patId}1`));
-                }
-                setCycleType('Fresh');
-                setTreatmentType('Fresh');
-                setMonitoringSheet('');
-                setNotes('');
-                setStartDate(todayInput());
-                setExpectedOpuDate('');
-                setToastMessage('New cycle draft started. Choose cycle type and protocol below.');
-                setTimeout(() => setToastMessage(null), 3000);
-                document.getElementById('cycle-creation-form')?.scrollIntoView({ behavior: 'smooth' });
-              }}
-              className="flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition shadow-2xs active:scale-[0.99]"
-            >
-              <span>+</span>
-              <span>Add New</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => router.push('/cycle/summary')}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-purple-300 hover:text-[#6345A6] transition shadow-2xs"
+              >
+                Cycle Summary
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (patId && token) {
+                    previewCycleId(token, patId, satId)
+                      .then(setCycleId)
+                      .catch(() => setCycleId(`C${patId}1`));
+                  }
+                  setCycleType('Fresh');
+                  setTreatmentType('Fresh');
+                  setMonitoringSheet('');
+                  setNotes('');
+                  setStartDate(todayInput());
+                  setExpectedOpuDate('');
+                  setToastMessage('New cycle draft started. Choose cycle type and protocol below.');
+                  setTimeout(() => setToastMessage(null), 3000);
+                  document.getElementById('cycle-creation-form')?.scrollIntoView({ behavior: 'smooth' });
+                }}
+                className="flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition shadow-2xs active:scale-[0.99]"
+              >
+                <span>+</span>
+                <span>Add New</span>
+              </button>
             </div>
           </div>
 
-          <div className="max-h-44 overflow-auto rounded-lg border border-slate-200">
+          <div className="max-h-[360px] overflow-auto rounded-lg border border-slate-200">
             <table className="min-w-full text-left text-xs">
-              <thead className="sticky top-0 z-10 bg-slate-50 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+              <thead className="sticky top-0 z-10 bg-slate-50 text-[10px] font-semibold uppercase tracking-wide text-slate-500 border-b border-slate-200">
                 <tr>
-                  <th className="px-2.5 py-1.5">Go To</th>
-                  <th className="px-2.5 py-1.5">Cycle Id</th>
-                  <th className="px-2.5 py-1.5">Type</th>
-                  <th className="px-2.5 py-1.5">Cycle Date</th>
-                  <th className="px-2.5 py-1.5">Post Treatment</th>
-                  <th className="px-2.5 py-1.5">Advice</th>
+                  <th className="px-2.5 py-2 whitespace-nowrap">Go To</th>
+                  <th className="px-2.5 py-2 whitespace-nowrap">Cycle Id</th>
+                  <th className="px-2.5 py-2 min-w-[140px]">Type</th>
+                  <th className="px-2.5 py-2 whitespace-nowrap">Cycle Date</th>
+                  <th className="px-2.5 py-2 min-w-[260px]">Post Treatment</th>
+                  <th className="px-2.5 py-2 min-w-[220px]">Advice</th>
                 </tr>
               </thead>
               <tbody>
@@ -413,29 +413,27 @@ export function CycleCreationForm() {
                     <tr
                       key={row.cycleId}
                       onClick={() => selectSavedCycle(row, false)}
-                      className={`border-t border-slate-100 cursor-pointer transition-colors ${
-                        isSelected ? 'bg-purple-100/60 ring-1 ring-purple-300' : 'hover:bg-purple-50/70'
-                      }`}
+                      className={`border-t border-slate-100 cursor-pointer transition-colors ${isSelected ? 'bg-purple-100/60 ring-1 ring-purple-300' : 'hover:bg-purple-50/70'
+                        }`}
                     >
-                      <td className="px-2.5 py-1.5">
+                      <td className="px-2.5 py-2 align-top whitespace-nowrap">
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             selectSavedCycle(row, false);
                           }}
-                          className={`rounded px-2 py-0.5 text-[11px] font-semibold transition shadow-2xs inline-flex items-center gap-1 active:scale-95 ${
-                            isSelected
+                          className={`rounded px-2 py-0.5 text-[11px] font-semibold transition shadow-sm inline-flex items-center gap-1 active:scale-95 ${isSelected
                               ? 'bg-emerald-600 text-white hover:bg-emerald-700'
                               : 'bg-[#6345A6] hover:bg-[#553890] text-white'
-                          }`}
+                            }`}
                           title={`Select cycle ${row.cycleId} and view monitoring sheet below`}
                         >
                           <span>{isSelected ? 'Viewing' : 'Select'}</span>
                           <span className="text-[10px]">{isSelected ? '✓' : '↓'}</span>
                         </button>
                       </td>
-                      <td className="px-2.5 py-1.5 font-semibold text-slate-800 font-mono">
+                      <td className="px-2.5 py-2 align-top font-semibold text-slate-800 font-mono whitespace-nowrap">
                         {row.cycleId}
                         {isSelected && (
                           <span className="ml-1.5 rounded-full bg-purple-200 text-purple-900 px-1.5 py-0.5 text-[9px] font-bold">
@@ -443,12 +441,12 @@ export function CycleCreationForm() {
                           </span>
                         )}
                       </td>
-                      <td className="px-2.5 py-1.5 text-slate-700">{row.typeLabel}</td>
-                      <td className="px-2.5 py-1.5 text-slate-600">{row.cycleDate || '—'}</td>
-                      <td className="max-w-[200px] truncate px-2.5 py-1.5 text-slate-600" title={row.postTreatment}>
+                      <td className="px-2.5 py-2 align-top text-slate-700 leading-snug">{row.typeLabel}</td>
+                      <td className="px-2.5 py-2 align-top text-slate-600 whitespace-nowrap">{row.cycleDate || '—'}</td>
+                      <td className="min-w-[260px] max-w-[380px] px-2.5 py-2 align-top whitespace-pre-line break-words text-[11px] leading-relaxed text-slate-700">
                         {row.postTreatment || '—'}
                       </td>
-                      <td className="max-w-[200px] truncate px-2.5 py-1.5 text-slate-600" title={row.advice}>
+                      <td className="min-w-[220px] max-w-[310px] px-2.5 py-2 align-top whitespace-pre-line break-words text-[11px] leading-relaxed text-slate-700">
                         {row.advice || '—'}
                       </td>
                     </tr>
@@ -514,11 +512,10 @@ export function CycleCreationForm() {
                       key={item.value}
                       type="button"
                       onClick={() => setCycleType(item.value)}
-                      className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left transition ${
-                        active
+                      className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left transition ${active
                           ? 'border-[#6345A6] bg-purple-50 ring-1 ring-[#6345A6]/30'
                           : 'border-slate-200 bg-white hover:border-purple-300 hover:bg-purple-50/40'
-                      }`}
+                        }`}
                     >
                       <span
                         className={`flex h-6 w-7 shrink-0 items-center justify-center rounded-md text-[9px] font-black text-white ${meta.tone}`}
@@ -543,9 +540,9 @@ export function CycleCreationForm() {
               <div className="min-w-0 flex-1 space-y-1">
                 {(cycleType === 'IUI'
                   ? (['Fresh', 'Frozen'] as const).map((group) => ({
-                      group,
-                      items: IUI_TREATMENT_OPTIONS.filter((item) => item.group === group),
-                    }))
+                    group,
+                    items: IUI_TREATMENT_OPTIONS.filter((item) => item.group === group),
+                  }))
                   : [{ group: '', items: TREATMENT_TYPES }]
                 ).map(({ group, items }) => (
                   <div key={group || 'all'} className="flex flex-wrap items-center gap-1.5">
@@ -559,11 +556,10 @@ export function CycleCreationForm() {
                           key={item.value}
                           type="button"
                           onClick={() => setTreatmentType(item.value)}
-                          className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
-                            active
+                          className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${active
                               ? 'border-[#6345A6] bg-[#6345A6] text-white shadow-2xs'
                               : 'border-slate-200 bg-white text-slate-700 hover:border-purple-300 hover:text-[#6345A6]'
-                          }`}
+                            }`}
                         >
                           {item.label}
                         </button>
@@ -671,26 +667,25 @@ export function CycleCreationForm() {
             </div>
 
             {/* SMART Application Cycle Entry Module Tabs */}
-            <div className="pt-1">
-              <div className="rounded-xl border border-purple-100 bg-gradient-to-r from-purple-50/90 via-slate-50 to-amber-50/40 px-2.5 py-1.5 shadow-2xs flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#6345A6] text-white text-[11px] font-bold">
+            <div className="pt-0.5">
+              <div className="rounded-lg border border-purple-100 bg-gradient-to-r from-purple-50/90 via-slate-50 to-amber-50/40 px-2 py-1 shadow-sm flex flex-wrap items-center justify-between gap-1.5">
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex h-5 w-5 items-center justify-center rounded-md bg-[#6345A6] text-white text-[10px] font-bold">
                     ⚙️
                   </div>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-purple-900">
-                    Cycle Entry Module
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-purple-900">
+                    Cycle Entry
                   </span>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1 bg-white/90 p-0.5 rounded-lg border border-purple-100/80 text-[11px] font-semibold">
+                <div className="flex flex-wrap items-center gap-0.5 bg-white/90 p-0.5 rounded-md border border-purple-100/80 text-[11px] font-semibold">
                   <button
                     type="button"
                     onClick={() => setActiveSmartTab(activeSmartTab === 'history' ? 'none' : 'history')}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md transition cursor-pointer ${
-                      activeSmartTab === 'history'
-                        ? 'bg-[#6345A6] text-white font-bold'
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded transition cursor-pointer ${activeSmartTab === 'history'
+                        ? 'bg-[#6345A6] text-white font-bold shadow-sm'
                         : 'text-slate-600 hover:text-purple-700 hover:bg-purple-50/70'
-                    }`}
+                      }`}
                   >
                     <span>📋</span>
                     <span>History</span>
@@ -699,11 +694,10 @@ export function CycleCreationForm() {
                   <button
                     type="button"
                     onClick={() => setActiveSmartTab(activeSmartTab === 'survival' ? 'none' : 'survival')}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md transition cursor-pointer ${
-                      activeSmartTab === 'survival'
-                        ? 'bg-[#6345A6] text-white font-bold'
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded transition cursor-pointer ${activeSmartTab === 'survival'
+                        ? 'bg-[#6345A6] text-white font-bold shadow-sm'
                         : 'text-slate-600 hover:text-purple-700 hover:bg-purple-50/70'
-                    }`}
+                      }`}
                   >
                     <span>🧬</span>
                     <span>Survival Report</span>
@@ -714,10 +708,10 @@ export function CycleCreationForm() {
                     onClick={() => {
                       document.getElementById('cycle-monitoring-section')?.scrollIntoView({ behavior: 'smooth' });
                     }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-slate-600 hover:text-purple-700 hover:bg-purple-50/70 transition cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-slate-600 hover:text-purple-700 hover:bg-purple-50/70 transition cursor-pointer"
                   >
                     <span>📊</span>
-                    <span>Monitoring Chart</span>
+                    <span>Monitoring</span>
                   </button>
 
                   <button
@@ -730,7 +724,7 @@ export function CycleCreationForm() {
                         router.push('/cycle/entry');
                       }
                     }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 transition cursor-pointer font-bold"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 transition cursor-pointer font-bold"
                     title="Open Cycle Retrieval"
                   >
                     <span>🧪</span>
@@ -740,44 +734,43 @@ export function CycleCreationForm() {
                   <button
                     type="button"
                     onClick={() => setActiveSmartTab(activeSmartTab === 'outcome' ? 'none' : 'outcome')}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md transition cursor-pointer ${
-                      activeSmartTab === 'outcome'
-                        ? 'bg-[#6345A6] text-white font-bold'
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded transition cursor-pointer ${activeSmartTab === 'outcome'
+                        ? 'bg-[#6345A6] text-white font-bold shadow-sm'
                         : 'text-slate-600 hover:text-purple-700 hover:bg-purple-50/70'
-                    }`}
+                      }`}
                   >
                     <span>🎯</span>
                     <span>Outcome</span>
                   </button>
                 </div>
 
-                <div className="flex items-center gap-1 bg-purple-100/70 text-purple-900 border border-purple-200/80 px-2 py-0.5 rounded-md text-[11px] font-mono font-bold">
-                  <span className="text-[9px] uppercase tracking-wider text-purple-600 font-sans font-semibold">CycID:</span>
+                <div className="flex items-center gap-1 bg-purple-100/70 text-purple-900 border border-purple-200/80 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold shrink-0">
+                  <span className="text-[9px] uppercase tracking-wider text-purple-600 font-sans font-semibold">ID:</span>
                   <span>{cycleId || '—'}</span>
                 </div>
               </div>
 
               {/* Inline Smart Tab Content Panel */}
               {activeSmartTab !== 'none' && (
-                <div className="mt-2 rounded-xl border border-purple-200/90 bg-white p-3 shadow-xs transition-all animate-fadeIn">
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-2 mb-3">
-                    <div className="flex items-center gap-2">
-                      <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-purple-100 text-[#6345A6] text-xs font-bold">
+                <div className="mt-1.5 rounded-lg border border-purple-200/90 bg-white p-2 shadow-sm transition-all">
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-1.5 mb-2">
+                    <div className="flex items-center gap-1.5">
+                      <span className="flex h-5 w-5 items-center justify-center rounded-md bg-purple-100 text-[#6345A6] text-[10px] font-bold">
                         {activeSmartTab === 'survival' ? '🧬' : activeSmartTab === 'history' ? '📋' : '🎯'}
                       </span>
-                      <div>
-                        <h3 className="font-bold text-slate-900 text-sm capitalize leading-tight">
+                      <div className="flex flex-wrap items-baseline gap-2">
+                        <h3 className="font-bold text-slate-900 text-xs capitalize leading-tight">
                           {activeSmartTab === 'survival' ? 'Survival Report & Semen Analysis' : activeSmartTab === 'history' ? 'Patient History & Previous Attempts' : 'Cycle Clinical Outcome'}
                         </h3>
-                        <p className="text-[11px] text-slate-500 font-mono">
-                          Active Cycle ID: <strong className="text-purple-700">{cycleId || '—'}</strong>
-                        </p>
+                        <span className="text-[10px] text-slate-500 font-mono">
+                          Cycle: <strong className="text-purple-700">{cycleId || '—'}</strong>
+                        </span>
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => setActiveSmartTab('none')}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-rose-600 rounded-lg px-2.5 py-1 hover:bg-rose-50 transition border border-transparent hover:border-rose-100 cursor-pointer"
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-rose-600 rounded-md px-2 py-0.5 hover:bg-rose-50 transition border border-transparent hover:border-rose-100 cursor-pointer"
                     >
                       <span>✕</span>
                       <span>Close</span>
@@ -790,7 +783,7 @@ export function CycleCreationForm() {
                       {activeSmartTab === 'outcome' && <CycleOutcomeTab cycleId={cycleId} />}
                     </>
                   ) : (
-                    <div className="rounded-xl border border-dashed border-amber-200 bg-amber-50/50 p-6 text-center text-xs text-amber-800">
+                    <div className="rounded-lg border border-dashed border-amber-200 bg-amber-50/50 p-4 text-center text-xs text-amber-800">
                       Please select an existing cycle from the list above or save this draft first to enter {activeSmartTab}.
                     </div>
                   )}
@@ -802,69 +795,68 @@ export function CycleCreationForm() {
             <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center">
               <label className={labelCls}>Protocol</label>
               <div className="min-w-0 flex-1 flex flex-wrap items-center gap-x-4 gap-y-1">
-                  {MONITORING_SHEET_OPTIONS.map((item) => {
-                    const isExistingCycle = Boolean(cycleId && cycleId !== 'draft' && savedCycles.some((c) => c.cycleId === cycleId));
-                    const currentSaved = savedCycles.find((c) => c.cycleId === cycleId);
-                    const filledSheet = currentSaved?.monitoringSheet || monitoringSheet || 'Antagonist';
-                    const allowed = isExistingCycle
-                      ? item.value === filledSheet
-                      : isMonitoringSheetAllowed(cycleType, item.value, treatmentType);
-                    const disabled = !allowed;
-                    return (
-                      <label
-                        key={item.value}
-                        title={
-                          isExistingCycle && disabled
-                            ? 'Disabled: Only filled monitoring sheet data is available for this cycle'
-                            : undefined
-                        }
-                        className={`flex items-center gap-1.5 text-xs font-medium transition ${
-                          !disabled ? 'text-slate-700 hover:text-purple-700 cursor-pointer' : 'cursor-not-allowed opacity-40 text-slate-400'
+                {MONITORING_SHEET_OPTIONS.map((item) => {
+                  const isExistingCycle = Boolean(cycleId && cycleId !== 'draft' && savedCycles.some((c) => c.cycleId === cycleId));
+                  const currentSaved = savedCycles.find((c) => c.cycleId === cycleId);
+                  const filledSheet = currentSaved?.monitoringSheet || monitoringSheet || 'Antagonist';
+                  const allowed = isExistingCycle
+                    ? item.value === filledSheet
+                    : isMonitoringSheetAllowed(cycleType, item.value, treatmentType);
+                  const disabled = !allowed;
+                  return (
+                    <label
+                      key={item.value}
+                      title={
+                        isExistingCycle && disabled
+                          ? 'Disabled: Only filled monitoring sheet data is available for this cycle'
+                          : undefined
+                      }
+                      className={`flex items-center gap-1.5 text-xs font-medium transition ${!disabled ? 'text-slate-700 hover:text-purple-700 cursor-pointer' : 'cursor-not-allowed opacity-40 text-slate-400'
                         }`}
-                      >
-                        <input
-                          type="radio"
-                          name="monitoringSheet"
-                          value={item.value}
-                          checked={monitoringSheet === item.value}
-                          disabled={disabled}
-                          onChange={() => {
-                            if (!disabled) setMonitoringSheet(item.value);
-                          }}
-                          className="h-3.5 w-3.5 accent-[#6345A6] disabled:cursor-not-allowed"
-                        />
-                        <span>{item.label}</span>
-                        {!disabled && (
-                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" title="Valid protocol for this cycle" />
-                        )}
-                        {isExistingCycle && !disabled && (
-                          <span className="ml-0.5 text-[9px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-1">
-                            ✓ Filled
-                          </span>
-                        )}
-                      </label>
-                    );
-                  })}
-                  <span className="text-[10px] text-slate-400 ml-auto">{monitoringSheetHint(cycleType, treatmentType)}</span>
+                    >
+                      <input
+                        type="radio"
+                        name="monitoringSheet"
+                        value={item.value}
+                        checked={monitoringSheet === item.value}
+                        disabled={disabled}
+                        onChange={() => {
+                          if (!disabled) setMonitoringSheet(item.value);
+                        }}
+                        className="h-3.5 w-3.5 accent-[#6345A6] disabled:cursor-not-allowed"
+                      />
+                      <span>{item.label}</span>
+                      {!disabled && (
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" title="Valid protocol for this cycle" />
+                      )}
+                      {isExistingCycle && !disabled && (
+                        <span className="ml-0.5 text-[9px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-1">
+                          ✓ Filled
+                        </span>
+                      )}
+                    </label>
+                  );
+                })}
+                <span className="text-[10px] text-slate-400 ml-auto">{monitoringSheetHint(cycleType, treatmentType)}</span>
               </div>
             </div>
 
             {/* Dedicated Cycle Monitoring Sheet Section */}
             <div
               id="cycle-monitoring-section"
-              className="scroll-mt-4 rounded-xl border border-purple-200 bg-slate-50/60 p-3 shadow-xs space-y-2.5"
+              className="scroll-mt-4 rounded-xl border border-purple-200 bg-slate-50/60 p-2 shadow-sm space-y-1.5"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-purple-100 pb-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-purple-100 pb-1.5">
                 <div className="flex items-center gap-2">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#6345A6] text-white text-xs shadow-2xs">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[#6345A6] text-white text-[11px] shadow-sm">
                     📊
                   </span>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-xs sm:text-sm font-bold text-slate-900">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <h3 className="text-xs font-bold text-slate-900">
                       Cycle Monitoring Sheet
                     </h3>
                     {cycleId && (
-                      <span className="rounded-full bg-purple-100 px-2 py-0.5 font-mono text-[11px] font-bold text-purple-800 border border-purple-200">
+                      <span className="rounded-full bg-purple-100 px-2 py-0.5 font-mono text-[10px] font-bold text-purple-800 border border-purple-200">
                         {cycleId}
                       </span>
                     )}
@@ -885,7 +877,7 @@ export function CycleCreationForm() {
                       router.push('/cycle/entry');
                     }
                   }}
-                  className="flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white shadow-2xs transition active:scale-95"
+                  className="flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-2.5 py-1 text-[11px] font-bold text-white shadow-sm transition active:scale-95"
                   title="Proceed to Cycle Retrieval Screen"
                 >
                   <span>Next: Go to Cycle Retrieval Screen</span>
