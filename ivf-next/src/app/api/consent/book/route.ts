@@ -153,6 +153,7 @@ export async function GET(req: NextRequest) {
     headers: {
       'Content-Type': 'application/pdf',
       'Content-Disposition': `${isPreview ? 'inline' : 'attachment'}; filename="${resolved.safeName}"`,
+      'X-Content-Type-Options': 'nosniff',
       'Cache-Control': 'no-store',
     },
   });

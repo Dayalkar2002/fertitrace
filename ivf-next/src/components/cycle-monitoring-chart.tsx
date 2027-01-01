@@ -159,32 +159,32 @@ export function CycleMonitoringChart({ option, cycleId }: CycleMonitoringChartPr
   }
 
   return (
-    <section className="rounded-2xl border border-stone-300 bg-white p-4 shadow-sm">
-      <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="rounded bg-[#a66c18] px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
-              {getMonitoringSheetLabel(option)}
+    <section className="rounded-xl border border-stone-300 bg-white px-2.5 py-2 shadow-sm">
+      {/* Compact Header Row */}
+      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <span className="rounded bg-[#a66c18] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white shrink-0">
+            {getMonitoringSheetLabel(option)}
+          </span>
+          <h3 className="text-xs sm:text-sm font-extrabold uppercase tracking-tight text-slate-800 truncate">
+            {layout.title}
+          </h3>
+          {cycleId && cycleId !== 'draft' && (
+            <span className="rounded-full bg-emerald-50 text-emerald-800 px-2 py-0.5 text-[10px] font-bold border border-emerald-300 shrink-0">
+              {cycleId}
             </span>
-            {cycleId && cycleId !== 'draft' && (
-              <span className="rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 text-[11px] font-bold border border-emerald-300">
-                Cycle: {cycleId}
-              </span>
-            )}
-            {loadingDb && (
-              <span className="text-[11px] text-amber-700 italic animate-pulse">Loading saved chart…</span>
-            )}
-            {dbLoaded && !loadingDb && (
-              <span className="text-[11px] text-emerald-700 font-medium">✓ Loaded from records</span>
-            )}
-          </div>
-          <h3 className="mt-1 text-base font-extrabold uppercase tracking-wide text-slate-800">{layout.title}</h3>
-          <p className="mt-0.5 text-xs text-slate-500">{layout.hint}</p>
+          )}
+          {loadingDb && (
+            <span className="text-[10px] text-amber-700 italic animate-pulse">Loading…</span>
+          )}
+          {dbLoaded && !loadingDb && (
+            <span className="text-[10px] text-emerald-700 font-semibold">✓ Loaded</span>
+          )}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           {toastMessage && (
-            <span className="rounded-lg bg-emerald-50 border border-emerald-300 px-3 py-1 text-xs font-semibold text-emerald-800 animate-fadeIn">
+            <span className="rounded-md bg-emerald-50 border border-emerald-300 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
               {toastMessage}
             </span>
           )}
@@ -193,7 +193,7 @@ export function CycleMonitoringChart({ option, cycleId }: CycleMonitoringChartPr
               type="button"
               disabled={savingDb}
               onClick={() => void handleSaveChart()}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#a66c18] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#855512] active:scale-95 disabled:opacity-50"
+              className="inline-flex items-center gap-1 rounded-lg bg-[#a66c18] px-3 py-1 text-[11px] font-bold text-white shadow-sm transition hover:bg-[#855512] active:scale-95 disabled:opacity-50"
             >
               <span>{savingDb ? 'Saving…' : '💾 Save Chart'}</span>
             </button>
@@ -201,43 +201,75 @@ export function CycleMonitoringChart({ option, cycleId }: CycleMonitoringChartPr
         </div>
       </div>
 
-      {/* Clinical Color Key matching legacy smart Cycle.aspx */}
-      <div className="mb-3 flex flex-wrap items-center gap-1.5 rounded-xl border border-stone-200 bg-stone-50/90 px-3 py-2 text-xs">
-        <span className="font-extrabold uppercase tracking-wider text-[10px] text-stone-600 mr-1">
-          Clinical Colors:
+      {/* Compact Clinical Color Legend */}
+      <div className="mb-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 rounded-lg border border-stone-200 bg-stone-50/90 px-2 py-1 text-[10px]">
+        <span className="font-extrabold uppercase tracking-wider text-[9px] text-stone-500 mr-0.5">
+          Colors:
         </span>
-        <span className="inline-flex items-center gap-1 rounded-full border border-stone-300 bg-white px-2 py-0.5 text-[10px] font-bold text-slate-800 shadow-2xs">
-          <span className="h-2 w-2 rounded-full border border-slate-400 bg-white" />
-          Day 0 (Baseline)
+        <span className="inline-flex items-center gap-1 rounded-full border border-stone-300 bg-white px-1.5 py-[2px] font-bold text-slate-800">
+          <span className="h-1.5 w-1.5 rounded-full border border-slate-400 bg-white" />
+          Day 0
         </span>
-        <span className="inline-flex items-center gap-1 rounded-full border border-rose-300 bg-[#f8bbd0] px-2 py-0.5 text-[10px] font-bold text-[#881337] shadow-2xs">
-          <span className="h-2 w-2 rounded-full bg-[#f472b6]" />
-          Day 1 (Stim Start)
+        <span className="inline-flex items-center gap-1 rounded-full border border-rose-300 bg-[#f8bbd0] px-1.5 py-[2px] font-bold text-[#881337]">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#f472b6]" />
+          Day 1
         </span>
-        <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-[#ffeb3b] px-2 py-0.5 text-[10px] font-bold text-[#713f12] shadow-2xs">
-          <span className="h-2 w-2 rounded-full bg-amber-500" />
-          Antagonist / Day 6
+        <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-[#ffeb3b] px-1.5 py-[2px] font-bold text-[#713f12]">
+          <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+          Day 6 / Antag.
         </span>
-        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400 bg-[#81c784] px-2 py-0.5 text-[10px] font-bold text-[#14532d] shadow-2xs">
-          <span className="h-2 w-2 rounded-full bg-emerald-700" />
+        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400 bg-[#81c784] px-1.5 py-[2px] font-bold text-[#14532d]">
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-700" />
           Trigger / HCG
         </span>
-        <span className="inline-flex items-center gap-1 rounded-full border border-rose-600 bg-[#ef5350] px-2 py-0.5 text-[10px] font-bold text-white shadow-2xs">
-          <span className="h-2 w-2 rounded-full bg-white" />
-          OPU Retrieval
+        <span className="inline-flex items-center gap-1 rounded-full border border-rose-600 bg-[#ef5350] px-1.5 py-[2px] font-bold text-white">
+          <span className="h-1.5 w-1.5 rounded-full bg-white" />
+          OPU
         </span>
-        <span className="inline-flex items-center gap-1 rounded-full border border-purple-300 bg-[#ce93d8] px-2 py-0.5 text-[10px] font-bold text-[#4a044e] shadow-2xs">
-          <span className="h-2 w-2 rounded-full bg-purple-700" />
-          Prog. Conversion
+        <span className="inline-flex items-center gap-1 rounded-full border border-purple-300 bg-[#ce93d8] px-1.5 py-[2px] font-bold text-[#4a044e]">
+          <span className="h-1.5 w-1.5 rounded-full bg-purple-700" />
+          Prog. Conv.
         </span>
-        <span className="inline-flex items-center gap-1 rounded-full border border-lime-300 bg-[#d0e4a6] px-2 py-0.5 text-[10px] font-bold text-[#2d4a12] shadow-2xs">
-          <span className="h-2 w-2 rounded-full bg-lime-700" />
-          Stimulation Days
+        <span className="inline-flex items-center gap-1 rounded-full border border-lime-300 bg-[#d0e4a6] px-1.5 py-[2px] font-bold text-[#2d4a12]">
+          <span className="h-1.5 w-1.5 rounded-full bg-lime-700" />
+          Stim Days
         </span>
+        {layout.hint && (
+          <span className="hidden xl:inline ml-auto truncate text-[10px] text-slate-400 max-w-[300px]" title={layout.hint}>
+            {layout.hint}
+          </span>
+        )}
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-stone-300 shadow-xs">
-        <table className="min-w-full border-collapse text-left text-xs">
+      {/* Fit-to-Window Grid Table */}
+      <div className="overflow-x-auto rounded-lg border border-stone-300">
+        <table
+          className={`w-full table-fixed border-collapse text-left text-[11px] ${
+            layout.orientation === 'day-rows' ? 'min-w-[920px] lg:min-w-0' : 'min-w-[780px] lg:min-w-0'
+          }`}
+        >
+          {layout.orientation === 'day-rows' ? (
+            <colgroup>
+              {layout.columns.map((col) => {
+                const w =
+                  col.key === 'date'
+                    ? '12%'
+                    : col.key === 'day'
+                      ? '5%'
+                      : col.key === 'remarks'
+                        ? '15%'
+                        : '8.5%';
+                return <col key={col.key} style={{ width: w }} />;
+              })}
+            </colgroup>
+          ) : (
+            <colgroup>
+              <col style={{ width: '132px' }} />
+              {layout.columns.map((col) => (
+                <col key={col.key} />
+              ))}
+            </colgroup>
+          )}
           <thead>
             {hasGroups && (
               <tr className="bg-[#a66c18] text-white">
@@ -245,7 +277,7 @@ export function CycleMonitoringChart({ option, cycleId }: CycleMonitoringChartPr
                   <th
                     key={`${group.label}-${index}`}
                     colSpan={group.span}
-                    className={`px-2 py-1.5 text-center text-[11px] font-extrabold uppercase tracking-wide text-white ${
+                    className={`px-1 py-1 text-center text-[10px] font-extrabold uppercase tracking-wide text-white ${
                       group.label ? 'border-x border-b border-[#855512]' : ''
                     }`}
                   >
@@ -256,23 +288,31 @@ export function CycleMonitoringChart({ option, cycleId }: CycleMonitoringChartPr
             )}
             <tr>
               {layout.orientation === 'day-rows' ? null : (
-                <th className="sticky left-0 z-20 min-w-[10.5rem] border-b border-r border-[#855512] bg-[#a66c18] px-3 py-2 text-left font-bold text-white uppercase tracking-wider text-[11px] shadow-sm">
+                <th className="sticky left-0 z-20 border-b border-r border-[#855512] bg-[#a66c18] px-2 py-1 text-left font-bold text-white uppercase tracking-wide text-[10px]">
                   Parameter
                 </th>
               )}
               {layout.columns.map((col) => {
                 const colColor = resolveMonSheetColumnColor(option, col.key, values);
+                const sub =
+                  colColor.name !== 'Sage' &&
+                  colColor.name !== 'White' &&
+                  colColor.description &&
+                  !colColor.description.toLowerCase().includes('saved clinical')
+                    ? colColor.description
+                    : '';
                 return (
                   <th
                     key={col.key}
                     style={{ backgroundColor: colColor.bg, color: colColor.text }}
-                    className="min-w-[7.5rem] border-b border-r border-black/15 px-2 py-2 text-center font-bold text-xs shadow-2xs transition-colors"
+                    className="border-b border-r border-black/15 px-1 py-1 text-center font-bold text-[11px] leading-tight transition-colors"
+                    title={sub ? `${col.label} — ${sub}` : col.label}
                   >
                     <div className="flex flex-col items-center">
-                      <span className="font-extrabold">{col.label}</span>
-                      {colColor.name !== 'Sage' && colColor.name !== 'White' && (
-                        <span className="text-[9px] font-bold uppercase tracking-tight opacity-85">
-                          {colColor.description}
+                      <span className="truncate max-w-full font-extrabold">{col.label}</span>
+                      {sub && (
+                        <span className="truncate max-w-full text-[8.5px] font-bold uppercase tracking-tight opacity-80 leading-none mt-0.5">
+                          {sub}
                         </span>
                       )}
                     </div>
@@ -304,14 +344,16 @@ export function CycleMonitoringChart({ option, cycleId }: CycleMonitoringChartPr
                       className="border-b border-black/10 transition-colors"
                     >
                       {layout.columns.map((col) => (
-                        <td key={col.key} className="border-r border-black/10 px-1 py-1">
+                        <td key={col.key} className="border-r border-black/10 px-0.5 py-0.5">
                           <input
                             type={col.key === 'date' ? 'date' : 'text'}
                             readOnly={col.key === 'day'}
                             value={values[rowKey]?.[col.key] ?? ''}
                             onChange={(e) => updateCell(rowKey, col.key, e.target.value)}
                             style={{ color: rowColor.text }}
-                            className="h-8 w-full min-w-[6.5rem] rounded-md border border-black/15 bg-white/45 px-2 text-sm font-semibold transition read-only:bg-white/60 read-only:font-bold hover:bg-white/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#a66c18]"
+                            className={`h-[26px] w-full min-w-0 rounded border border-black/15 bg-white/50 font-semibold transition read-only:bg-white/65 read-only:font-bold read-only:text-center hover:bg-white/80 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#a66c18] ${
+                              col.key === 'date' ? 'px-1 text-[10.5px]' : 'px-1.5 text-[11.5px]'
+                            }`}
                           />
                         </td>
                       ))}
@@ -319,8 +361,8 @@ export function CycleMonitoringChart({ option, cycleId }: CycleMonitoringChartPr
                   );
                 })
               : layout.rows.map((row) => (
-                  <tr key={row.key} className="border-b border-slate-200">
-                    <th className="sticky left-0 z-10 border-r border-[#855512]/40 bg-[#a66c18] px-3 py-1.5 text-left font-semibold text-white text-xs whitespace-nowrap shadow-xs">
+                  <tr key={row.key} className="border-b border-slate-200/80 last:border-b-0">
+                    <th className="sticky left-0 z-10 border-r border-[#855512]/40 bg-[#a66c18] px-2 py-0.5 text-left font-semibold text-white text-[11px] leading-tight whitespace-nowrap truncate" title={row.label}>
                       {row.label}
                     </th>
                     {layout.columns.map((col) => {
@@ -329,14 +371,16 @@ export function CycleMonitoringChart({ option, cycleId }: CycleMonitoringChartPr
                         <td
                           key={col.key}
                           style={{ backgroundColor: colColor.bg }}
-                          className="border-b border-r border-black/10 px-1 py-1 transition-colors"
+                          className="border-b border-r border-black/10 px-0.5 py-0.5 transition-colors last:border-r-0"
                         >
                           <input
                             type={row.kind === 'date' ? 'date' : row.kind === 'number' ? 'number' : 'text'}
                             value={values[row.key]?.[col.key] ?? ''}
                             onChange={(e) => updateCell(row.key, col.key, e.target.value)}
                             style={{ color: colColor.text }}
-                            className="h-8 w-full min-w-[6.5rem] rounded-md border border-black/15 bg-white/45 px-2 text-sm font-semibold transition placeholder:text-slate-400 hover:bg-white/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#a66c18]"
+                            className={`h-[24px] w-full min-w-0 rounded border border-black/15 bg-white/50 font-semibold transition placeholder:text-slate-400 hover:bg-white/80 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#a66c18] ${
+                              row.kind === 'date' ? 'px-1 text-[10.5px]' : 'px-1.5 text-[11.5px]'
+                            }`}
                           />
                         </td>
                       );
@@ -347,22 +391,22 @@ export function CycleMonitoringChart({ option, cycleId }: CycleMonitoringChartPr
         </table>
       </div>
       {layout.option === 'IUI' && (
-        <div className="mt-4 grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:grid-cols-2">
-          <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+        <div className="mt-2.5 grid gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 sm:grid-cols-[auto_1fr_1.5fr] sm:items-center">
+          <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
             <input
               type="checkbox"
               checked={values.meta?.terminated === 'yes'}
               onChange={(e) => updateCell('meta', 'terminated', e.target.checked ? 'yes' : '')}
-              className="h-4 w-4 accent-[#6345A6]"
+              className="h-3.5 w-3.5 accent-[#6345A6]"
             />
             Terminated
           </label>
-          <label className="block text-xs font-medium text-slate-600">
-            Reason
+          <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
+            <span className="shrink-0">Reason</span>
             <select
               value={values.meta?.reason ?? ''}
               onChange={(e) => updateCell('meta', 'reason', e.target.value)}
-              className="mt-1 h-9 w-full rounded-md border border-slate-200 bg-white px-2 text-sm"
+              className="h-7 w-full rounded-md border border-slate-200 bg-white px-2 text-xs font-normal"
             >
               <option value="">Select</option>
               {IUI_STOP_REASONS.map((reason) => (
@@ -372,12 +416,12 @@ export function CycleMonitoringChart({ option, cycleId }: CycleMonitoringChartPr
               ))}
             </select>
           </label>
-          <label className="block text-xs font-medium text-slate-600 sm:col-span-2">
-            Note
+          <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
+            <span className="shrink-0">Note</span>
             <input
               value={values.meta?.note ?? ''}
               onChange={(e) => updateCell('meta', 'note', e.target.value)}
-              className="mt-1 h-9 w-full rounded-md border border-slate-200 bg-white px-2 text-sm"
+              className="h-7 w-full rounded-md border border-slate-200 bg-white px-2 text-xs font-normal"
             />
           </label>
         </div>

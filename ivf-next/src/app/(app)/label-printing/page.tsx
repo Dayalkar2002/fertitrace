@@ -143,34 +143,35 @@ export default function LabelPrintingPage() {
   const activePat = useMemo(() => {
     const found = patients.find((p) => p.id === selectedPatId);
     if (found) {
-      const isFarah = found.id === 4 || found.id === 101 || (found.name && found.name.toLowerCase().includes('farah'));
       return {
         id: found.id,
+        satId: Number(found.satId || selectedPatient?.satelliteId || 0),
         name: found.name,
         refNo: found.refNo || `UHID-${found.id}`,
         partner: found.husbandName || '',
-        cycleId: found.cycleId || (isFarah ? 'CY2600456' : ''),
-        cycleDate: found.cycleDate || (isFarah ? '08/09/2026' : ''),
+        cycleId: found.cycleId || '',
+        cycleDate: found.cycleDate || '',
       };
     }
     if (selectedPatient) {
-      const isFarah = selectedPatient.id === 4 || selectedPatient.id === 101 || (selectedPatient.name && selectedPatient.name.toLowerCase().includes('farah'));
       return {
         id: selectedPatient.id,
+        satId: Number(selectedPatient.satelliteId || 0),
         name: selectedPatient.name,
         refNo: selectedPatient.uhid || `UHID-${selectedPatient.id}`,
         partner: selectedPatient.partner || '',
-        cycleId: (selectedPatient as any).cycleId || (isFarah ? 'CY2600456' : ''),
-        cycleDate: (selectedPatient as any).cycleDate || (isFarah ? '08/09/2026' : ''),
+        cycleId: (selectedPatient as any).cycleId || '',
+        cycleDate: (selectedPatient as any).cycleDate || '',
       };
     }
     return {
-      id: 101,
-      name: 'Farah Mohammed Khan',
-      refNo: 'CASE26001234',
-      partner: 'Mohammed Shaikh',
-      cycleId: 'CY2600456',
-      cycleDate: '08/09/2026',
+      id: 0,
+      satId: 0,
+      name: '',
+      refNo: '',
+      partner: '',
+      cycleId: '',
+      cycleDate: '',
     };
   }, [patients, selectedPatId, selectedPatient]);
 
@@ -191,95 +192,37 @@ export default function LabelPrintingPage() {
     return FERTITRACE_CONSUMABLES.find((c) => c.code === consumableCode) || FERTITRACE_CONSUMABLES[6];
   }, [consumableCode]);
 
-  // Fetch cycles of this patient
+  // Fetch cycles, IUI, Semen Cryo, ET, and BT of this patient
   useEffect(() => {
     const pid = activePat.id || selectedPatId;
-    if (!pid) return;
+    if (!pid) {
+      setPatientCycles([]);
+      setCycleId('');
+      return;
+    }
     setLoadingCycles(true);
 
     const headers: Record<string, string> = {};
     if (token) headers['Authorization'] = `Bearer ${token}`;
 
-    fetch(`/api/cycles/list?patId=${pid}&satId=0`, { headers })
+    fetch(`/api/cycles/list?patId=${pid}&satId=${activePat.satId || 0}&includeAll=1`, { headers })
       .then((res) => res.json())
       .then((data) => {
-        let rows: PatientCycleRow[] = data.data || [];
-        // Fallback: ensure cycles for this patient are present if DB returns no rows
-        if (rows.length === 0) {
-          const isFarah = pid === 4 || pid === 101 || (activePat.name && activePat.name.toLowerCase().includes('farah'));
-          const defaultCycleId = activePat.cycleId || (isFarah ? 'CY2600456' : `CY2600${String(pid).padStart(3, '0')}`);
-          rows = [
-            {
-              cycleId: defaultCycleId,
-              cycleType: 'IVF',
-              typeLabel: 'Fresh IVF Cycle',
-              cycleDate: activePat.cycleDate || '08/09/2026',
-              postTreatment: '',
-              advice: 'Active stimulation cycle',
-              monitoringSheet: 'IVF',
-            },
-          ];
-          if (isFarah) {
-            rows.push({
-              cycleId: 'CY2600123',
-              cycleType: 'ICSI',
-              typeLabel: 'ICSI Cycle',
-              cycleDate: '15/06/2026',
-              postTreatment: 'Completed',
-              advice: 'Previous completed cycle',
-              monitoringSheet: 'ICSI',
-            });
-            rows.push({
-              cycleId: 'CY2600321',
-              cycleType: 'FrozenEmbryos',
-              typeLabel: 'Frozen Embryo Transfer (FET)',
-              cycleDate: '22/07/2026',
-              postTreatment: 'Completed',
-              advice: 'FET cycle',
-              monitoringSheet: 'FET',
-            });
-          }
-        }
+        const rows: PatientCycleRow[] = Array.isArray(data.data) ? data.data : [];
         setPatientCycles(rows);
         if (rows.length > 0) {
-          if (!cycleId || !rows.some((r) => r.cycleId === cycleId)) {
-            setCycleId(rows[0].cycleId);
-          }
+          setCycleId((prev) => (prev && rows.some((r) => r.cycleId === prev) ? prev : rows[0].cycleId));
         } else {
           setCycleId('');
         }
       })
       .catch((err) => {
         console.warn('Failed to load cycles for patient:', err);
-        const isFarah = pid === 4 || pid === 101 || (activePat.name && activePat.name.toLowerCase().includes('farah'));
-        const fallbackId = activePat.cycleId || (isFarah ? 'CY2600456' : `CY2600${String(pid).padStart(3, '0')}`);
-        const fallbackRows: PatientCycleRow[] = [
-          {
-            cycleId: fallbackId,
-            cycleType: 'IVF',
-            typeLabel: 'Fresh IVF Cycle',
-            cycleDate: activePat.cycleDate || 'Active',
-            postTreatment: '',
-            advice: 'Active treatment cycle',
-            monitoringSheet: 'IVF',
-          },
-        ];
-        if (isFarah) {
-          fallbackRows.push({
-            cycleId: 'CY2600123',
-            cycleType: 'ICSI',
-            typeLabel: 'ICSI Cycle',
-            cycleDate: '15/06/2026',
-            postTreatment: 'Completed',
-            advice: 'Previous completed cycle',
-            monitoringSheet: 'ICSI',
-          });
-        }
-        setPatientCycles(fallbackRows);
-        setCycleId(fallbackId);
+        setPatientCycles([]);
+        setCycleId('');
       })
       .finally(() => setLoadingCycles(false));
-  }, [activePat.id, activePat.name, activePat.cycleId, activePat.cycleDate, selectedPatId, token]);
+  }, [activePat.id, activePat.satId, selectedPatId, token]);
 
   // Live preview QR string
   const livePreviewQRString = useMemo(() => {
@@ -597,11 +540,28 @@ export default function LabelPrintingPage() {
                 {patientCycles.length > 0 ? (
                   <select
                     value={cycleId}
-                    onChange={(e) => setCycleId(e.target.value)}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      setCycleId(nextId);
+                      const picked = patientCycles.find((r) => r.cycleId === nextId);
+                      if (picked?.sourceModule === 'SEMEN_CRYO') {
+                        setSpecimenType('SEMEN');
+                        setConsumableCode('13');
+                        setProcedureName('SELF HUSBAND FREEZING');
+                        if (picked.cryoLocation) setCryoLocation(picked.cryoLocation);
+                      } else if (picked?.sourceModule === 'IUI') {
+                        setSpecimenType('SEMEN');
+                        setConsumableCode('05');
+                        setProcedureName('IUI SINGLE HUSBAND');
+                      } else if (picked?.sourceModule === 'ET' || picked?.sourceModule === 'BT') {
+                        setSpecimenType('EMBRYO');
+                        setConsumableCode('11');
+                      }
+                    }}
                     className="h-8 w-full rounded-lg border border-slate-200 bg-slate-50/50 px-2.5 text-xs font-mono font-bold text-slate-800 focus:border-[#6345A6] focus:outline-hidden"
                   >
                     {patientCycles.map((cyc) => (
-                      <option key={cyc.cycleId} value={cyc.cycleId}>
+                      <option key={`${cyc.sourceModule || 'ART'}-${cyc.cycleId}`} value={cyc.cycleId}>
                         {cyc.cycleId} — {cyc.typeLabel || 'Cycle'} ({cyc.cycleDate || 'Active'})
                       </option>
                     ))}

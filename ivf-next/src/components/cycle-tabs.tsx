@@ -138,20 +138,20 @@ export function CycleHistoryTab({ cycleId }: TabProps) {
   }
 
   return (
-    <div className="space-y-6">
-      {/* 1. Patient Measurements & Vitals */}
-      <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-          <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-purple-50 text-[#6345A6] text-xs">
+    <div className="space-y-2">
+      {/* 1. Vitals + Clinical & Infertility History (unified compact grid) */}
+      <section className="rounded-lg border border-slate-200/90 bg-white p-2.5 shadow-sm space-y-2">
+        <div className="flex items-center justify-between border-b border-slate-100 pb-1">
+          <div className="flex items-center gap-1.5">
+            <span className="flex h-4 w-4 items-center justify-center rounded bg-purple-50 text-[#6345A6] text-[10px]">
               🩺
             </span>
-            <h4 className="font-bold text-slate-900 text-sm">Patient Vitals & Biometrics</h4>
+            <h4 className="font-bold text-slate-900 text-xs">Vitals, Clinical & Infertility History</h4>
           </div>
           {getBmiBadge(form.bmi)}
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-x-2 gap-y-1.5 sm:grid-cols-3 lg:grid-cols-6">
           <NumField
             label="Height"
             value={form.height}
@@ -166,152 +166,111 @@ export function CycleHistoryTab({ cycleId }: TabProps) {
             step={0.1}
             onChange={(v) => setForm((f) => ({ ...f, weight: v, bmi: calcBmi(f.height, v) }))}
           />
-          <NumField
-            label="Calculated BMI"
-            value={form.bmi}
-            readOnly
-            unit="kg/m²"
-          />
+          <NumField label="BMI" value={form.bmi} readOnly unit="kg/m²" />
           <SelectField
             label="Known Allergies"
             value={form.allergyId}
             options={masters.allergies}
             onChange={(v) => setForm((f) => ({ ...f, allergyId: v }))}
           />
-        </div>
-      </section>
-
-      {/* 2. Clinical History & Infertility Evaluation */}
-      <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs space-y-4">
-        <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-purple-50 text-[#6345A6] text-xs">
-            📋
-          </span>
-          <h4 className="font-bold text-slate-900 text-sm">Clinical & Infertility History</h4>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <TextArea
-            label="Medical / Surgical History"
-            value={form.medSurHistory}
-            className="sm:col-span-2 lg:col-span-4"
-            placeholder="Record prior laparoscopies, pelvic surgeries, thyroid, hypertension or systemic conditions…"
-            onChange={(v) => setForm((f) => ({ ...f, medSurHistory: v }))}
-          />
-
-          <NumField label="Gravida (ISG)" value={form.isg} onChange={(v) => setForm((f) => ({ ...f, isg: v }))} />
-          <NumField label="Para (ISP)" value={form.isp} onChange={(v) => setForm((f) => ({ ...f, isp: v }))} />
-          <NumField label="Abortion (IS Ab)" value={form.isAb} onChange={(v) => setForm((f) => ({ ...f, isAb: v }))} />
-          <NumField label="Ectopic (IS Ect)" value={form.isEct} onChange={(v) => setForm((f) => ({ ...f, isEct: v }))} />
-          <NumField label="Infertility Duration (Yrs)" value={form.isDuration} unit="yrs" step={0.5} onChange={(v) => setForm((f) => ({ ...f, isDuration: v }))} />
-
-          <DateField label="LMP (Last Menstrual Period)" value={form.hlmp} onChange={(v) => setForm((f) => ({ ...f, hlmp: v }))} />
-          <TextField label="HSG / Hysterosalpingography" value={form.hsg} placeholder="e.g. Bilateral tubes patent" onChange={(v) => setForm((f) => ({ ...f, hsg: v }))} />
-          <TextField label="Clinical Indication" value={form.indication} placeholder="e.g. Primary Infertility, DOR, PCOS" onChange={(v) => setForm((f) => ({ ...f, indication: v }))} />
-
           <SelectField
-            label="Stimulation Protocol"
+            label="Stim. Protocol"
             value={form.stimProtId}
             options={masters.stimProtocols}
             onChange={(v) => setForm((f) => ({ ...f, stimProtId: v }))}
           />
-          <DateField label="Evaluation Date" value={form.currentDate} onChange={(v) => setForm((f) => ({ ...f, currentDate: v }))} />
+          <DateField label="Eval Date" value={form.currentDate} onChange={(v) => setForm((f) => ({ ...f, currentDate: v }))} />
+
+          <NumField label="Gravida (ISG)" value={form.isg} onChange={(v) => setForm((f) => ({ ...f, isg: v }))} />
+          <NumField label="Para (ISP)" value={form.isp} onChange={(v) => setForm((f) => ({ ...f, isp: v }))} />
+          <NumField label="Abortion (Ab)" value={form.isAb} onChange={(v) => setForm((f) => ({ ...f, isAb: v }))} />
+          <NumField label="Ectopic (Ect)" value={form.isEct} onChange={(v) => setForm((f) => ({ ...f, isEct: v }))} />
+          <NumField label="Infert. Dur." value={form.isDuration} unit="yrs" step={0.5} onChange={(v) => setForm((f) => ({ ...f, isDuration: v }))} />
+          <DateField label="LMP" value={form.hlmp} onChange={(v) => setForm((f) => ({ ...f, hlmp: v }))} />
+
+          <TextField label="HSG" value={form.hsg} className="lg:col-span-2" placeholder="e.g. Bilateral tubes patent" onChange={(v) => setForm((f) => ({ ...f, hsg: v }))} />
+          <TextField label="Clinical Indication" value={form.indication} className="lg:col-span-2" placeholder="e.g. Primary Infertility, DOR, PCOS" onChange={(v) => setForm((f) => ({ ...f, indication: v }))} />
+          <TextField label="Medical / Surgical History" value={form.medSurHistory} className="col-span-2" placeholder="Prior surgeries, thyroid, HTN…" onChange={(v) => setForm((f) => ({ ...f, medSurHistory: v }))} />
         </div>
 
-        {/* Monitoring Sheet Protocol Selector */}
-        <div className="rounded-xl border border-purple-100 bg-purple-50/40 p-4 space-y-2">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-purple-900 uppercase tracking-wider">Protocol Monitoring Sheet :</span>
-          </div>
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            {MONITORING_SHEET_OPTIONS.map((item) => {
-              const allowed = isMonitoringSheetAllowed(cycleType, item.value, undefined);
-              const selected = form.monitoringSheet === item.value;
-              return (
-                <label
-                  key={item.value}
-                  className={`flex items-center gap-2.5 rounded-xl border p-2.5 text-xs transition cursor-pointer ${
-                    selected
-                      ? 'border-purple-400 bg-purple-100/70 text-purple-900 font-bold shadow-2xs'
-                      : allowed
-                      ? 'border-slate-200 bg-white text-slate-700 hover:border-purple-200 hover:bg-purple-50/30'
-                      : 'border-slate-100 bg-slate-50/60 text-slate-400 cursor-not-allowed opacity-50'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="historyMonitoringSheet"
-                    value={item.value}
-                    checked={selected}
-                    disabled={!allowed}
-                    onChange={() => {
-                      if (allowed) setForm((f) => ({ ...f, monitoringSheet: item.value }));
-                    }}
-                    className="accent-[#6345A6] h-3.5 w-3.5"
-                  />
-                  <span>{item.label}</span>
-                </label>
-              );
-            })}
-          </div>
-          <p className="text-[11px] text-slate-500">{monitoringSheetHint(cycleType)}</p>
+        {/* Inline compact Protocol Monitoring Sheet bar */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-purple-100 bg-purple-50/40 px-2.5 py-1.5">
+          <span className="text-[10px] font-extrabold text-purple-900 uppercase tracking-wider shrink-0">Protocol:</span>
+          {MONITORING_SHEET_OPTIONS.map((item) => {
+            const allowed = isMonitoringSheetAllowed(cycleType, item.value, undefined);
+            const selected = form.monitoringSheet === item.value;
+            return (
+              <label
+                key={item.value}
+                className={`inline-flex items-center gap-1 text-[11px] transition ${
+                  selected
+                    ? 'text-purple-900 font-bold cursor-pointer'
+                    : allowed
+                    ? 'text-slate-700 hover:text-purple-700 cursor-pointer'
+                    : 'text-slate-400 cursor-not-allowed opacity-50'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="historyMonitoringSheet"
+                  value={item.value}
+                  checked={selected}
+                  disabled={!allowed}
+                  onChange={() => {
+                    if (allowed) setForm((f) => ({ ...f, monitoringSheet: item.value }));
+                  }}
+                  className="accent-[#6345A6] h-3 w-3"
+                />
+                <span>{item.label}</span>
+              </label>
+            );
+          })}
+          <span className="ml-auto hidden xl:inline text-[10px] text-slate-500">{monitoringSheetHint(cycleType)}</span>
         </div>
 
-        {/* Attempt Statistics */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-          <NumField label="Total Prior Attempts" value={form.attemptCount} onChange={(v) => setForm((f) => ({ ...f, attemptCount: v }))} />
-          <NumField label="Previous Clinic Attempts" value={form.attemptPrev} onChange={(v) => setForm((f) => ({ ...f, attemptPrev: v }))} />
-          <NumField label="Elsewhere (EW) Attempts" value={form.attemptEw} onChange={(v) => setForm((f) => ({ ...f, attemptEw: v }))} />
-        </div>
-      </section>
-
-      {/* 3. Diagnostic Findings */}
-      <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs space-y-4">
-        <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-purple-50 text-[#6345A6] text-xs">
-            🔍
-          </span>
-          <h4 className="font-bold text-slate-900 text-sm">Diagnostic Findings & Etiology</h4>
-        </div>
-
-        <CheckboxGroup
-          label="Infertility Etiology Factors"
-          options={['idiopathic', 'if', 'mf', 'dor', 'ovu', 'tf', 'cf', 'endo', 'other'] as const}
-          values={form.findings}
-          onChange={(findings) => setForm((f) => ({ ...f, findings }))}
-        />
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+        {/* Compact Attempt Counters + Findings + Notes */}
+        <div className="grid grid-cols-2 gap-x-2 gap-y-1.5 sm:grid-cols-3 lg:grid-cols-6 pt-0.5">
+          <NumField label="Total Attempts" value={form.attemptCount} onChange={(v) => setForm((f) => ({ ...f, attemptCount: v }))} />
+          <NumField label="Prev. Clinic" value={form.attemptPrev} onChange={(v) => setForm((f) => ({ ...f, attemptPrev: v }))} />
+          <NumField label="Elsewhere (EW)" value={form.attemptEw} onChange={(v) => setForm((f) => ({ ...f, attemptEw: v }))} />
           <TextField
-            label="Other Findings Detail"
+            label="Other Findings"
             value={form.otherTxt}
-            placeholder="Specify any uncommon genetic or pelvic pathology…"
+            className="lg:col-span-1"
+            placeholder="Pathology detail…"
             onChange={(v) => setForm((f) => ({ ...f, otherTxt: v }))}
           />
-          <TextArea
-            label="Clinical Comments & Impressions"
+          <TextField
+            label="Clinical Comments"
             value={form.comments}
-            placeholder="Special stimulation instructions, sensitivity to gonadotropins, etc."
+            className="col-span-2"
+            placeholder="Stimulation instructions, notes…"
             onChange={(v) => setForm((f) => ({ ...f, comments: v }))}
           />
         </div>
+
+        <div className="pt-0.5">
+          <CheckboxGroup
+            label="Infertility Etiology Factors"
+            options={['idiopathic', 'if', 'mf', 'dor', 'ovu', 'tf', 'cf', 'endo', 'other'] as const}
+            values={form.findings}
+            onChange={(findings) => setForm((f) => ({ ...f, findings }))}
+          />
+        </div>
       </section>
 
-      {/* 4. Previous Cycle Attempts */}
-      <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-          <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-purple-50 text-[#6345A6] text-xs">
+      {/* 2. Previous Cycle Attempts */}
+      <section className="rounded-lg border border-slate-200/90 bg-white p-2.5 shadow-sm space-y-2">
+        <div className="flex items-center justify-between border-b border-slate-100 pb-1">
+          <div className="flex items-center gap-1.5">
+            <span className="flex h-4 w-4 items-center justify-center rounded bg-purple-50 text-[#6345A6] text-[10px]">
               📑
             </span>
-            <div>
-              <h4 className="font-bold text-slate-900 text-sm">Prior Assisted Reproduction Attempts</h4>
-              <p className="text-[11px] text-slate-500">Record past IVF / ICSI cycle parameters and outcomes</p>
-            </div>
+            <h4 className="font-bold text-slate-900 text-xs">Prior Assisted Reproduction Attempts</h4>
           </div>
           <button
             type="button"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-purple-50 px-3 py-1.5 text-xs font-bold text-purple-800 hover:bg-purple-100 transition border border-purple-200/80 cursor-pointer active:scale-95"
+            className="inline-flex items-center gap-1 rounded-md bg-purple-50 px-2.5 py-0.5 text-[11px] font-bold text-purple-800 hover:bg-purple-100 transition border border-purple-200/80 cursor-pointer active:scale-95"
             onClick={() => setForm((f) => ({ ...f, historyAttempts: [...f.historyAttempts, defaultAttempt()] }))}
           >
             <span>+ Add Attempt</span>
@@ -416,11 +375,11 @@ export function CycleSurvivalTab({ cycleId }: TabProps) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-2">
       {/* 1. Semen Analysis Parameters */}
-      <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs space-y-4">
-        <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-purple-50 text-[#6345A6] text-xs">
+      <section className="rounded-lg border border-slate-200/90 bg-white p-2.5 shadow-sm space-y-1.5">
+        <div className="flex items-center gap-1.5 border-b border-slate-100 pb-1.5">
+          <span className="flex h-5 w-5 items-center justify-center rounded-md bg-purple-50 text-[#6345A6] text-[10px]">
             🔬
           </span>
           <div>
@@ -429,7 +388,7 @@ export function CycleSurvivalTab({ cycleId }: TabProps) {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
           <NumField
             label="Concentration"
             value={form.conc}
@@ -481,24 +440,24 @@ export function CycleSurvivalTab({ cycleId }: TabProps) {
       </section>
 
       {/* 2. Analysis Diagnosis, Protocol & Source */}
-      <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs space-y-4">
-        <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-purple-50 text-[#6345A6] text-xs">
+      <section className="rounded-lg border border-slate-200/90 bg-white p-2.5 shadow-sm space-y-1.5">
+        <div className="flex items-center gap-1.5 border-b border-slate-100 pb-1.5">
+          <span className="flex h-5 w-5 items-center justify-center rounded-md bg-purple-50 text-[#6345A6] text-[10px]">
             📊
           </span>
           <h4 className="font-bold text-slate-900 text-sm">Diagnostic Classification & Logistics</h4>
         </div>
 
-        <div className="space-y-4">
-          <CheckboxGroup
-            label="Semen Analysis Overall Result"
-            options={['positive', 'borderline', 'negative'] as const}
-            values={form.saResult}
-            icon="🩺"
-            onChange={(saResult) => setForm((f) => ({ ...f, saResult }))}
-          />
+        <div className="space-y-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+            <CheckboxGroup
+              label="Semen Analysis Result"
+              options={['positive', 'borderline', 'negative'] as const}
+              values={form.saResult}
+              icon="🩺"
+              onChange={(saResult) => setForm((f) => ({ ...f, saResult }))}
+            />
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <CheckboxGroup
               label="Sperm Origin / Source"
               options={['donor', 'donorCryo', 'husband', 'husbandCryo'] as const}
@@ -508,7 +467,7 @@ export function CycleSurvivalTab({ cycleId }: TabProps) {
             />
 
             <CheckboxGroup
-              label="Transfer / Treatment Modality"
+              label="Transfer / Modality"
               options={['ivf', 'gift', 'zift', 'cryoAll'] as const}
               values={form.transferType}
               icon="🚀"
@@ -516,17 +475,15 @@ export function CycleSurvivalTab({ cycleId }: TabProps) {
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-6 pt-2 border-t border-slate-100">
-            <div className="flex-1 min-w-[240px]">
-              <CheckboxGroup
-                label="GnRH Agonist Regimen"
-                options={['none', 'stopLupron', 'luteal'] as const}
-                values={form.gnrh}
-                icon="💉"
-                onChange={(gnrh) => setForm((f) => ({ ...f, gnrh }))}
-              />
-            </div>
-            <div className="pt-4">
+          <div className="flex flex-wrap items-center gap-4 pt-1.5 border-t border-slate-100">
+            <CheckboxGroup
+              label="GnRH Agonist Regimen"
+              options={['none', 'stopLupron', 'luteal'] as const}
+              values={form.gnrh}
+              icon="💉"
+              onChange={(gnrh) => setForm((f) => ({ ...f, gnrh }))}
+            />
+            <div className="pt-3">
               <CheckField
                 label="Therapeutic Dosage Confirmed"
                 checked={form.dosage}
@@ -538,9 +495,9 @@ export function CycleSurvivalTab({ cycleId }: TabProps) {
       </section>
 
       {/* 3. Consents & Clinical Observations */}
-      <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs space-y-4">
-        <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-purple-50 text-[#6345A6] text-xs">
+      <section className="rounded-lg border border-slate-200/90 bg-white p-2.5 shadow-sm space-y-1.5">
+        <div className="flex items-center gap-1.5 border-b border-slate-100 pb-1.5">
+          <span className="flex h-5 w-5 items-center justify-center rounded-md bg-purple-50 text-[#6345A6] text-[10px]">
             ✍️
           </span>
           <h4 className="font-bold text-slate-900 text-sm">Procedure Consents & Clinical Notes</h4>
@@ -655,7 +612,7 @@ function AddPrescriptionModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
       <div className="w-full max-w-2xl rounded-2xl bg-white p-5 shadow-2xl border border-slate-200">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="flex items-center justify-between border-b border-slate-100 pb-1.5">
           <div className="flex items-center gap-2">
             <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-[#123E73] text-xs font-bold">
               Rx
@@ -848,12 +805,12 @@ export function CycleOutcomeTab({ cycleId }: TabProps) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-2">
       {/* 1. Outcome Status & Pregnancy Diagnostics */}
-      <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+      <section className="rounded-lg border border-slate-200/90 bg-white p-2.5 shadow-sm space-y-1.5">
+        <div className="flex items-center justify-between border-b border-slate-100 pb-1.5">
           <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-purple-50 text-[#6345A6] text-xs">
+            <span className="flex h-5 w-5 items-center justify-center rounded-md bg-purple-50 text-[#6345A6] text-[10px]">
               🎯
             </span>
             <h4 className="font-bold text-slate-900 text-sm">Cycle Clinical Outcome & BHCG Diagnostics</h4>
@@ -875,7 +832,7 @@ export function CycleOutcomeTab({ cycleId }: TabProps) {
           )}
         </div>
 
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
           <SelectField
             label="Clinical Outcome"
             value={form.outcome}
@@ -933,10 +890,10 @@ export function CycleOutcomeTab({ cycleId }: TabProps) {
       </section>
 
       {/* 2. Advice & Treatment Regimen */}
-      <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+      <section className="rounded-lg border border-slate-200/90 bg-white p-2.5 shadow-sm space-y-1.5">
+        <div className="flex items-center justify-between border-b border-slate-100 pb-1.5">
           <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-purple-50 text-[#6345A6] text-xs">
+            <span className="flex h-5 w-5 items-center justify-center rounded-md bg-purple-50 text-[#6345A6] text-[10px]">
               📋
             </span>
             <h4 className="font-bold text-slate-900 text-sm">Post-Procedure Advice & Medication</h4>
@@ -1139,7 +1096,7 @@ export function CycleMonitoringTab({ cycleId }: TabProps) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-2">
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
           <span className="text-sm font-bold text-slate-800">
@@ -1346,13 +1303,13 @@ function TextField({
   className?: string;
 }) {
   return (
-    <label className={`block text-xs font-semibold text-slate-700 ${className}`}>
-      <span>{label}</span>
+    <label className={`block text-[10.5px] font-semibold text-slate-700 leading-tight ${className}`}>
+      <span className="truncate block">{label}</span>
       <input
         value={value ?? ''}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
-        className="mt-1 h-9.5 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 shadow-2xs transition-all placeholder:text-slate-400 focus:border-[#6345A6] focus:ring-2 focus:ring-purple-200 focus:outline-none hover:border-slate-300"
+        className="mt-0.5 h-7 w-full rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-800 transition-all placeholder:text-slate-400 focus:border-[#6345A6] focus:ring-2 focus:ring-purple-200 focus:outline-none hover:border-slate-300"
       />
     </label>
   );
@@ -1370,13 +1327,13 @@ function DateField({
   className?: string;
 }) {
   return (
-    <label className={`block text-xs font-semibold text-slate-700 ${className}`}>
-      <span>{label}</span>
+    <label className={`block text-[10.5px] font-semibold text-slate-700 leading-tight ${className}`}>
+      <span className="truncate block">{label}</span>
       <input
         type="date"
         value={value?.slice(0, 10) ?? ''}
         onChange={(e) => onChange(e.target.value)}
-        className="mt-1 h-9.5 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 shadow-2xs transition-all focus:border-[#6345A6] focus:ring-2 focus:ring-purple-200 focus:outline-none hover:border-slate-300"
+        className="mt-0.5 h-7 w-full rounded-md border border-slate-200 bg-white px-1.5 text-[11px] text-slate-800 transition-all focus:border-[#6345A6] focus:ring-2 focus:ring-purple-200 focus:outline-none hover:border-slate-300"
       />
     </label>
   );
@@ -1400,12 +1357,9 @@ function NumField({
   placeholder?: string;
 }) {
   return (
-    <label className="block text-xs font-semibold text-slate-700">
-      <span className="flex items-center justify-between">
-        <span>{label}</span>
-        {unit && <span className="text-[10px] text-slate-400 font-mono font-normal">{unit}</span>}
-      </span>
-      <div className="relative mt-1">
+    <label className="block text-[10.5px] font-semibold text-slate-700 leading-tight">
+      <span className="truncate block">{label}</span>
+      <div className="relative mt-0.5">
         <input
           type="number"
           step={step}
@@ -1413,12 +1367,14 @@ function NumField({
           placeholder={placeholder ?? '0'}
           value={Number.isNaN(value) ? '' : value}
           onChange={(e) => onChange?.(Number(e.target.value))}
-          className={`h-9.5 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 shadow-2xs transition-all placeholder:text-slate-400 focus:border-[#6345A6] focus:ring-2 focus:ring-purple-200 focus:outline-none hover:border-slate-300 ${
+          className={`h-7 w-full rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-800 transition-all placeholder:text-slate-400 focus:border-[#6345A6] focus:ring-2 focus:ring-purple-200 focus:outline-none hover:border-slate-300 ${
+            unit ? 'pr-9' : ''
+          } ${
             readOnly ? 'bg-slate-100/70 text-slate-600 font-medium cursor-not-allowed border-slate-200/80' : ''
           }`}
         />
         {unit && (
-          <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-400">
+          <span className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-[9.5px] font-medium text-slate-400">
             {unit}
           </span>
         )}
@@ -1443,14 +1399,14 @@ function TextArea({
   placeholder?: string;
 }) {
   return (
-    <label className={`block text-xs font-semibold text-slate-700 ${className}`}>
+    <label className={`block text-[10.5px] font-semibold text-slate-700 leading-tight ${className}`}>
       <span>{label}</span>
       <textarea
         value={value ?? ''}
         rows={rows}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
-        className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-800 shadow-2xs transition-all placeholder:text-slate-400 focus:border-[#6345A6] focus:ring-2 focus:ring-purple-200 focus:outline-none hover:border-slate-300 resize-y"
+        className="mt-0.5 w-full rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-800 transition-all placeholder:text-slate-400 focus:border-[#6345A6] focus:ring-2 focus:ring-purple-200 focus:outline-none hover:border-slate-300 resize-y"
       />
     </label>
   );
@@ -1470,22 +1426,22 @@ function SelectField({
   className?: string;
 }) {
   return (
-    <label className={`block text-xs font-semibold text-slate-700 ${className}`}>
-      <span>{label}</span>
-      <div className="relative mt-1">
+    <label className={`block text-[10.5px] font-semibold text-slate-700 leading-tight ${className}`}>
+      <span className="truncate block">{label}</span>
+      <div className="relative mt-0.5">
         <select
           value={value ?? 0}
           onChange={(e) => onChange(Number(e.target.value))}
-          className="h-9.5 w-full appearance-none rounded-xl border border-slate-200 bg-white px-3 pr-8 text-sm text-slate-800 shadow-2xs transition-all focus:border-[#6345A6] focus:ring-2 focus:ring-purple-200 focus:outline-none hover:border-slate-300 cursor-pointer"
+          className="h-7 w-full appearance-none rounded-md border border-slate-200 bg-white px-2 pr-6 text-xs text-slate-800 transition-all focus:border-[#6345A6] focus:ring-2 focus:ring-purple-200 focus:outline-none hover:border-slate-300 cursor-pointer"
         >
-          <option value={0}>Select option…</option>
+          <option value={0}>Select…</option>
           {options.map((o) => (
             <option key={o.id} value={o.id}>
               {o.name}
             </option>
           ))}
         </select>
-        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs">
+        <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 text-[9px]">
           ▼
         </span>
       </div>
@@ -1503,12 +1459,12 @@ function CheckField({
   onChange: (v: boolean) => void;
 }) {
   return (
-    <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer select-none">
+    <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-700 cursor-pointer select-none">
       <input
         type="checkbox"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
-        className="h-4 w-4 rounded border-slate-300 text-[#6345A6] focus:ring-purple-400 accent-[#6345A6] cursor-pointer"
+        className="h-3.5 w-3.5 rounded border-slate-300 text-[#6345A6] focus:ring-purple-400 accent-[#6345A6] cursor-pointer"
       />
       <span>{label}</span>
     </label>
@@ -1529,12 +1485,12 @@ function CheckboxGroup<T extends string>({
   icon?: string;
 }) {
   return (
-    <div className="space-y-2">
-      <span className="flex items-center gap-1.5 text-xs font-bold text-slate-700 uppercase tracking-wider">
+    <div className="space-y-1">
+      <span className="flex items-center gap-1 text-[10px] font-bold text-slate-600 uppercase tracking-wider">
         <span>{icon}</span>
         <span>{label}</span>
       </span>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-1">
         {options.map((key) => {
           const active = Boolean(values[key]);
           return (
@@ -1542,14 +1498,14 @@ function CheckboxGroup<T extends string>({
               key={key}
               type="button"
               onClick={() => onChange({ ...values, [key]: !active })}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-all shadow-2xs border cursor-pointer active:scale-95 ${
+              className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10.5px] font-medium transition-all border cursor-pointer active:scale-95 ${
                 active
-                  ? 'bg-purple-100/90 text-purple-900 border-purple-300 ring-1 ring-purple-400/50 font-bold shadow-xs'
+                  ? 'bg-purple-100/90 text-purple-900 border-purple-300 ring-1 ring-purple-400/50 font-bold'
                   : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900 hover:border-slate-300'
               }`}
             >
               <span
-                className={`flex h-3.5 w-3.5 items-center justify-center rounded text-[9px] font-bold ${
+                className={`flex h-2.5 w-2.5 items-center justify-center rounded-[3px] text-[7px] font-bold ${
                   active ? 'bg-[#6345A6] text-white' : 'border border-slate-300 text-transparent'
                 }`}
               >
@@ -1567,15 +1523,15 @@ function CheckboxGroup<T extends string>({
 function TabAlerts({ error, success }: { error: string; success: string }) {
   if (!error && !success) return null;
   return (
-    <div className="pt-2 animate-fadeIn">
+    <div className="pt-1">
       {error && (
-        <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800 shadow-2xs">
+        <div className="flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-800">
           <span>⚠️</span>
           <span>{error}</span>
         </div>
       )}
       {success && (
-        <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-800 shadow-2xs">
+        <div className="flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800">
           <span>✓</span>
           <span>{success}</span>
         </div>
@@ -1594,16 +1550,16 @@ function SaveButton({
   onSave: () => void;
 }) {
   return (
-    <div className="flex items-center justify-end pt-3 border-t border-slate-100">
+    <div className="flex items-center justify-end pt-2 border-t border-slate-100">
       <button
         type="button"
         disabled={saving}
         onClick={onSave}
-        className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#6345A6] to-[#51368c] px-6 py-2.5 text-sm font-bold text-white shadow-sm hover:shadow-md hover:from-[#563a94] hover:to-[#432c75] transition-all active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+        className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#6345A6] to-[#51368c] px-4 py-1.5 text-xs font-bold text-white shadow-sm hover:shadow-md hover:from-[#563a94] hover:to-[#432c75] transition-all active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
       >
         {saving ? (
           <>
-            <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+            <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent" />
             <span>Saving…</span>
           </>
         ) : (

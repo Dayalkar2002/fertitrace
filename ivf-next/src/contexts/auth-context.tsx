@@ -133,6 +133,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(() => {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
+    localStorage.removeItem('smart_ivf_selected_patient');
+    localStorage.removeItem('smart_ivf_selected_satellite');
     setUser(null);
     setToken(null);
     setError(null);

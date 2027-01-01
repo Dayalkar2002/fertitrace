@@ -770,7 +770,7 @@ export function TransferEntryForm({ module }: TransferEntryFormProps) {
               <select
                 value={cycId}
                 onChange={(e) => void onCycleChange(e.target.value)}
-                className="h-7 rounded-lg border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-900 min-w-[210px]"
+                className="h-8 rounded-lg border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-900 min-w-[260px] sm:min-w-[420px] max-w-full"
               >
                 <option value="">-- Select Cycle Date --</option>
                 {cycleDates.map((item) => (

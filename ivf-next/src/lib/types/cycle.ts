@@ -65,6 +65,8 @@ export interface PatientCycleRow {
   postTreatment: string;
   advice: string;
   monitoringSheet: string;
+  sourceModule?: 'ART' | 'IUI' | 'SEMEN_CRYO' | 'ET' | 'BT';
+  cryoLocation?: string;
 }
 
 export interface CycleCreationResult extends CycleCreationPayload {
